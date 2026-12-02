@@ -1,45 +1,18 @@
-"""
-===========================================================
-School Management System
-Configuration
-===========================================================
-
-Purpose:
-    Stores all configuration settings for the application.
-
-Author:
-    Muhammad Rafique
-===========================================================
-"""
-
+"""Application configuration. Secrets must be provided by the deployment environment."""
 import os
+from pathlib import Path
 
 
 class Config:
+    SECRET_KEY = os.environ.get("SECRET_KEY")
+    if not SECRET_KEY:
+        # Safe local-development fallback; production must set SECRET_KEY explicitly.
+        SECRET_KEY = os.urandom(32)
 
-    # Secret Key
-    SECRET_KEY = "StudentManagementSystem2026"
-
-    # Project Base Directory
-    BASE_DIR = os.path.abspath(os.path.dirname(os.path.dirname(__file__)))
-
-    # SQLite Database
-    SQLALCHEMY_DATABASE_URI = "sqlite:///" + os.path.join(
-        BASE_DIR,
-        "instance",
-        "student_management.db"
+    BASE_DIR = Path(__file__).resolve().parent
+    SQLALCHEMY_DATABASE_URI = os.environ.get(
+        "DATABASE_URL", f"sqlite:///{BASE_DIR / 'instance' / 'student_management.db'}"
     )
-
-    # Disable Modification Tracking
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-
-    # Upload Folder
-    UPLOAD_FOLDER = os.path.join(
-        BASE_DIR,
-        "app",
-        "static",
-        "uploads"
-    )
-
-    # Maximum Upload Size (5 MB)
+    UPLOAD_FOLDER = str(BASE_DIR / "app" / "static" / "uploads")
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024
