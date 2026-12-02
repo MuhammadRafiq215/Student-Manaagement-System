@@ -1,0 +1,39 @@
+# Northstar architecture
+
+## Selected stack
+
+Northstar uses **Streamlit for the current presentation layer** and **Django 5.2 LTS + Django REST Framework for the backend/API**, with PostgreSQL as the production database target.
+
+Django replaces the former Flask application with a mature ORM, migrations, authentication integration, an administration site and structured API permissions. Streamlit remains the deployed preview interface; it is not a replacement for backend authentication or persistence.
+
+## Repository boundaries
+
+- `streamlit_app.py`: interactive product preview using fictional data only.
+- `backend/`: Django project, domain models, API, tenant access checks and backend tests.
+- `requirements.txt`: shared Python dependencies.
+- `PRODUCT_ROADMAP.md`: product capabilities and delivery phases.
+
+## Multi-school security model
+
+1. A `School` is a tenant boundary.
+2. A `SchoolMembership` links an authenticated Django user to a school and assigns a school-scoped role.
+3. Every student record belongs to exactly one school.
+4. API requests identify the intended school using `X-School-ID`; the backend verifies active membership before returning or creating tenant data.
+5. Only school owners and administrators can modify student records; other active members have read-only access.
+6. A client-supplied school ID is never trusted without a matching active membership.
+
+Apply this tenant-scoping rule to every future domain object: classes, sections, subjects, attendance, assessments, fees, invoices, guardians, messages, documents and reports. Deny cross-school access by default.
+
+## Local development
+
+Install root dependencies, then from `backend/` set `DJANGO_DEBUG=true` and a local-only `DJANGO_SECRET_KEY`, run `python manage.py migrate`, `python manage.py createsuperuser`, and `python manage.py runserver`. Run tests with `python manage.py test`.
+
+The backend uses SQLite locally by default. Set `DATABASE_URL` to a PostgreSQL connection URL for a production-like environment.
+
+## API authentication
+
+The API supports Django REST Framework token authentication and session authentication. Obtain a token from `POST /api/token/` with a Django user's username and password. Send it as `Authorization: Token <token>`. School-scoped resources also require `X-School-ID` for a school where the user has an active membership.
+
+## Production-readiness boundary
+
+This is a foundation, not a production certification. The Streamlit preview is not yet integrated with the API. Before real data is used, implement all domain workflows, production identity lifecycle, secure secret management, PostgreSQL operations, backups and restore drills, audit trails, monitoring, privacy/retention controls, accessibility and an independent security review. Configure HTTPS at the hosting layer. Never rely on UI-only role selection for authorization.

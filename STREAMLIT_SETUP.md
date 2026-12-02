@@ -1,6 +1,6 @@
-# Streamlit preview and deployment
+# Streamlit preview deployment
 
-The repository now includes a Streamlit showcase entry point alongside the original Flask application.
+The Streamlit application is the presentation-layer preview. It is separate from the Django API backend.
 
 ## Run locally
 
@@ -14,20 +14,19 @@ streamlit run streamlit_app.py
 
 ## Deploy on Streamlit Community Cloud
 
-1. Sign in to Streamlit Community Cloud and connect your GitHub account.
-2. Select this repository and the `main` branch.
+1. Connect this GitHub repository to Streamlit Community Cloud.
+2. Select the `main` branch.
 3. Set the app file path to `streamlit_app.py`.
-4. Deploy. The dependency list is read from `requirements.txt`.
+4. Deploy using the root `requirements.txt`.
 
-## Important product status
+## Backend deployment
 
-- This is an interactive **demo preview** with fictional sample records held in Streamlit session state.
-- The role selector is a UI preview only; it is **not authentication or authorization**.
-- Student changes are temporary to the current session and are not persisted to a shared database.
-- Do not enter real student, parent, staff, health, or other sensitive information.
-- Before production, implement secure sign-in, server-side role permissions, persistent storage, audit logging, backups, data-retention rules, and privacy controls.
-- The original Flask application remains in the repository; this Streamlit entry point does not silently replace it.
+Deploy `backend/` as a separate Django service with a managed PostgreSQL database. Configure `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL` and (where needed) `CSRF_TRUSTED_ORIGINS`. Run `python manage.py migrate` from the backend directory and serve the Django ASGI/WSGI application using the hosting provider's supported process configuration. Never commit production secrets.
 
-## Security note
+## Current limitations
 
-The legacy repository previously tracked a SQLite database file. The new ignore rules prevent future database files from being added, but do not remove a file already tracked in Git history. Review the existing database and repository history, remove any real personal data, and rotate any credentials that may have been exposed before using the repository with real school data.
+- The Streamlit preview still uses fictional session-state records and does not yet call the Django API.
+- Workspace selection is for preview only and is not authentication or authorization.
+- The backend currently provides school membership and student API foundations; admissions, attendance, assessments, fees, communication and reporting workflows remain to be built.
+- Do not use real student, parent or staff data before integration, security review, backups, audit logging and privacy controls are complete.
+- Removing the tracked SQLite database from the current branch does not erase copies in earlier Git commits. If it ever contained real personal data or credentials, treat the historical copy as exposed and follow GitHub's history-removal and credential-rotation procedures.

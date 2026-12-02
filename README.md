@@ -1,18 +1,12 @@
 # Northstar — School Management Platform
 
-A modern, role-aware school management experience built as a Streamlit showcase, with the original Flask application retained in the repository.
+Northstar is a multi-school management platform in development. The repository now uses a **Streamlit presentation layer** and a **Django REST Framework backend**. The legacy Flask application and its tracked SQLite database have been removed from the current source tree.
 
-## Streamlit showcase
+## Product preview
 
-The Streamlit entry point is `streamlit_app.py`. It currently includes:
-- **Administrator workspace:** school overview, student directory, faculty, attendance, academics and announcements
-- **Teacher workspace:** class performance, attendance, student directory and announcements
-- **Student workspace:** personal overview, academic progress, attendance and school updates
-- Search and grade/status filters for the student directory
-- Interactive performance charts, CSV export and a session-only add-student flow
-- Responsive dashboard styling and fictional sample records
+The Streamlit entry point is `streamlit_app.py`. It currently provides a fictional-data preview with administrator, teacher and student workspace previews; school overview; student and faculty directories; attendance; academic performance; announcements; search; filters; charts; and CSV export.
 
-### Run locally
+Run the presentation layer:
 
 ```bash
 python -m venv .venv
@@ -22,29 +16,30 @@ pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-See [STREAMLIT_SETUP.md](STREAMLIT_SETUP.md) for deployment steps and important limitations.
+## Django API backend
 
-## Important: demo, not production
-
-This is a portfolio/demo build. The role selector is a visual preview, **not secure authentication or authorization**. Sample student data is fictional and changes are held only in the current Streamlit session. Do not enter real student or staff information. Production use requires secure authentication, server-side permissions, persistent storage, audit logs, backups and privacy controls.
-
-## Original Flask application
-
-The existing Flask codebase remains available. Its original entry point is:
+The `backend/` directory contains a Django 5.2 LTS + Django REST Framework foundation with Django authentication/admin, school and membership models, tenant-scoped student records, role-aware API permissions, PostgreSQL-ready settings, migrations and tenant-boundary tests.
 
 ```bash
-python run.py
+cd backend
+python -m venv .venv
+# Activate the environment, then install:
+pip install -r ../requirements.txt
+# Set DJANGO_DEBUG=true and DJANGO_SECRET_KEY to a local-only secret.
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
 ```
 
-## Security
+The API is available at `/api/`. Obtain a token from `POST /api/token/`; list your schools at `GET /api/schools/`; and access `/api/students/` with an authorized `X-School-ID` header. See [ARCHITECTURE.md](ARCHITECTURE.md) and [STREAMLIT_SETUP.md](STREAMLIT_SETUP.md).
 
-- Configure the Flask `SECRET_KEY` through an environment variable in deployment.
-- Never commit credentials, local databases or real student records.
-- A SQLite database was already tracked in this repository before the new ignore rules were added. Ignore rules do not erase files from Git history; review the repository history and remove any sensitive data appropriately.
+## Important product status
+
+The Streamlit preview still uses fictional sample records in session state and is **not yet connected to the Django API**. Its workspace selector is a preview control, not authentication. The Django API is an initial foundation, not a production-ready school system. Do not enter real student, parent or staff information until frontend integration, complete workflows, production identity, database operations, backups, audit logging, privacy controls, monitoring and security review are complete.
 
 ## Technology
 
-Python · Streamlit · Plotly · Pandas · Flask · Flask-SQLAlchemy · SQLite
+Python · Streamlit · Django 5.2 LTS · Django REST Framework · PostgreSQL · Pandas · Plotly
 
 ## Author
 

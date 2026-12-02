@@ -6,6 +6,9 @@ __pycache__/
 .venv/
 venv/
 env/
+backend/.venv/
+backend/db.sqlite3
+backend/staticfiles/
 
 # Secrets and local configuration
 .env

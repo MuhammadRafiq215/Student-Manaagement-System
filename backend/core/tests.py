@@ -1,0 +1,45 @@
+from django.contrib.auth import get_user_model
+from rest_framework.test import APITestCase
+
+from .models import School, SchoolMembership, Student
+
+User = get_user_model()
+
+
+class TenantBoundaryTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="staff-one", password="test-password-123")
+        self.other_user = User.objects.create_user(username="staff-two", password="test-password-123")
+        self.school = School.objects.create(name="Northstar Demo", slug="northstar-demo")
+        self.other_school = School.objects.create(name="Other Demo", slug="other-demo")
+        SchoolMembership.objects.create(user=self.user, school=self.school, role="admin")
+        SchoolMembership.objects.create(user=self.other_user, school=self.other_school, role="admin")
+        Student.objects.create(
+            school=self.school, admission_number="N-001",
+            first_name="Amina", last_name="Example",
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_member_can_list_own_school_students(self):
+        response = self.client.get("/api/students/", HTTP_X_SCHOOL_ID=str(self.school.id))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["admission_number"], "N-001")
+
+    def test_cross_school_access_is_denied(self):
+        response = self.client.get("/api/students/", HTTP_X_SCHOOL_ID=str(self.other_school.id))
+        self.assertEqual(response.status_code, 403)
+
+    def test_school_header_is_required(self):
+        response = self.client.get("/api/students/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_non_admin_cannot_create_students(self):
+        SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="teacher")
+        response = self.client.post(
+            "/api/students/",
+            {"admission_number": "N-002", "first_name": "Sam", "last_name": "Example"},
+            format="json",
+            HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 403)

@@ -1,0 +1,55 @@
+from django.shortcuts import get_object_or_404
+from rest_framework import viewsets
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import SchoolMembership, Student
+from .permissions import HasSchoolMembershipAndRole
+from .serializers import StudentSerializer
+
+
+class MySchoolsAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        memberships = (
+            SchoolMembership.objects.filter(
+                user=request.user, is_active=True, school__is_active=True
+            )
+            .select_related("school")
+            .order_by("school__name")
+        )
+        return Response([
+            {
+                "id": str(item.school_id),
+                "name": item.school.name,
+                "slug": item.school.slug,
+                "role": item.role,
+            }
+            for item in memberships
+        ])
+
+
+class StudentViewSet(viewsets.ModelViewSet):
+    serializer_class = StudentSerializer
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+
+    def get_queryset(self):
+        school_id = self.request.headers.get("X-School-ID")
+        if not school_id:
+            return Student.objects.none()
+        return Student.objects.filter(
+            school_id=school_id, school__is_active=True
+        ).select_related("school")
+
+    def perform_create(self, serializer):
+        membership = get_object_or_404(
+            SchoolMembership,
+            user=self.request.user,
+            school_id=self.request.headers.get("X-School-ID"),
+            school__is_active=True,
+            is_active=True,
+            role__in=[SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN],
+        )
+        serializer.save(school=membership.school)
