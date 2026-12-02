@@ -1,0 +1,28 @@
+# Project status
+
+**Last repository update:** 2 December 2026  
+**Default branch:** `main`
+
+## Implemented
+
+- Streamlit presentation preview with administrator, teacher and student workspace previews.
+- Fictional student/faculty data, student search and filters, attendance and academic charts, announcements and CSV export.
+- Django 5.2 LTS + Django REST Framework backend foundation.
+- School and school-membership models, tenant-scoped student records and per-school admission-number uniqueness.
+- Authenticated school listing and student API endpoints.
+- Membership verification using `X-School-ID`; student writes restricted to school owners and administrators.
+- Initial Django migration and tenant-boundary API tests.
+- GitHub Actions workflow for Python compilation, Django checks, migration consistency and backend tests.
+- Legacy Flask source files, Flask dependencies and the tracked SQLite database removed from the current branch.
+
+## Not yet complete
+
+- Streamlit is not yet connected to the Django API; the preview still uses session-only fictional records.
+- The backend has not yet been deployed or connected to a production PostgreSQL instance.
+- Admissions, classes, timetable, attendance registers, assessments, gradebook, fees, guardian portal, communications, audit logs and reporting remain future work.
+- The new CI workflow has been added; its first successful run still needs confirmation.
+- Streamlit Community Cloud redeployment and live behavior have not yet been independently verified.
+
+## Data and history note
+
+The old tracked SQLite file is absent from the current branch, but deleting it in a new commit does not erase it from earlier Git history. If it ever held real personal information or credentials, treat that historical copy as exposed and arrange history cleanup and credential rotation before sharing the repository further.
