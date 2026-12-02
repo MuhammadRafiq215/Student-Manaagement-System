@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
-from io import StringIO
+from datetime import date
 
 import pandas as pd
 import plotly.express as px
@@ -188,7 +187,7 @@ def announcements_page() -> None:
 
 
 def dashboard_page() -> None:
-    heading("OVERVIEW • WEDNESDAY, 02 DECEMBER", "Good evening 👋", "Your school at a glance. Here’s what needs attention today.")
+    heading(f"OVERVIEW • {date.today():%A, %d %B %Y}", "Welcome back 👋", "Your school at a glance. Here’s what needs attention today.")
     df = st.session_state.students.copy()
     a, b, c, d = st.columns(4)
     with a: metric("Total students", f"{len(df):,}", "Across all grade levels")
