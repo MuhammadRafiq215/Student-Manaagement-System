@@ -20,7 +20,8 @@ Django replaces the former Flask application with a mature ORM, migrations, auth
 3. Every student record belongs to exactly one school.
 4. API requests identify the intended school using `X-School-ID`; the backend verifies active membership before returning or creating tenant data.
 5. Only school owners and administrators can modify student records; other active members have read-only access.
-6. A client-supplied school ID is never trusted without a matching active membership.
+6. Student records cannot be hard-deleted through the API. Administrators should archive records using the `inactive` or `withdrawn` status so historical academic and administrative references are not silently destroyed.
+7. A client-supplied school ID is never trusted without a matching active membership.
 
 Apply this tenant-scoping rule to every future domain object: classes, sections, subjects, attendance, assessments, fees, invoices, guardians, messages, documents and reports. Deny cross-school access by default.
 
