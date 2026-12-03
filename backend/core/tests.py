@@ -34,6 +34,15 @@ class TenantBoundaryTests(APITestCase):
         response = self.client.get("/api/students/")
         self.assertEqual(response.status_code, 403)
 
+    def test_admin_cannot_permanently_delete_student(self):
+        student = Student.objects.get(school=self.school, admission_number="N-001")
+        response = self.client.delete(
+            f"/api/students/{student.id}/",
+            HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 405)
+        self.assertTrue(Student.objects.filter(pk=student.pk).exists())
+
     def test_non_admin_cannot_create_students(self):
         SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="teacher")
         response = self.client.post(
