@@ -1,5 +1,6 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets
+from rest_framework.exceptions import MethodNotAllowed
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -42,6 +43,12 @@ class StudentViewSet(viewsets.ModelViewSet):
         return Student.objects.filter(
             school_id=school_id, school__is_active=True
         ).select_related("school")
+
+    def destroy(self, request, *args, **kwargs):
+        raise MethodNotAllowed(
+            "DELETE",
+            detail="Student records cannot be permanently deleted through the API. Archive them by setting status to inactive or withdrawn.",
+        )
 
     def perform_create(self, serializer):
         membership = get_object_or_404(
