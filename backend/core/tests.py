@@ -1,4 +1,5 @@
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from rest_framework.test import APITestCase
 
 from .models import School, SchoolMembership, Student
@@ -8,6 +9,7 @@ User = get_user_model()
 
 class TenantBoundaryTests(APITestCase):
     def setUp(self):
+        cache.clear()
         self.user = User.objects.create_user(username="staff-one", password="test-password-123")
         self.other_user = User.objects.create_user(username="staff-two", password="test-password-123")
         self.school = School.objects.create(name="Northstar Demo", slug="northstar-demo")
@@ -52,3 +54,15 @@ class TenantBoundaryTests(APITestCase):
             HTTP_X_SCHOOL_ID=str(self.school.id),
         )
         self.assertEqual(response.status_code, 403)
+
+    def test_token_endpoint_rate_limits_login_attempts(self):
+        responses = [
+            self.client.post(
+                "/api/token/",
+                {"username": "unknown-user", "password": "incorrect-password"},
+                format="json",
+            )
+            for _ in range(6)
+        ]
+        self.assertEqual([response.status_code for response in responses[:5]], [400] * 5)
+        self.assertEqual(responses[5].status_code, 429)
