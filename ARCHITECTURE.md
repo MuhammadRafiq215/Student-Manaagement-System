@@ -33,7 +33,7 @@ The backend uses SQLite locally by default. Set `DATABASE_URL` to a PostgreSQL c
 
 ## API authentication
 
-The API supports Django REST Framework token authentication and session authentication. Obtain a token from `POST /api/token/` with a Django user's username and password. Send it as `Authorization: Token <token>`. School-scoped resources also require `X-School-ID` for a school where the user has an active membership.
+The API supports Django REST Framework token authentication and session authentication. Obtain a token from `POST /api/token/` with a Django user's username and password. Send it as `Authorization: Token <token>`. School-scoped resources also require `X-School-ID` for a school where the user has an active membership. The token-login endpoint is protected by a DRF scoped throttle of five attempts per minute per client IP. This relies on Django's configured cache backend; production deployments should use a shared cache such as Redis so limits are consistent across application workers. This is a basic abuse-control measure, not a substitute for MFA, account lockout policy, monitoring, or token expiry/revocation.
 
 ## Production-readiness boundary
 
