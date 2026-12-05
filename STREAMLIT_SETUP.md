@@ -1,6 +1,6 @@
-# Streamlit preview deployment
+# Streamlit application deployment
 
-The Streamlit application is the presentation-layer preview. It is separate from the Django API backend.
+The Streamlit application is Northstar's multi-module presentation layer. The Django API is deployed separately.
 
 ## Run locally
 
@@ -18,15 +18,30 @@ streamlit run streamlit_app.py
 2. Select the `main` branch.
 3. Set the app file path to `streamlit_app.py`.
 4. Deploy using the root `requirements.txt`.
+5. In the app's **Settings → Secrets**, add the public HTTPS base URL of the deployed Django API:
 
-## Backend deployment
+```toml
+NORTHSTAR_API_URL = "https://your-django-api.example.com"
+```
 
-Deploy `backend/` as a separate Django service with a managed PostgreSQL database. Configure `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL` and (where needed) `CSRF_TRUSTED_ORIGINS`. Run `python manage.py migrate` from the backend directory and serve the Django ASGI/WSGI application using the hosting provider's supported process configuration. Never commit production secrets.
+Do not include a trailing `/api` in the URL. Do not put Django credentials or secret keys in Streamlit secrets; those belong only in the Django service's environment.
+
+## Django API deployment
+
+Deploy `backend/` as a separate Django service with a managed PostgreSQL database. Configure `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL` and (where needed) `CSRF_TRUSTED_ORIGINS`. Configure `CACHE_URL` with managed Redis before scaling to multiple application workers. Run `python manage.py migrate` from the backend directory and serve the Django application using the hosting provider's supported process configuration.
+
+The sign-in screen calls `POST /api/token/`, then `GET /api/schools/`. It sends the selected school ID in `X-School-ID` for tenant-scoped student operations. Use HTTPS for the API. Tokens are held in Streamlit session state, not written to disk.
+
+## What is connected today
+
+- Django token authentication and active school membership lookup
+- School selection for accounts with multiple memberships
+- Student directory reads and administrator/owner student creation through the tenant-scoped API
+- A fictional-data preview when no API is configured
+- 18 visible product workspaces and the refreshed colour system
 
 ## Current limitations
 
-- The Streamlit preview still uses fictional session-state records and does not yet call the Django API.
-- Workspace selection is for preview only and is not authentication or authorization.
-- The backend currently provides school membership and student API foundations; admissions, attendance, assessments, fees, communication and reporting workflows remain to be built.
-- Do not use real student, parent or staff data before integration, security review, backups, audit logging and privacy controls are complete.
-- Removing the tracked SQLite database from the current branch does not erase copies in earlier Git commits. If it ever contained real personal data or credentials, treat the historical copy as exposed and follow GitHub's history-removal and credential-rotation procedures.
+Admissions, parent/guardian relationships, staff, classes, timetable, attendance, assessments, fees, library, transport, messaging, events, reports, HR/payroll, facilities and settings are currently interface previews. Their persistent Django models, APIs, workflows, role-specific permissions, audit trails and tests remain future milestones.
+
+Do not enter real student, parent or staff data in the public demo. The public preview is fictional and temporary. Only the connected Django API provides authentication and school-level authorization for live student operations. Complete privacy, security, backup, monitoring and operational reviews before production use.
