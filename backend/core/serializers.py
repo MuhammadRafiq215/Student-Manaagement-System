@@ -66,7 +66,31 @@ AuditEventSerializer = school_serializer(AuditEvent)
 ClassEnrollmentSerializer = school_serializer(ClassEnrollment)
 ClassSubjectSerializer = school_serializer(ClassSubject)
 FeeInvoiceSerializer = school_serializer(FeeInvoice)
-FeePaymentSerializer = school_serializer(FeePayment)
+class FeePaymentSerializer(SchoolOwnedSerializer):
+    class Meta:
+        model = FeePayment
+        fields = "__all__"
+        read_only_fields = ("id", "school", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        from django.db.models import Sum
+        from decimal import Decimal
+
+        invoice = attrs.get("invoice", self.instance.invoice if self.instance else None)
+        amount = attrs.get("amount", self.instance.amount if self.instance else Decimal("0"))
+        if amount <= 0:
+            raise serializers.ValidationError({"amount": "A payment must be greater than zero."})
+        if invoice is not None:
+            if invoice.status == "void":
+                raise serializers.ValidationError({"invoice": "Payments cannot be recorded against a void invoice."})
+            existing = FeePayment.objects.filter(invoice=invoice)
+            if self.instance:
+                existing = existing.exclude(pk=self.instance.pk)
+            received = existing.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+            if received + amount > invoice.amount_due:
+                raise serializers.ValidationError({"amount": "The payment exceeds the invoice's remaining balance."})
+        return attrs
 GradeEntrySerializer = school_serializer(GradeEntry)
 GuardianSerializer = school_serializer(Guardian)
 SchoolClassSerializer = school_serializer(SchoolClass)
