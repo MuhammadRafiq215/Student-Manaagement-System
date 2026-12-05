@@ -22,6 +22,10 @@ jobs:
         run: |
           python -m py_compile streamlit_app.py
           python -m compileall -q backend
+      - name: Validate deployment configuration
+        run: |
+          bash -n backend/start.sh
+          ruby -e 'require "yaml"; YAML.load_file("render.yaml")'
       - name: Check Django configuration and migrations
         env:
           DJANGO_DEBUG: "true"
