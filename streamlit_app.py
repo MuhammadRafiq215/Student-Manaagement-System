@@ -350,12 +350,14 @@ def overview_page():
         for title, desc, tag in priorities:
             st.markdown(f'<div class="panel" style="margin-bottom:9px"><span class="tag {tag}">{title}</span><div style="font-weight:750;margin-top:8px">{desc}</div></div>',unsafe_allow_html=True)
     st.markdown("")
-    panel_title("Explore your platform", "18 connected workspaces — choose a module from the sidebar")
-    cols = st.columns(6)
+    panel_title("Explore your platform", "Choose a workspace to jump directly into the work")
+    cols = st.columns(3, gap="large")
     for i,(name,icon,desc,color) in enumerate(MODULES):
-        with cols[i%6]:
+        with cols[i%3]:
             st.markdown(f'<div class="module-card"><div class="module-icon">{icon}</div><div class="module-title">{name}</div><div class="module-sub">{desc}</div></div>',unsafe_allow_html=True)
-            if i%6==5: st.markdown("")
+            if st.button("Open workspace  →", key=f"overview_open_{name}", use_container_width=True):
+                set_active_page(name)
+                st.rerun()
 
 
 def students_page():
