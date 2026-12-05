@@ -1,5 +1,6 @@
 """Django settings for the Northstar API."""
 import os
+import warnings
 from pathlib import Path
 
 import dj_database_url
@@ -77,6 +78,31 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# DRF throttles use this cache. Redis shares counters across workers.
+CACHE_URL = os.environ.get("CACHE_URL")
+if CACHE_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": CACHE_URL,
+            "TIMEOUT": 300,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "northstar-local-cache",
+            "TIMEOUT": 300,
+        }
+    }
+    if not DEBUG:
+        warnings.warn(
+            "CACHE_URL is not configured; local-memory cache is not shared between workers. Configure Redis before production deployment.",
+            RuntimeWarning,
+        )
+
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.TokenAuthentication",
