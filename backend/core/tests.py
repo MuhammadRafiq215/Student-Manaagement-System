@@ -101,3 +101,74 @@ class TenantBoundaryTests(APITestCase):
         ]
         self.assertEqual([response.status_code for response in responses[:5]], [400] * 5)
         self.assertEqual(responses[5].status_code, 429)
+
+
+class SchoolOperationsAPITests(TenantBoundaryTests):
+    def test_admission_applications_are_school_scoped(self):
+        payload = {
+            "application_number": "APP-001",
+            "applicant_first_name": "Sara",
+            "applicant_last_name": "Example",
+            "applying_for_grade": "Grade 7",
+            "guardian_name": "Parent Example",
+            "guardian_email": "parent@example.com",
+            "status": "submitted",
+        }
+        response = self.client.post(
+            "/api/admissions/", payload, format="json",
+            HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data["application_number"], "APP-001")
+        other_response = self.client.get(
+            "/api/admissions/", HTTP_X_SCHOOL_ID=str(self.other_school.id)
+        )
+        self.assertEqual(other_response.data["count"], 0)
+
+    def test_school_owned_records_require_school_membership(self):
+        response = self.client.get("/api/guardians/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_cross_school_linked_records_are_rejected(self):
+        other_student = Student.objects.create(
+            school=self.other_school, admission_number="O-001",
+            first_name="Other", last_name="Learner",
+        )
+        guardian = __import__("core.models", fromlist=["Guardian"]).Guardian.objects.create(
+            school=self.school, full_name="Parent Example", email="parent@example.com"
+        )
+        response = self.client.post(
+            "/api/student-guardians/",
+            {"student": str(other_student.id), "guardian": str(guardian.id)},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_teacher_can_write_attendance_but_not_finance(self):
+        from .models import AttendanceRecord, SchoolClass, AcademicYear
+        membership = SchoolMembership.objects.get(user=self.user, school=self.school)
+        membership.role = "teacher"
+        membership.save()
+        year = AcademicYear.objects.create(
+            school=self.school, name="2026", starts_on="2026-01-01", ends_on="2026-12-31"
+        )
+        school_class = SchoolClass.objects.create(
+            school=self.school, name="Grade 10 A", grade_level="10",
+            section="A", academic_year=year,
+        )
+        student = Student.objects.get(school=self.school, admission_number="N-001")
+        attendance = self.client.post(
+            "/api/attendance/",
+            {"student": str(student.id), "school_class": str(school_class.id),
+             "attendance_date": "2026-12-01", "status": "present"},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(attendance.status_code, 201)
+        invoices = self.client.post(
+            "/api/fee-invoices/",
+            {"student": str(student.id), "invoice_number": "INV-1",
+             "description": "Term fee", "amount_due": "1000.00",
+             "due_date": "2026-12-15"},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(invoices.status_code, 403)
