@@ -28,11 +28,19 @@ class SchoolOwnedSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         attrs = super().validate(attrs)
         school_id = self.context.get("school_id")
-        for value in attrs.values():
+        for field_name, value in attrs.items():
             if isinstance(value, models.Model):
                 related_school_id = getattr(value, "school_id", None)
                 if related_school_id and str(related_school_id) != str(school_id):
                     raise serializers.ValidationError("Related records must belong to the active school.")
+                if field_name in {"user", "teacher", "recipient", "marked_by"} and value is not None:
+                    from .models import SchoolMembership
+                    if not SchoolMembership.objects.filter(
+                        user=value, school_id=school_id, is_active=True, school__is_active=True
+                    ).exists():
+                        raise serializers.ValidationError(
+                            {field_name: "This account must have an active membership in the selected school."}
+                        )
         return attrs
 
     class Meta:
@@ -41,11 +49,12 @@ class SchoolOwnedSerializer(serializers.ModelSerializer):
 
 
 def school_serializer(model):
-    class Meta:
-        model = model
-        fields = "__all__"
-        read_only_fields = ("id", "school", "created_at", "updated_at")
-    return type(f"{model.__name__}Serializer", (SchoolOwnedSerializer,), {"Meta": Meta})
+    meta = type("Meta", (), {
+        "model": model,
+        "fields": "__all__",
+        "read_only_fields": ("id", "school", "created_at", "updated_at"),
+    })
+    return type(f"{model.__name__}Serializer", (SchoolOwnedSerializer,), {"Meta": meta})
 
 
 AcademicYearSerializer = school_serializer(AcademicYear)
