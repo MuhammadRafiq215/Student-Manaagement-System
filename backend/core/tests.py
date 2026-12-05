@@ -55,7 +55,42 @@ class TenantBoundaryTests(APITestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_school_signup_creates_owner_and_school(self):
+        cache.clear()
+        response = self.client.post(
+            "/api/signup/",
+            {
+                "username": "new-owner",
+                "email": "owner@example.com",
+                "password": "A-Strong-Test-Password-739!",
+                "school_name": "Example Academy",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.data["token"])
+        owner = User.objects.get(username="new-owner")
+        membership = SchoolMembership.objects.get(user=owner)
+        self.assertEqual(membership.role, SchoolMembership.Role.OWNER)
+        self.assertEqual(membership.school.name, "Example Academy")
+
+    def test_school_signup_rejects_duplicate_username(self):
+        cache.clear()
+        response = self.client.post(
+            "/api/signup/",
+            {
+                "username": "staff-one",
+                "email": "another@example.com",
+                "password": "A-Strong-Test-Password-739!",
+                "school_name": "Another Academy",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(School.objects.filter(name="Another Academy").count(), 0)
+
     def test_token_endpoint_rate_limits_login_attempts(self):
+        cache.clear()
         responses = [
             self.client.post(
                 "/api/token/",
