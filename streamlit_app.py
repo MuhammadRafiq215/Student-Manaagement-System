@@ -541,29 +541,101 @@ def people_page(kind):
         st.dataframe(pd.DataFrame(SEED_STAFF),use_container_width=True,hide_index=True)
 
 def academics_page():
-    heading("ACADEMICS • CURRICULUM & LEARNING","Classes, subjects & academic progress","Organise year groups, class sections, subjects and learner performance.")
-    tabs=st.tabs(["Classes & subjects","Gradebook preview","Learning support"])
-    with tabs[0]:
+    heading("ACADEMICS • CURRICULUM & LEARNING", "Classes & subjects",
+            "Set up academic years, organise class sections and maintain the subject catalogue.")
+    if not (API_BASE and st.session_state.api_token and st.session_state.active_school):
+        st.info("Academic structure preview: sign in to create persistent academic years, classes and subjects for your school.")
         st.dataframe(pd.DataFrame([
-            {"Class":"Grade 10 A","Class teacher":"Dr. Sana Farooq","Students":28,"Room":"B-204","Subjects":8},
-            {"Class":"Grade 10 B","Class teacher":"Mr. Bilal Raza","Students":26,"Room":"B-205","Subjects":8},
-            {"Class":"Grade 11 A","Class teacher":"Ms. Hira Noor","Students":24,"Room":"C-301","Subjects":6},
-            {"Class":"Grade 9 A","Class teacher":"Mr. Usman Tariq","Students":30,"Room":"A-108","Subjects":9},
-        ]),use_container_width=True,hide_index=True)
-    with tabs[1]:
-        frame,_=students_frame()
-        if not frame.empty and "average" in frame:
-            fig=px.histogram(frame,x="average",nbins=8,color_discrete_sequence=["#8064e8"])
-            fig.update_layout(height=300,paper_bgcolor="white",plot_bgcolor="white",xaxis_title="Average score (%)",yaxis_title="Students")
-            st.plotly_chart(fig,use_container_width=True)
-        st.info("Assessment creation, marking workflows and saved gradebooks are planned for the next backend release.")
-    with tabs[2]:
-        st.markdown("**Student support watchlist**")
-        frame,_=students_frame()
-        if not frame.empty and "attendance" in frame:
-            st.dataframe(frame.loc[frame["attendance"]<85,[c for c in ["name","grade","attendance"] if c in frame.columns]],use_container_width=True,hide_index=True)
-        st.caption("Support indicators are examples, not diagnoses or automated decisions.")
-
+            {"Class": "Grade 10 A", "Room": "B-204", "Subjects": "Mathematics · Physics · English"},
+            {"Class": "Grade 10 B", "Room": "B-205", "Subjects": "Mathematics · Chemistry · English"},
+            {"Class": "Grade 11 A", "Room": "C-301", "Subjects": "Mathematics · Physics · Computer Science"},
+        ]), use_container_width=True, hide_index=True)
+        return
+    try:
+        years = api_records("/api/academic-years/")
+        classes = api_records("/api/classes/")
+        subjects = api_records("/api/subjects/")
+    except requests.RequestException as exc:
+        st.error(f"Academic records could not be loaded: {exc}")
+        return
+    a1, a2, a3 = st.columns(3)
+    with a1: metric_card("Academic years", str(len(years)), "Configured school years", "📅")
+    with a2: metric_card("Classes", str(len(classes)), "Year groups and sections", "▦")
+    with a3: metric_card("Subjects", str(len(subjects)), "School subject catalogue", "📚")
+    year_tab, class_tab, subject_tab = st.tabs(["Academic years", "Classes", "Subjects"])
+    with year_tab:
+        if years:
+            st.dataframe(pd.DataFrame(years), use_container_width=True, hide_index=True)
+        with st.expander("＋ Add academic year"):
+            with st.form("northstar_academic_year"):
+                name = st.text_input("Academic year name", placeholder="2026–2027")
+                x, y = st.columns(2)
+                starts = x.date_input("Starts on", value=date(date.today().year, 8, 1))
+                ends = y.date_input("Ends on", value=date(date.today().year + 1, 6, 30))
+                current = st.checkbox("Set as current academic year")
+                save = st.form_submit_button("Save academic year", type="primary")
+                if save:
+                    if not name.strip() or ends <= starts:
+                        st.error("Enter a name and make sure the end date is after the start date.")
+                    else:
+                        try:
+                            if current:
+                                for year in years:
+                                    if year.get("is_current"):
+                                        api_request("PATCH", f'/api/academic-years/{year["id"]}/', json={"is_current": False})
+                            api_request("POST", "/api/academic-years/", json={"name": name.strip(), "starts_on": starts.isoformat(), "ends_on": ends.isoformat(), "is_current": current})
+                            st.success("Academic year saved.")
+                            st.rerun()
+                        except requests.RequestException as exc:
+                            st.error(f"Could not save academic year: {exc}")
+    with class_tab:
+        if classes:
+            st.dataframe(pd.DataFrame(classes), use_container_width=True, hide_index=True)
+        else:
+            st.info("Create an academic year before adding classes.")
+        with st.expander("＋ Add class or section"):
+            if not years:
+                st.warning("Add an academic year first.")
+            else:
+                year_options = {f'{item.get("name", "Academic year")} · {item.get("starts_on", "")}': item for item in years}
+                with st.form("northstar_add_class"):
+                    name = st.text_input("Class name", placeholder="Grade 10 A")
+                    x, y = st.columns(2)
+                    grade = x.text_input("Grade level", placeholder="10")
+                    section = y.text_input("Section", placeholder="A")
+                    room = st.text_input("Room", placeholder="B-204")
+                    year_label = st.selectbox("Academic year", list(year_options))
+                    save = st.form_submit_button("Create class", type="primary")
+                    if save:
+                        if not name.strip() or not grade.strip():
+                            st.error("Class name and grade level are required.")
+                        else:
+                            try:
+                                api_request("POST", "/api/classes/", json={"name": name.strip(), "grade_level": grade.strip(), "section": section.strip(), "room": room.strip(), "academic_year": str(year_options[year_label]["id"])})
+                                st.success("Class created.")
+                                st.rerun()
+                            except requests.RequestException as exc:
+                                st.error(f"Could not create class: {exc}")
+    with subject_tab:
+        if subjects:
+            st.dataframe(pd.DataFrame(subjects), use_container_width=True, hide_index=True)
+        else:
+            st.info("No subjects have been added yet.")
+        with st.expander("＋ Add subject"):
+            with st.form("northstar_add_subject"):
+                subject_name = st.text_input("Subject name", placeholder="Mathematics")
+                code = st.text_input("Subject code", placeholder="MATH")
+                save = st.form_submit_button("Save subject", type="primary")
+                if save:
+                    if not subject_name.strip():
+                        st.error("Enter a subject name.")
+                    else:
+                        try:
+                            api_request("POST", "/api/subjects/", json={"name": subject_name.strip(), "code": code.strip()})
+                            st.success("Subject added to the school catalogue.")
+                            st.rerun()
+                        except requests.RequestException as exc:
+                            st.error(f"Could not save subject: {exc}")
 
 def timetable_page():
     heading("ACADEMIC OPERATIONS • SCHEDULING","Timetable & room planner","A weekly view of lessons, rooms and teacher allocations.")
