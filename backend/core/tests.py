@@ -172,3 +172,11 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
             format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
         )
         self.assertEqual(invoices.status_code, 403)
+
+
+
+class HealthEndpointTests(APITestCase):
+    def test_health_endpoint_is_public_and_reports_service(self):
+        response = self.client.get("/health/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"status": "ok", "service": "northstar-api"})
