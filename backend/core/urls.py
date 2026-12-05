@@ -1,16 +1,17 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .views import MySchoolsAPIView, StudentViewSet
 from .views import (
     AcademicYearViewSet, AdmissionApplicationViewSet, AssessmentViewSet,
     AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
-    GuardianViewSet, SchoolClassViewSet, SchoolNotificationViewSet,
-    StaffProfileViewSet, StudentGuardianViewSet, SubjectViewSet,
-    TimetableSlotViewSet,
+    GuardianViewSet, MySchoolsAPIView, SchoolClassViewSet,
+    SchoolNotificationViewSet, StaffProfileViewSet, StudentGuardianViewSet,
+    StudentViewSet, SubjectViewSet, TimetableSlotViewSet,
 )
 
+router = DefaultRouter()
+router.register("students", StudentViewSet, basename="student")
 router.register("admissions", AdmissionApplicationViewSet, basename="admission")
 router.register("guardians", GuardianViewSet, basename="guardian")
 router.register("student-guardians", StudentGuardianViewSet, basename="student-guardian")
@@ -28,10 +29,6 @@ router.register("fee-invoices", FeeInvoiceViewSet, basename="fee-invoice")
 router.register("fee-payments", FeePaymentViewSet, basename="fee-payment")
 router.register("notifications", SchoolNotificationViewSet, basename="school-notification")
 router.register("audit-events", AuditEventViewSet, basename="audit-event")
-
-
-router = DefaultRouter()
-router.register("students", StudentViewSet, basename="student")
 
 urlpatterns = [
     path("schools/", MySchoolsAPIView.as_view(), name="my-schools"),
