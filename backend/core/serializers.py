@@ -1,4 +1,5 @@
-from rest_framework import serializers\nfrom django.db import models
+from rest_framework import serializers
+from django.db import models
 
 from .models import Student
 
