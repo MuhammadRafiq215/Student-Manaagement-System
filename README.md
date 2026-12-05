@@ -37,32 +37,16 @@ pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-## Deploy the Django API
+## Deployment status and hosting plan
 
-The repository includes a Render Blueprint in `render.yaml` and a self-contained backend dependency file in `backend/requirements.txt`.
+The Streamlit front end remains deployed on Streamlit Community Cloud. The Django API is not yet deployed; the previous Render setup reached a payment-card verification screen, so no card details are required or stored in this repository.
 
-1. Open [Render](https://render.com/) and sign in.
-2. Choose **New → Blueprint** and connect this GitHub repository.
-3. Review the proposed `northstar-api` web service and `northstar-postgres` database, then deploy the Blueprint.
-4. Wait for the API health check at `/health/` to report healthy. Render assigns the service its public HTTPS URL; the expected service URL from this Blueprint is `https://northstar-api.onrender.com` if that service name is available.
-5. In the Streamlit app's **Manage app → Settings → Secrets**, add the actual Render service URL:
+We are evaluating a card-free API host separately from the database. A free PostgreSQL option such as [Neon](https://neon.com/) can provide a persistent database, but it does not host the Django web process. Neon advertises a free Postgres plan with no credit card required; free compute and storage quotas apply. Do not use a temporary SQLite file on an ephemeral web host for real school records.
 
-```toml
-NORTHSTAR_API_URL = "https://northstar-api.onrender.com"
-```
+[PythonAnywhere](https://www.pythonanywhere.com/) offers a limited free web app, but its published free-account limits (100 CPU seconds/day, 512 MiB disk and a one-month web-app expiry) make it a temporary learning/demo option, not a dependable school platform host. Its free accounts also have restricted outbound network access, so a connection to an external Postgres provider must be verified before choosing it.
 
-Use the exact URL shown in the Render dashboard if Render assigns a different hostname. Do not add `/api` to the value. Save the secret and reboot the Streamlit app.
+**Current decision:** keep the Streamlit preview online, continue backend development and testing in GitHub Actions, and choose the Django host only after confirming that it supports Python/Django, outbound PostgreSQL connections, HTTPS, persistent environment variables and a free signup that does not demand a payment card. Never enter a card or share payment credentials just to continue development.
 
-The API provides `GET /health/`, `POST /api/signup/`, `POST /api/token/`, and `GET /api/schools/`. New school registration creates the first owner account and an isolated school workspace. Signup is throttled and passwords are checked against Django's password validators.
-
-**Deployment boundary:** the repository can prepare the service, but it cannot create a Render service or edit Streamlit Cloud secrets from GitHub. The live API URL only exists after you deploy the Blueprint in your Render account. Keep `DJANGO_SECRET_KEY` and database credentials in Render's environment settings; never commit them.
-
-The student directory is connected to the Django API:
-- List student records for the active school
-- Create a student record with an administrator/owner membership
-- Search, filter and export the records shown
-
-The token is held in Streamlit session state and is not written to a local file. Use HTTPS for the deployed API.
 
 ## Backend
 
@@ -70,7 +54,7 @@ The `backend/` directory contains a Django 5.2 LTS + Django REST Framework found
 
 ```bash
 cd backend
-pip install -r ../requirements.txt
+pip install -r requirements.txt
 # Set DJANGO_DEBUG=true and DJANGO_SECRET_KEY to a local-only secret.
 python manage.py migrate
 python manage.py createsuperuser
