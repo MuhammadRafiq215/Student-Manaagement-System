@@ -147,6 +147,13 @@ def api_request(method: str, path: str, **kwargs):
     return response.json()
 
 
+def api_records(path: str):
+    payload = api_request("GET", path)
+    if isinstance(payload, dict) and "results" in payload:
+        return payload["results"]
+    return payload if isinstance(payload, list) else []
+
+
 def heading(kicker: str, title: str, subtitle: str):
     st.markdown(
         f'<div class="hero"><div class="kicker">{kicker}</div>'
@@ -386,42 +393,116 @@ def students_page():
 
 
 def admissions_page():
-    heading("STUDENT LIFECYCLE • ADMISSIONS","Admissions & applications","Track the journey from first enquiry to an enrolled learner.")
-    a,b,c,d=st.columns(4)
-    for col,label,value,note,icon in zip([a,b,c,d],["New enquiries","Applications","Awaiting documents","Offers accepted"],["28","16","6","9"],["This month","Current cycle","Needs follow-up","Ready for enrolment"],["✧","▤","◷","✓"]):
+    heading("STUDENT LIFECYCLE • ADMISSIONS", "Admissions & enrolment",
+            "Manage applications from first enquiry through review, offer and enrolment.")
+    if API_BASE and st.session_state.api_token:
+        try:
+            records = api_records("/api/admissions/")
+            a,b,c1,d=st.columns(4)
+            stages = ["submitted","under_review","offered","accepted"]
+            labels = ["Submitted","Under review","Offers made","Accepted"]
+            for col,label,status_value in zip([a,b,c1,d],labels,stages):
+                with col:
+                    metric_card(label,str(sum(1 for row in records if row.get("status")==status_value)),
+                                "Live school records","✦")
+            st.markdown("")
+            with st.expander("＋ Register a new application", expanded=not records):
+                with st.form("live_admission_form"):
+                    left,right=st.columns(2)
+                    with left:
+                        number=st.text_input("Application number")
+                        first=st.text_input("Applicant first name")
+                        last=st.text_input("Applicant last name")
+                        grade=st.selectbox("Applying for grade",["Early Years","Grade 1","Grade 2","Grade 3","Grade 4","Grade 5","Grade 6","Grade 7","Grade 8","Grade 9","Grade 10","Grade 11","Grade 12"])
+                    with right:
+                        guardian=st.text_input("Parent / guardian name")
+                        email=st.text_input("Guardian email")
+                        phone=st.text_input("Guardian phone")
+                        status=st.selectbox("Application status",["draft","submitted","under_review"])
+                    submitted=st.form_submit_button("Save application",type="primary")
+                    if submitted:
+                        payload={"application_number":number.strip(),"applicant_first_name":first.strip(),"applicant_last_name":last.strip(),"applying_for_grade":grade,"guardian_name":guardian.strip(),"guardian_email":email.strip(),"guardian_phone":phone.strip(),"status":status}
+                        if not all([number.strip(),first.strip(),last.strip(),guardian.strip(),email.strip()]):
+                            st.error("Complete the application number, applicant name and guardian contact details.")
+                        else:
+                            try:
+                                api_request("POST","/api/admissions/",json=payload)
+                                st.success("Application saved to this school's database.")
+                                st.rerun()
+                            except requests.HTTPError as exc:
+                                st.error(f"Could not save application: {exc.response.text[:300]}")
+            if records:
+                frame=pd.DataFrame(records)
+                columns=[x for x in ["application_number","applicant_first_name","applicant_last_name","applying_for_grade","guardian_name","status","created_at"] if x in frame]
+                st.dataframe(frame[columns],use_container_width=True,hide_index=True)
+            else:
+                st.info("No applications have been recorded for this school yet.")
+            return
+        except requests.RequestException as exc:
+            st.error(f"Admissions service is temporarily unavailable: {exc}")
+            return
+    a,b,c1,d=st.columns(4)
+    for col,label,value,note,icon in zip([a,b,c1,d],["New enquiries","Applications","Awaiting documents","Offers accepted"],["28","16","6","9"],["Demo only","Demo only","Demo only","Demo only"],["✧","▤","◷","✓"]):
         with col: metric_card(label,value,note,icon)
-    st.markdown("")
-    panel_title("Admissions pipeline","Illustrative admissions workflow — not yet connected to the Django database")
+    panel_title("Admissions pipeline","Preview data only — connect the Django API to save school applications.")
     stages=pd.DataFrame({"Stage":["Enquiry","Application started","Documents review","Assessment","Offer made","Enrolled"],"Applicants":[28,22,16,12,10,9]})
     fig=px.funnel(stages,x="Applicants",y="Stage",color="Stage",color_discrete_sequence=["#536cf2","#8a63e8","#dc6b9c","#e0a13e","#20a994","#54a7d8"])
-    fig.update_layout(height=370,showlegend=False,paper_bgcolor="white",margin=dict(l=10,r=10,t=20,b=10))
+    fig.update_layout(height=340,showlegend=False,paper_bgcolor="white",margin=dict(l=10,r=10,t=20,b=10))
     st.plotly_chart(fig,use_container_width=True)
-    with st.expander("Create an enquiry (preview)"):
-        with st.form("admission_enquiry"):
-            name=st.text_input("Applicant name"); guardian=st.text_input("Parent / guardian"); desired=st.selectbox("Applying for",["Grade 1","Grade 2","Grade 3","Grade 6","Grade 9","Grade 11"])
-            if st.form_submit_button("Add enquiry"):
-                if name.strip(): st.success(f"Preview enquiry prepared for {name}. Database workflow is on the roadmap.")
-                else: st.error("Enter the applicant name.")
-
+    st.info("Sign in to a connected school workspace to create and manage persistent applications.")
 
 def people_page(kind):
     is_guardian=kind=="Parents & Guardians"
-    heading("COMMUNITY • FAMILY RELATIONSHIPS" if is_guardian else "PEOPLE • FACULTY & STAFF",kind,"A structured view of the people who make the school community work.")
+    heading("COMMUNITY • FAMILY RELATIONSHIPS" if is_guardian else "PEOPLE • FACULTY & STAFF",
+            kind,"Keep family relationships and staff records organised within each school's secure workspace.")
+    if API_BASE and st.session_state.api_token:
+        endpoint="/api/guardians/" if is_guardian else "/api/staff/"
+        try:
+            records=api_records(endpoint)
+            a,b=st.columns(2)
+            with a: metric_card("Records",str(len(records)),"Live school records","♡" if is_guardian else "♙")
+            with b: metric_card("Workspace",st.session_state.active_school["name"],"Selected school","✦")
+            with st.expander("＋ Add guardian" if is_guardian else "＋ Add staff member"):
+                with st.form("live_people_"+("guardian" if is_guardian else "staff")):
+                    if is_guardian:
+                        full_name=st.text_input("Guardian full name")
+                        email=st.text_input("Email address")
+                        phone=st.text_input("Phone number")
+                        relationship=st.selectbox("Relationship",["Parent","Mother","Father","Guardian","Other"])
+                        save=st.form_submit_button("Save guardian",type="primary")
+                        payload={"full_name":full_name.strip(),"email":email.strip(),"phone":phone.strip(),"relationship":relationship}
+                        valid=bool(full_name.strip())
+                    else:
+                        employee_number=st.text_input("Employee number")
+                        full_name=st.text_input("Full name")
+                        email=st.text_input("Work email")
+                        department=st.text_input("Department")
+                        job_title=st.text_input("Job title")
+                        save=st.form_submit_button("Save staff record",type="primary")
+                        payload={"employee_number":employee_number.strip(),"full_name":full_name.strip(),"email":email.strip(),"department":department.strip(),"job_title":job_title.strip()}
+                        valid=bool(employee_number.strip() and full_name.strip() and job_title.strip())
+                    if save:
+                        if not valid: st.error("Complete the required fields.")
+                        else:
+                            try:
+                                api_request("POST",endpoint,json=payload)
+                                st.success("Record saved to the active school's database.")
+                                st.rerun()
+                            except requests.HTTPError as exc:
+                                st.error(f"Could not save record: {exc.response.text[:300]}")
+            if records:
+                st.dataframe(pd.DataFrame(records),use_container_width=True,hide_index=True)
+            else:
+                st.info("No records have been added to this school's workspace yet.")
+            return
+        except requests.RequestException as exc:
+            st.error(f"Could not load records: {exc}")
+            return
+    st.info("This is a fictional-data preview. Sign in after the Django service is connected to save real school records.")
     if is_guardian:
-        a,b,c=st.columns(3)
-        with a: metric_card("Guardian accounts","642","Across the demo school","♡")
-        with b: metric_card("Linked learners","518","Family relationships","♧")
-        with c: metric_card("Unread messages","23","Illustrative inbox count","✉")
-        st.info("Guardian accounts, consent and learner relationships are planned backend modules. No real family records are stored here.")
-        st.dataframe(pd.DataFrame([{"Guardian":"Samina Khan","Learner":"Aisha Khan","Relationship":"Mother","Portal":"Invited"},{"Guardian":"Imran Ahmed","Learner":"Hamza Ahmed","Relationship":"Father","Portal":"Active"},{"Guardian":"Nadia Malik","Learner":"Zara Malik","Relationship":"Mother","Portal":"Active"}]),use_container_width=True,hide_index=True)
+        st.dataframe(pd.DataFrame([{"Guardian":"Samina Khan","Learner":"Aisha Khan","Relationship":"Mother","Portal":"Preview"},{"Guardian":"Imran Ahmed","Learner":"Hamza Ahmed","Relationship":"Father","Portal":"Preview"}]),use_container_width=True,hide_index=True)
     else:
-        a,b,c=st.columns(3)
-        with a: metric_card("Teaching staff","24","Across academic departments","♙")
-        with b: metric_card("Departments","7","Academic and operations","▦")
-        with c: metric_card("On leave today","2","Illustrative HR indicator","◷")
         st.dataframe(pd.DataFrame(SEED_STAFF),use_container_width=True,hide_index=True)
-        st.caption("Staff directory is illustrative and not yet connected to payroll or identity records.")
-
 
 def academics_page():
     heading("ACADEMICS • CURRICULUM & LEARNING","Classes, subjects & academic progress","Organise year groups, class sections, subjects and learner performance.")
