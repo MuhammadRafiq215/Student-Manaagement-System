@@ -1,12 +1,33 @@
-# Northstar — School Management Platform
+# Northstar — Multi-school Management Platform
 
-Northstar is a multi-school management platform in development. The repository now uses a **Streamlit presentation layer** and a **Django REST Framework backend**. The legacy Flask application and its tracked SQLite database have been removed from the current source tree.
+Northstar is a multi-school management platform in development, with a **Streamlit workspace** and a **Django REST Framework backend**.
 
-## Product preview
+## Product workspace
 
-The Streamlit entry point is `streamlit_app.py`. It currently provides a fictional-data preview with administrator, teacher and student workspace previews; school overview; student and faculty directories; attendance; academic performance; announcements; search; filters; charts; and CSV export.
+The Streamlit application now has a broad school operations shell with 18 visible workspaces:
 
-Run the presentation layer:
+- Overview / command centre
+- Admissions and applications
+- Students and enrolment
+- Parents and guardians
+- Staff and teachers
+- Classes and subjects
+- Timetable and room planning
+- Attendance
+- Exams and gradebook
+- Fees and finance
+- Library
+- Transport
+- Communications and announcements
+- Events and calendar
+- Reports and analytics
+- HR and payroll
+- Facilities
+- School settings
+
+The interface uses a refreshed multi-colour design system, responsive Streamlit layout, searchable student directory, CSV exports, attendance register preview, announcement composer, and operational charts.
+
+## Run locally
 
 ```bash
 python -m venv .venv
@@ -16,14 +37,31 @@ pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-## Django API backend
+## Connect Streamlit to Django
 
-The `backend/` directory contains a Django 5.2 LTS + Django REST Framework foundation with Django authentication/admin, school and membership models, tenant-scoped student records, role-aware API permissions, PostgreSQL-ready settings, migrations and tenant-boundary tests.
+Set the following Streamlit deployment secret (or environment variable):
+
+```toml
+NORTHSTAR_API_URL = "https://your-django-api.example.com"
+```
+
+The API URL must be the public HTTPS base URL of the deployed Django service, without a trailing `/api`.
+
+The sign-in page uses Django's `POST /api/token/` endpoint, then loads the authenticated user's active school memberships from `GET /api/schools/`. The selected school ID is sent in the `X-School-ID` header for tenant-scoped student requests.
+
+The student directory is connected to the Django API:
+- List student records for the active school
+- Create a student record with an administrator/owner membership
+- Search, filter and export the records shown
+
+The token is held in Streamlit session state and is not written to a local file. Use HTTPS for the deployed API.
+
+## Backend
+
+The `backend/` directory contains a Django 5.2 LTS + Django REST Framework foundation with Django authentication, school and membership models, tenant-scoped student records, role-aware API permissions, PostgreSQL-ready settings, migrations and tests.
 
 ```bash
 cd backend
-python -m venv .venv
-# Activate the environment, then install:
 pip install -r ../requirements.txt
 # Set DJANGO_DEBUG=true and DJANGO_SECRET_KEY to a local-only secret.
 python manage.py migrate
@@ -31,16 +69,14 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-The API is available at `/api/`. Obtain a token from `POST /api/token/`; list your schools at `GET /api/schools/`; and access `/api/students/` with an authorized `X-School-ID` header. See [ARCHITECTURE.md](ARCHITECTURE.md) and [STREAMLIT_SETUP.md](STREAMLIT_SETUP.md).
+## Honest implementation status
 
-## Important product status
+**Connected to Django:** authentication token sign-in, active school membership lookup, school selection, and persistent student list/create API operations.
 
-The Streamlit preview still uses fictional sample records in session state and is **not yet connected to the Django API**. Its workspace selector is a preview control, not authentication. The Django API is an initial foundation, not a production-ready school system. Do not enter real student, parent or staff information until frontend integration, complete workflows, production identity, database operations, backups, audit logging, privacy controls, monitoring and security review are complete.
+**Preview-only modules:** admissions, guardians, staff, classes, timetable, attendance, exams, fees, library, transport, communications, events, reports, HR/payroll, facilities and settings currently provide interface structure and illustrative data. Their database models, APIs, role-specific workflows, audit trails and tests still need to be implemented before operational use.
+
+The unauthenticated preview uses fictional sample records. Do not enter real student, parent or staff information in preview mode. The workspace selector is not a substitute for server-side authorization. Only the Django API's authenticated school membership and role permissions protect live student operations.
 
 ## Technology
 
-Python · Streamlit · Django 5.2 LTS · Django REST Framework · PostgreSQL · Pandas · Plotly
-
-## Author
-
-Muhammad Rafique
+Python · Streamlit · Django 5.2 LTS · Django REST Framework · PostgreSQL · Pandas · Plotly · Requests
