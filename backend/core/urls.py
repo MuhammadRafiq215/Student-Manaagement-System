@@ -1,7 +1,33 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .views import MySchoolsAPIView, StudentViewSet
+from .views import MySchoolsAPIView, StudentViewSet\nfrom .views import (
+    AcademicYearViewSet, AdmissionApplicationViewSet, AssessmentViewSet,
+    AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
+    ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
+    GuardianViewSet, SchoolClassViewSet, SchoolNotificationViewSet,
+    StaffProfileViewSet, StudentGuardianViewSet, SubjectViewSet,
+    TimetableSlotViewSet,
+)
+
+router.register("admissions", AdmissionApplicationViewSet, basename="admission")
+router.register("guardians", GuardianViewSet, basename="guardian")
+router.register("student-guardians", StudentGuardianViewSet, basename="student-guardian")
+router.register("academic-years", AcademicYearViewSet, basename="academic-year")
+router.register("classes", SchoolClassViewSet, basename="school-class")
+router.register("subjects", SubjectViewSet, basename="subject")
+router.register("class-subjects", ClassSubjectViewSet, basename="class-subject")
+router.register("timetable", TimetableSlotViewSet, basename="timetable-slot")
+router.register("enrollments", ClassEnrollmentViewSet, basename="class-enrollment")
+router.register("attendance", AttendanceRecordViewSet, basename="attendance")
+router.register("assessments", AssessmentViewSet, basename="assessment")
+router.register("grades", GradeEntryViewSet, basename="grade-entry")
+router.register("staff", StaffProfileViewSet, basename="staff-profile")
+router.register("fee-invoices", FeeInvoiceViewSet, basename="fee-invoice")
+router.register("fee-payments", FeePaymentViewSet, basename="fee-payment")
+router.register("notifications", SchoolNotificationViewSet, basename="school-notification")
+router.register("audit-events", AuditEventViewSet, basename="audit-event")
+
 
 router = DefaultRouter()
 router.register("students", StudentViewSet, basename="student")
