@@ -2,9 +2,7 @@
 
 ## Selected stack
 
-Northstar uses **Streamlit for the current presentation layer** and **Django 5.2 LTS + Django REST Framework for the backend/API**, with PostgreSQL as the production database target.
-
-Django replaces the former Flask application with a mature ORM, migrations, authentication integration, an administration site and structured API permissions. Streamlit remains the deployed preview interface; it is not a replacement for backend authentication or persistence.
+Northstar uses **Streamlit for the current presentation layer** and **Django 5.2 LTS + Django REST Framework for the backend/API**, with PostgreSQL as the production database target. Django replaces the former Flask application; Streamlit remains the deployed preview interface.
 
 ## Repository boundaries
 
@@ -19,11 +17,14 @@ Django replaces the former Flask application with a mature ORM, migrations, auth
 2. A `SchoolMembership` links an authenticated Django user to a school and assigns a school-scoped role.
 3. Every student record belongs to exactly one school.
 4. API requests identify the intended school using `X-School-ID`; the backend verifies active membership before returning or creating tenant data.
-5. Only school owners and administrators can modify student records; other active members have read-only access.
-6. Student records cannot be hard-deleted through the API. Administrators should archive records using the `inactive` or `withdrawn` status so historical academic and administrative references are not silently destroyed.
-7. A client-supplied school ID is never trusted without a matching active membership.
+5. Owners and administrators can access the school-wide student directory. Teachers retain school-level read access pending class assignment support.
+6. Student-role accounts can retrieve only the student profile explicitly linked to their login account.
+7. Parent/guardian accounts can retrieve only active student profiles linked through `GuardianStudentLink`. Deactivating a link immediately removes this access.
+8. Guardian links are unique per student/guardian pair, and model validation rejects links whose declared school differs from the student's school.
+9. Only school owners and administrators can create or modify student records.
+10. Student records cannot be hard-deleted through the API. Archive records using `inactive` or `withdrawn` status.
 
-Apply this tenant-scoping rule to every future domain object: classes, sections, subjects, attendance, assessments, fees, invoices, guardians, messages, documents and reports. Deny cross-school access by default.
+Apply tenant scoping to every future domain object: classes, sections, subjects, attendance, assessments, fees, invoices, messages, documents and reports. Deny cross-school access by default.
 
 ## Local development
 
@@ -33,8 +34,8 @@ The backend uses SQLite locally by default. Set `DATABASE_URL` to a PostgreSQL c
 
 ## API authentication
 
-The API supports Django REST Framework token authentication and session authentication. Obtain a token from `POST /api/token/` with a Django user's username and password. Send it as `Authorization: Token <token>`. School-scoped resources also require `X-School-ID` for a school where the user has an active membership. The token-login endpoint is protected by a DRF scoped throttle of five attempts per minute per client IP. This relies on Django's configured cache backend. Set `CACHE_URL` to a Redis connection URL in production; Django's built-in Redis cache backend then shares throttle counters across application workers. Without `CACHE_URL`, local-memory cache is used for development and CI, and a runtime warning is emitted when `DEBUG` is false. Do not deploy multiple production workers without configuring Redis. This is a basic abuse-control measure, not a substitute for MFA, account lockout policy, monitoring, or token expiry/revocation.
+The API supports Django REST Framework token authentication and session authentication. Obtain a token from `POST /api/token/` with a Django user's username and password. Send it as `Authorization: Token <token>`. School-scoped resources require `X-School-ID` for a school where the user has an active membership. The token-login endpoint is protected by a DRF scoped throttle of five attempts per minute per client IP. Configure `CACHE_URL` with Redis in production so counters are shared across workers. Local-memory cache is for development and CI only. This basic abuse control does not replace MFA, token expiry/revocation or monitoring.
 
 ## Production-readiness boundary
 
-This is a foundation, not a production certification. The Streamlit preview is not yet integrated with the API. Before real data is used, implement all domain workflows, production identity lifecycle, secure secret management, PostgreSQL operations, backups and restore drills, audit trails, monitoring, privacy/retention controls, accessibility and an independent security review. Configure HTTPS at the hosting layer. Never rely on UI-only role selection for authorization.
+This is a foundation, not a production certification. The Streamlit preview is not yet integrated with the API. Before real data is used, implement account lifecycle and invitation, production identity controls, PostgreSQL operations, backups and restore drills, audit trails, privacy/retention controls, monitoring, accessibility and an independent security review. Guardian links must be provisioned through a trusted school-administrator workflow; do not allow users to self-assert family relationships. Configure HTTPS at the hosting layer. Never rely on UI-only role selection for authorization.
