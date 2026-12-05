@@ -182,6 +182,7 @@ def students_frame():
         rows = payload.get("results", payload) if isinstance(payload, dict) else payload
         frame = pd.DataFrame(rows)
         if not frame.empty:
+            frame["record_id"] = frame["id"].astype(str)
             frame["name"] = (frame.get("first_name", "").fillna("") + " " + frame.get("last_name", "").fillna("")).str.strip()
             frame["id"] = frame.get("admission_number", frame.get("id", ""))
         return frame, True
@@ -598,7 +599,7 @@ def attendance_page():
             selections = {}
             with st.form("live_attendance_register"):
                 for _, student in subset.iterrows():
-                    student_id = str(student.get("id", ""))
+                    student_id = str(student.get("record_id", student.get("id", "")))
                     saved = existing.get(student_id, {})
                     saved_status = saved.get("status", "present")
                     default_index = status_values.index(saved_status) if saved_status in status_values else 0
