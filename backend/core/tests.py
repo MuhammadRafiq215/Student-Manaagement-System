@@ -154,6 +154,13 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_teacher_cannot_read_school_finance_records(self):
+        SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="teacher")
+        invoices = self.client.get("/api/fee-invoices/", HTTP_X_SCHOOL_ID=str(self.school.id))
+        payments = self.client.get("/api/fee-payments/", HTTP_X_SCHOOL_ID=str(self.school.id))
+        self.assertEqual(invoices.status_code, 403)
+        self.assertEqual(payments.status_code, 403)
+
     def test_teacher_can_write_attendance_but_not_finance(self):
         from .models import AttendanceRecord, SchoolClass, AcademicYear
         membership = SchoolMembership.objects.get(user=self.user, school=self.school)
