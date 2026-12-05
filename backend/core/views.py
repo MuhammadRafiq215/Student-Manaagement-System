@@ -40,9 +40,30 @@ class StudentViewSet(viewsets.ModelViewSet):
         school_id = self.request.headers.get("X-School-ID")
         if not school_id:
             return Student.objects.none()
-        return Student.objects.filter(
+
+        queryset = Student.objects.filter(
             school_id=school_id, school__is_active=True
-        ).select_related("school")
+        ).select_related("school", "user")
+
+        membership = SchoolMembership.objects.filter(
+            user=self.request.user,
+            school_id=school_id,
+            school__is_active=True,
+            is_active=True,
+        ).first()
+        if membership is None:
+            return Student.objects.none()
+
+        if membership.role == SchoolMembership.Role.STUDENT:
+            return queryset.filter(user=self.request.user)
+        if membership.role == SchoolMembership.Role.GUARDIAN:
+            return queryset.filter(
+                guardian_links__guardian=self.request.user,
+                guardian_links__school_id=school_id,
+                guardian_links__is_active=True,
+                guardian_links__student__status=Student.Status.ACTIVE,
+            ).distinct()
+        return queryset
 
     def destroy(self, request, *args, **kwargs):
         raise MethodNotAllowed(

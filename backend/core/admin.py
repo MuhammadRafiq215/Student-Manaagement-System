@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import School, SchoolMembership, Student
+from .models import GuardianStudentLink, School, SchoolMembership, Student
 
 
 class SuperuserOnlyAdmin(admin.ModelAdmin):
@@ -36,6 +36,13 @@ class SchoolMembershipAdmin(SuperuserOnlyAdmin):
 
 @admin.register(Student)
 class StudentAdmin(SuperuserOnlyAdmin):
-    list_display = ("admission_number", "first_name", "last_name", "school", "grade", "section", "status")
+    list_display = ("admission_number", "first_name", "last_name", "school", "grade", "section", "status", "user")
     list_filter = ("school", "status", "grade")
     search_fields = ("admission_number", "first_name", "last_name", "email")
+
+
+@admin.register(GuardianStudentLink)
+class GuardianStudentLinkAdmin(SuperuserOnlyAdmin):
+    list_display = ("guardian", "student", "school", "relationship", "is_active")
+    list_filter = ("school", "relationship", "is_active")
+    search_fields = ("guardian__username", "guardian__email", "student__admission_number")

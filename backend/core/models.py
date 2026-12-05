@@ -1,6 +1,7 @@
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -50,6 +51,11 @@ class Student(models.Model):
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     school = models.ForeignKey(School, on_delete=models.PROTECT, related_name="students")
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="student_profile",
+        help_text="Optional login account linked to this student profile.",
+    )
     admission_number = models.CharField(max_length=40)
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
@@ -69,3 +75,39 @@ class Student(models.Model):
 
     def __str__(self):
         return f"{self.admission_number} · {self.first_name} {self.last_name}"
+
+
+class GuardianStudentLink(models.Model):
+    class Relationship(models.TextChoices):
+        MOTHER = "mother", "Mother"
+        FATHER = "father", "Father"
+        GUARDIAN = "guardian", "Legal guardian"
+        OTHER = "other", "Other"
+
+    school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="guardian_links")
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="guardian_links")
+    guardian = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="ward_links"
+    )
+    relationship = models.CharField(max_length=20, choices=Relationship.choices, default=Relationship.GUARDIAN)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "guardian"], name="unique_guardian_student_link"
+            )
+        ]
+        ordering = ["student__last_name", "student__first_name"]
+
+    def clean(self):
+        if self.student_id and self.school_id and self.student.school_id != self.school_id:
+            raise ValidationError({"school": "The guardian link and student must belong to the same school."})
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        return super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.guardian} → {self.student}"
