@@ -25,7 +25,7 @@ The Streamlit application now has a broad school operations shell with 18 visibl
 - Facilities
 - School settings
 
-The interface uses a refreshed multi-colour design system, larger and more readable sidebar navigation grouped by workflow, searchable module navigation, spacious clickable workspace tiles, responsive layouts, a searchable student directory, CSV exports and operational charts. Signed-in owners/administrators see the full management workspace; teachers get a teaching-focused workspace; students and guardians receive a limited portal landing page rather than the school-wide student directory.
+The interface uses a consistent multi-colour design system, a persistent Northstar masthead, a branded collapsed-sidebar canvas, grouped searchable navigation, spacious workspace layouts, operational charts and CSV exports. Connected workflows include student records, admissions, guardian and staff profiles, academic years, classes, subjects, attendance registers, fee invoices and payment receipts. Signed-in owners/administrators see the full management workspace; teachers get a teaching-focused workspace; students and guardians receive a limited portal landing page rather than the school-wide student directory.
 
 ## Run locally
 
@@ -91,11 +91,11 @@ Do not send connection strings or passwords in chat, commit them to GitHub, or p
 
 ## Honest implementation status
 
-**Connected to Django:** authentication token sign-in, active school membership lookup, school selection, and persistent student list/create API operations. Admissions applications, guardian profiles and staff profiles have API-backed list/create flows; the remaining modules still require complete user-facing workflows.
+**Connected to Django:** authentication token sign-in, active school membership lookup, school selection, student records, admissions applications, guardian profiles, staff profiles, academic years, classes, subjects, attendance registers, fee invoices and fee payment receipts. The finance workspace calculates billed, received and outstanding totals from invoice/payment records, supports partial payments, and exports the invoice ledger. Fee receipt validation rejects zero/negative payments and payments above the invoice balance.
 
 **Backend API foundations:** admissions, guardian profiles, guardian links, academic years, classes, subjects, timetable slots, class enrolments, attendance, assessments, grade entries, staff profiles, fee invoices, fee payments, notifications and audit events have school-scoped API endpoints and model foundations. Some are API-only and do not yet have complete frontend workflows.
 
-**Preview-only frontend modules:** library, transport, communications, events, reports, HR/payroll, facilities and some academic/finance screens still use illustrative data or session-only interactions. They are not yet production-ready workflows.
+**Preview-only frontend modules:** library, transport, communications, events, reports, HR/payroll, facilities, timetable scheduling and gradebook workflows still use illustrative data or session-only interactions. Online payment gateway checkout, automated family billing notices, guardian/student self-service account activation and detailed class-scoped teacher permissions are not yet implemented.
 
 The unauthenticated preview uses fictional sample records. Do not enter real student, parent or staff information in preview mode. The workspace selector is not a substitute for server-side authorization. The API now applies role-based read access as well as write access: school-wide student records are not readable by student or guardian memberships. The current teacher/guardian/student portals are role-focused foundations; personal guardian/student record scoping and complete portals still need to be implemented before institutional use.
 
