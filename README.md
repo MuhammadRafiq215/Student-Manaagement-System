@@ -39,15 +39,13 @@ streamlit run streamlit_app.py
 
 ## Deployment status and hosting plan
 
-The Streamlit front end remains on Streamlit Community Cloud. The Django API deployment is prepared as a **Render Blueprint** in the repository root (`render.yaml`), targeting the Singapore region and explicitly selecting Render's free web-service plan. Render's official documentation currently advertises a free Python web service without a credit card, but the free instance has limited resources, sleeps after 15 minutes of inactivity and can restart. If the dashboard asks for payment details, stop and do not enter them; verify that the service is still set to the Free plan.
+The Streamlit front end remains on Streamlit Community Cloud. The Django API has an optional Render Blueprint in the repository root (`render.yaml`), but Render is **not currently usable for this account** because its signup flow is requesting card verification. Do not add a card or proceed with a paid service just to deploy this project. The Blueprint is retained as a future option if account billing requirements change.
 
-[Render free Django hosting details](https://render.com/hosting/django) · [Render Blueprint documentation](https://render.com/docs/blueprint-spec)
+We reviewed alternative providers and documented their current Django compatibility, Neon connectivity, card requirements and free-tier limitations in [HOSTING_OPTIONS.md](HOSTING_OPTIONS.md). No provider in that review is confirmed as a dependable, no-card, production-suitable host for the API. The immediate development path is local Django + the existing Neon PostgreSQL database, with fictional data only in the public Streamlit preview.
 
-The Blueprint requests the two Neon database URLs as private dashboard secrets (`sync: false`) and generates a Django secret key. It does not contain database credentials. Render supplies its own service hostname, which Django uses for allowed-host and HTTPS CSRF-origin configuration.
+The Render Blueprint requests the two Neon database URLs as private dashboard secrets (`sync: false`) and generates a Django secret key. It does not contain database credentials. If Render becomes available later, the pooled Neon URL belongs in `DATABASE_URL` and the direct Neon URL in `DATABASE_URL_UNPOOLED`. The included `backend/start.sh` applies migrations at process startup before starting Gunicorn; before scaling or production use, move migrations to a controlled release step.
 
-**Deployment workflow:** after the Blueprint is created, enter the pooled Neon URL as `DATABASE_URL` and the direct Neon URL as `DATABASE_URL_UNPOOLED` in Render's private environment settings. The free Render service does not support a separate pre-deploy command, so the included `backend/start.sh` applies migrations at process startup before starting Gunicorn. This is acceptable for the initial single-instance learning deployment; before scaling or production use, move migrations to a controlled pre-deploy/release step and use a suitable production hosting plan.
-
-Keep the Streamlit frontend's `NORTHSTAR_API_URL` secret set to the deployed Django API base URL (no trailing `/api`). Do not commit real connection strings, database passwords or Django secret keys.
+Keep the Streamlit frontend's `NORTHSTAR_API_URL` secret set only when a Django API is actually deployed (no trailing `/api`). Do not commit real connection strings, database passwords or Django secret keys.
 
 ## Backend and Neon PostgreSQL
 
