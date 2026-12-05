@@ -39,14 +39,15 @@ streamlit run streamlit_app.py
 
 ## Deployment status and hosting plan
 
-The Streamlit front end remains deployed on Streamlit Community Cloud. The Django API is not yet deployed; the previous Render setup reached a payment-card verification screen, so no card details are required or stored in this repository.
+The Streamlit front end remains on Streamlit Community Cloud. The Django API deployment is prepared as a **Render Blueprint** in the repository root (`render.yaml`), targeting the Singapore region and explicitly selecting Render's free web-service plan. Render's official documentation currently advertises a free Python web service without a credit card, but the free instance has limited resources, sleeps after 15 minutes of inactivity and can restart. If the dashboard asks for payment details, stop and do not enter them; verify that the service is still set to the Free plan.
 
-We are evaluating a card-free API host separately from the database. A free PostgreSQL option such as [Neon](https://neon.com/) can provide a persistent database, but it does not host the Django web process. Neon advertises a free Postgres plan with no credit card required; free compute and storage quotas apply. Do not use a temporary SQLite file on an ephemeral web host for real school records.
+[Render free Django hosting details](https://render.com/hosting/django) · [Render Blueprint documentation](https://render.com/docs/blueprint-spec)
 
-[PythonAnywhere](https://www.pythonanywhere.com/) offers a limited free web app, but its published free-account limits (100 CPU seconds/day, 512 MiB disk and a one-month web-app expiry) make it a temporary learning/demo option, not a dependable school platform host. Its free accounts also have restricted outbound network access, so a connection to an external Postgres provider must be verified before choosing it.
+The Blueprint requests the two Neon database URLs as private dashboard secrets (`sync: false`) and generates a Django secret key. It does not contain database credentials. Render supplies its own service hostname, which Django uses for allowed-host and HTTPS CSRF-origin configuration.
 
-**Current decision:** keep the Streamlit preview online, continue backend development and testing in GitHub Actions, and choose the Django host only after confirming that it supports Python/Django, outbound PostgreSQL connections, HTTPS, persistent environment variables and a free signup that does not demand a payment card. Never enter a card or share payment credentials just to continue development.
+**Deployment workflow:** after the Blueprint is created, enter the pooled Neon URL as `DATABASE_URL` and the direct Neon URL as `DATABASE_URL_UNPOOLED` in Render's private environment settings. The free Render service does not support a separate pre-deploy command, so the included `backend/start.sh` applies migrations at process startup before starting Gunicorn. This is acceptable for the initial single-instance learning deployment; before scaling or production use, move migrations to a controlled pre-deploy/release step and use a suitable production hosting plan.
 
+Keep the Streamlit frontend's `NORTHSTAR_API_URL` secret set to the deployed Django API base URL (no trailing `/api`). Do not commit real connection strings, database passwords or Django secret keys.
 
 ## Backend and Neon PostgreSQL
 
@@ -78,15 +79,14 @@ python manage.py runserver
 
 The safe template is in `backend/.env.example`. It contains placeholders only. Never commit a real `.env` file, connection string, database password or Django secret key.
 
-### When a Neon project is created later
+### Connecting the existing Neon project
 
-1. In Neon, create a project and open **Connect**.
+1. In the existing Neon project, open **Connect** and select the `production` branch, `neondb` database and `neondb_owner` role.
 2. Copy the pooled URL into the API host's secret named `DATABASE_URL`.
 3. Turn connection pooling off in the Neon Connect dialog and copy the direct URL into `DATABASE_URL_UNPOOLED`.
-4. Set `DJANGO_DEBUG=false`, a long random `DJANGO_SECRET_KEY`, the API host in `DJANGO_ALLOWED_HOSTS`, and its HTTPS origin in `CSRF_TRUSTED_ORIGINS`.
-5. Run `python manage.py migrate --noinput` as the host's pre-deploy command. The management entry point automatically uses `DATABASE_URL_UNPOOLED` for this command.
-6. Start the API with `gunicorn --chdir backend config.wsgi:application --bind 0.0.0.0:$PORT` from the repository root.
-7. Configure the Streamlit app's `NORTHSTAR_API_URL` secret with the Django API's base URL (no trailing `/api`).
+4. The Render Blueprint generates `DJANGO_SECRET_KEY`, sets `DJANGO_DEBUG=false`, and derives allowed hosts and trusted HTTPS origins from Render's hostname.
+5. The included startup script runs migrations with `DATABASE_URL_UNPOOLED`, then starts Gunicorn.
+6. Configure the Streamlit app's `NORTHSTAR_API_URL` secret with the Django API's base URL (no trailing `/api`).
 
 Do not send connection strings or passwords in chat, commit them to GitHub, or put them in Streamlit frontend source. Configure database secrets only in the private environment-variable settings of the Django API host. No Neon account, database or credential has been created as part of this code preparation.
 
@@ -95,7 +95,9 @@ Do not send connection strings or passwords in chat, commit them to GitHub, or p
 
 **Connected to Django:** authentication token sign-in, active school membership lookup, school selection, and persistent student list/create API operations. Admissions applications, guardian profiles and staff profiles have API-backed list/create flows; the remaining modules still require complete user-facing workflows.
 
-**Preview-only modules:** admissions, guardians, staff, classes, timetable, attendance, exams, fees, library, transport, communications, events, reports, HR/payroll, facilities and settings currently provide interface structure and illustrative data. Their database models, APIs, role-specific workflows, audit trails and tests still need to be implemented before operational use.
+**Backend API foundations:** admissions, guardian profiles, guardian links, academic years, classes, subjects, timetable slots, class enrolments, attendance, assessments, grade entries, staff profiles, fee invoices, fee payments, notifications and audit events have school-scoped API endpoints and model foundations. Some are API-only and do not yet have complete frontend workflows.
+
+**Preview-only frontend modules:** library, transport, communications, events, reports, HR/payroll, facilities and some academic/finance screens still use illustrative data or session-only interactions. They are not yet production-ready workflows.
 
 The unauthenticated preview uses fictional sample records. Do not enter real student, parent or staff information in preview mode. The workspace selector is not a substitute for server-side authorization. Only the Django API's authenticated school membership and role permissions protect live student operations.
 
