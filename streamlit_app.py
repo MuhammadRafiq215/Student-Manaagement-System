@@ -833,7 +833,7 @@ def portal_overview_page(role):
             cols = st.columns(2)
             for index, (page, desc) in enumerate(shortcuts):
                 with cols[index % 2]:
-                    with st.container(border=True):
+                    with st.container():
                         st.markdown(f"**{page}**")
                         st.caption(desc)
                         if st.button("Open workspace →", key=f"teacher_shortcut_{page}", use_container_width=True):
@@ -849,7 +849,7 @@ def portal_overview_page(role):
         st.markdown("")
         st.info("Your personal student/guardian records will appear here once the school enables the linked family and learner portal workflows. This preview does not expose the school's full student directory or financial records.")
         for page, desc in [("Communications", "Read school notices and community updates."), ("Events & Calendar", "Explore upcoming school activities and dates.")]:
-            with st.container(border=True):
+            with st.container():
                 st.markdown(f"**{page}**")
                 st.caption(desc)
                 if st.button("Open workspace →", key=f"{role}_shortcut_{page}", use_container_width=True):
