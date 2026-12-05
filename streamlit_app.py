@@ -621,6 +621,22 @@ def academics_page():
             st.dataframe(pd.DataFrame(subjects), use_container_width=True, hide_index=True)
         else:
             st.info("No subjects have been added yet.")
+        if classes and subjects:
+            with st.expander("＋ Assign a subject to a class"):
+                class_options = {f'{item.get("name", "Class")} · {item.get("grade_level", "")} {item.get("section", "")}': item for item in classes}
+                subject_options = {f'{item.get("name", "Subject")} · {item.get("code", "")}': item for item in subjects}
+                with st.form("northstar_class_subject"):
+                    chosen_class = st.selectbox("Class", list(class_options))
+                    chosen_subject = st.selectbox("Subject", list(subject_options))
+                    periods = st.number_input("Periods per week", min_value=1, max_value=20, value=4)
+                    save_assignment = st.form_submit_button("Assign subject", type="primary")
+                    if save_assignment:
+                        try:
+                            api_request("POST", "/api/class-subjects/", json={"school_class": str(class_options[chosen_class]["id"]), "subject": str(subject_options[chosen_subject]["id"]), "weekly_periods": int(periods)})
+                            st.success("Subject assigned to the selected class.")
+                            st.rerun()
+                        except requests.RequestException as exc:
+                            st.error(f"Could not assign subject: {exc}")
         with st.expander("＋ Add subject"):
             with st.form("northstar_add_subject"):
                 subject_name = st.text_input("Subject name", placeholder="Mathematics")
@@ -638,18 +654,68 @@ def academics_page():
                             st.error(f"Could not save subject: {exc}")
 
 def timetable_page():
-    heading("ACADEMIC OPERATIONS • SCHEDULING","Timetable & room planner","A weekly view of lessons, rooms and teacher allocations.")
-    days=["Monday","Tuesday","Wednesday","Thursday","Friday"]
-    slots=["08:00–08:45","08:50–09:35","09:50–10:35","10:40–11:25","11:45–12:30","12:35–13:20"]
-    subjects=["Mathematics","Physics","English","Computer Science","Chemistry","History"]
-    timetable=[]
-    for i,slot in enumerate(slots):
-        row={"Period":slot}
-        for j,day in enumerate(days): row[day]=subjects[(i+j)%len(subjects)]
-        timetable.append(row)
-    st.dataframe(pd.DataFrame(timetable),use_container_width=True,hide_index=True)
-    st.info("Timetable shown is a sample. Conflict detection, room allocation and teacher availability require the scheduling backend.")
-
+    heading("ACADEMIC OPERATIONS • SCHEDULING", "Timetable & room planner",
+            "Review lesson allocations and schedule class subjects into the school week.")
+    if not (API_BASE and st.session_state.api_token and st.session_state.active_school):
+        st.info("Timetable preview: connect a school workspace to save lesson slots and room allocations.")
+        days=["Monday","Tuesday","Wednesday","Thursday","Friday"]
+        slots=["08:00–08:45","08:50–09:35","09:50–10:35","10:40–11:25","11:45–12:30","12:35–13:20"]
+        subjects=["Mathematics","Physics","English","Computer Science","Chemistry","History"]
+        timetable=[]
+        for i,slot in enumerate(slots):
+            row={"Period":slot}
+            for j,day in enumerate(days):
+                row[day]=subjects[(i+j)%len(subjects)]
+            timetable.append(row)
+        st.dataframe(pd.DataFrame(timetable),use_container_width=True,hide_index=True)
+        return
+    try:
+        assignments=api_records("/api/class-subjects/")
+        slots=api_records("/api/timetable/")
+        classes={str(item.get("id")):item for item in api_records("/api/classes/")}
+        subjects={str(item.get("id")):item for item in api_records("/api/subjects/")}
+    except requests.RequestException as exc:
+        st.error(f"Timetable records could not be loaded: {exc}")
+        return
+    assignment_lookup={}
+    assignment_options={}
+    for item in assignments:
+        school_class=classes.get(str(item.get("school_class")), {})
+        subject=subjects.get(str(item.get("subject")), {})
+        label=f'{school_class.get("name","Class")} · {subject.get("name","Subject")}'
+        assignment_lookup[str(item.get("id"))]=label
+        assignment_options[label]=item
+    if slots:
+        rows=[]
+        weekdays=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
+        for item in slots:
+            day_index=int(item.get("weekday",0))
+            rows.append({"Class & subject":assignment_lookup.get(str(item.get("class_subject")),"Unassigned class subject"),"Day":weekdays[day_index] if 0<=day_index<7 else "—","Starts":item.get("starts_at",""),"Ends":item.get("ends_at",""),"Room":item.get("room","")})
+        st.dataframe(pd.DataFrame(rows),use_container_width=True,hide_index=True)
+    else:
+        st.info("No lesson slots have been scheduled yet.")
+    if not assignment_options:
+        st.warning("Assign subjects to classes before scheduling lessons.")
+        return
+    with st.expander("＋ Add timetable slot"):
+        with st.form("northstar_timetable_slot"):
+            chosen=st.selectbox("Class · subject",list(assignment_options))
+            weekday=st.selectbox("Day",["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"])
+            x,y=st.columns(2)
+            starts=x.time_input("Starts at",value=datetime.strptime("08:00","%H:%M").time())
+            ends=y.time_input("Ends at",value=datetime.strptime("08:45","%H:%M").time())
+            room=st.text_input("Room",placeholder="B-204")
+            save=st.form_submit_button("Save lesson slot",type="primary")
+            if save:
+                if ends<=starts:
+                    st.error("The end time must be later than the start time.")
+                else:
+                    try:
+                        api_request("POST","/api/timetable/",json={"class_subject":str(assignment_options[chosen]["id"]),"weekday":["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"].index(weekday),"starts_at":starts.strftime("%H:%M:%S"),"ends_at":ends.strftime("%H:%M:%S"),"room":room.strip()})
+                        st.success("Lesson slot saved to the school timetable.")
+                        st.rerun()
+                    except requests.RequestException as exc:
+                        st.error(f"Could not save timetable slot: {exc}")
 
 def attendance_page():
     heading("DAILY OPERATIONS • ATTENDANCE","Attendance centre","Take a class register, review the day's attendance and keep a reliable record.")
