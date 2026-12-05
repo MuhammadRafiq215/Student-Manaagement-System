@@ -1,7 +1,8 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .views import MySchoolsAPIView, StudentViewSet\nfrom .views import (
+from .views import MySchoolsAPIView, StudentViewSet
+from .views import (
     AcademicYearViewSet, AdmissionApplicationViewSet, AssessmentViewSet,
     AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
