@@ -182,66 +182,111 @@ def students_frame():
 
 
 def render_login():
-    heading("SECURE ACCESS • NORTHSTAR IDENTITY", "Welcome to Northstar", "Sign in to your school workspace. Your account only sees schools where it has an active membership.")
-    if not API_BASE:
-        st.warning("The Django API URL is not configured. Set NORTHSTAR_API_URL in the Streamlit deployment secrets to enable real sign-in and persistent student records.")
-        st.code('NORTHSTAR_API_URL = "https://your-django-api.example.com"', language="toml")
-    left, right = st.columns([1.1, .9], gap="large")
+    heading("NORTHSTAR IDENTITY • ONE PLATFORM, EVERY SCHOOL", "Welcome to Northstar",
+            "A secure, multi-school workspace for school leaders, teachers, families and learners.")
+    left, right = st.columns([1.08, .92], gap="large")
     with left:
         st.markdown("""
-        <div class="panel">
-        <div class="kicker">ONE PLATFORM • EVERY SCHOOL</div>
-        <h2>Everything your school needs, in one organised place.</h2>
-        <p style="color:#748198">A connected workspace for school leaders, teachers, families and learners — designed to scale from one campus to a multi-school group.</p>
-        <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:1.1rem">
-          <span class="tag tag-blue">Student lifecycle</span><span class="tag tag-violet">Academic operations</span>
-          <span class="tag tag-teal">School finance</span><span class="tag tag-pink">Family engagement</span>
-        </div></div>
+        <div class="panel" style="padding:1.5rem">
+          <div class="kicker">THE SCHOOL OPERATING SYSTEM</div>
+          <h2 style="font-size:1.65rem!important">Run your school community from one connected place.</h2>
+          <p style="color:#748198;line-height:1.8">Admissions, learner records, academic operations, family engagement, finance and school intelligence — organised around each school's own secure workspace.</p>
+          <div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:1.1rem">
+            <span class="tag tag-blue">Student lifecycle</span><span class="tag tag-violet">Academic operations</span>
+            <span class="tag tag-teal">School finance</span><span class="tag tag-pink">Family engagement</span>
+            <span class="tag tag-amber">People & culture</span>
+          </div>
+        </div>
         """, unsafe_allow_html=True)
         st.markdown("")
-        st.markdown("#### Built around clear school operations")
-        for label, desc in [
-            ("01 · One secure identity","Django authentication and school membership permissions."),
-            ("02 · School-level data","Student records are scoped to the selected school."),
-            ("03 · Expandable modules","Admissions, academics, finance, transport and more."),
-        ]:
-            st.markdown(f"**{label}**  \n<small style='color:#7b879c'>{desc}</small>", unsafe_allow_html=True)
+        st.markdown("#### Designed for the whole school")
+        feature_cols = st.columns(2)
+        features = [
+            ("01 · School leadership","A clear command centre for day-to-day decisions."),
+            ("02 · Teachers","Classes, attendance, timetables and assessments."),
+            ("03 · Families","Connected guardian accounts and learner updates."),
+            ("04 · Learners","A consistent academic and school-life experience."),
+        ]
+        for i, (title, desc) in enumerate(features):
+            with feature_cols[i % 2]:
+                st.markdown(f'<div class="panel" style="min-height:112px;margin-bottom:10px"><b>{title}</b><div class="small-muted" style="margin-top:7px">{desc}</div></div>', unsafe_allow_html=True)
     with right:
-        with st.form("northstar_login"):
-            st.markdown("### Sign in")
-            username = st.text_input("Username", placeholder="Your school username")
-            password = st.text_input("Password", type="password", placeholder="Your password")
-            submit = st.form_submit_button("Sign in securely", type="primary", use_container_width=True)
-            if submit:
-                if not API_BASE:
-                    st.error("The API is not configured yet. Ask the administrator to configure NORTHSTAR_API_URL.")
-                elif not username.strip() or not password:
-                    st.error("Enter both username and password.")
-                else:
-                    try:
-                        response = requests.post(f"{API_BASE}/api/token/", json={"username": username.strip(), "password": password}, timeout=12)
-                        response.raise_for_status()
-                        st.session_state.api_token = response.json()["token"]
-                        st.session_state.api_user = username.strip()
-                        st.session_state.api_schools = requests.get(
-                            f"{API_BASE}/api/schools/",
-                            headers={"Authorization": f"Token {st.session_state.api_token}"},
-                            timeout=12,
-                        ).json()
-                        if not st.session_state.api_schools:
-                            st.session_state.api_token = ""
-                            st.error("This account has no active school membership. Ask your school administrator for access.")
-                        else:
-                            st.session_state.active_school = st.session_state.api_schools[0]
-                            st.success("Signed in. Your school workspace is ready.")
-                            st.rerun()
-                    except requests.RequestException:
-                        st.error("Could not reach the school API. Check the API URL and try again.")
-                    except (KeyError, ValueError):
-                        st.error("The API returned an unexpected sign-in response.")
-        st.caption("Passwords are sent directly to your configured Django API over HTTPS. Northstar does not store them in the Streamlit session.")
-
-
+        st.markdown('<div class="panel" style="padding:1.25rem">', unsafe_allow_html=True)
+        sign_in_tab, sign_up_tab = st.tabs(["Sign in", "Create a school"])
+        with sign_in_tab:
+            st.markdown("### Sign in to your workspace")
+            with st.form("northstar_login"):
+                username = st.text_input("Username", placeholder="Your school username")
+                password = st.text_input("Password", type="password", placeholder="Your password")
+                submit = st.form_submit_button("Sign in securely", type="primary", use_container_width=True)
+                if submit:
+                    if not API_BASE:
+                        st.error("Account access is not online yet. Explore the public product preview while the school service is being deployed.")
+                    elif not username.strip() or not password:
+                        st.error("Enter both your username and password.")
+                    else:
+                        try:
+                            response = requests.post(f"{API_BASE}/api/token/", json={"username": username.strip(), "password": password}, timeout=15)
+                            response.raise_for_status()
+                            st.session_state.api_token = response.json()["token"]
+                            st.session_state.api_user = username.strip()
+                            schools_response = requests.get(f"{API_BASE}/api/schools/", headers={"Authorization": f"Token {st.session_state.api_token}"}, timeout=15)
+                            schools_response.raise_for_status()
+                            st.session_state.api_schools = schools_response.json()
+                            if not st.session_state.api_schools:
+                                st.session_state.api_token = ""
+                                st.error("This account has no active school membership. Contact your school administrator.")
+                            else:
+                                st.session_state.active_school = st.session_state.api_schools[0]
+                                st.success("Welcome back. Your school workspace is ready.")
+                                st.rerun()
+                        except requests.RequestException:
+                            st.error("We could not sign you in. Check your details or try again shortly.")
+                        except (KeyError, ValueError):
+                            st.error("The account service returned an unexpected response.")
+        with sign_up_tab:
+            st.markdown("### Create your school workspace")
+            st.caption("Register your school and become its first workspace owner.")
+            with st.form("northstar_signup"):
+                school_name = st.text_input("School or organisation name", placeholder="e.g. Northstar Academy")
+                new_username = st.text_input("Choose a username", placeholder="At least 3 characters")
+                email = st.text_input("Email address", placeholder="you@school.edu")
+                new_password = st.text_input("Create a password", type="password")
+                confirm_password = st.text_input("Confirm password", type="password")
+                create = st.form_submit_button("Create school workspace", type="primary", use_container_width=True)
+                if create:
+                    if not API_BASE:
+                        st.error("New account registration will be available when the school service is online. Explore the public preview meanwhile.")
+                    elif not all([school_name.strip(), new_username.strip(), email.strip(), new_password]):
+                        st.error("Complete all fields to create your workspace.")
+                    elif len(new_username.strip()) < 3:
+                        st.error("Choose a username with at least 3 characters.")
+                    elif new_password != confirm_password:
+                        st.error("The passwords do not match.")
+                    else:
+                        try:
+                            response = requests.post(f"{API_BASE}/api/signup/", json={"school_name": school_name.strip(), "username": new_username.strip(), "email": email.strip(), "password": new_password}, timeout=20)
+                            if response.status_code == 400:
+                                errors = response.json()
+                                messages = [str(message) for value in errors.values() for message in (value if isinstance(value, list) else [value])]
+                                st.error("Please review the registration details: " + " ".join(messages))
+                            else:
+                                response.raise_for_status()
+                                data = response.json()
+                                st.session_state.api_token = data["token"]
+                                st.session_state.api_user = data["username"]
+                                schools_response = requests.get(f"{API_BASE}/api/schools/", headers={"Authorization": f"Token {st.session_state.api_token}"}, timeout=15)
+                                schools_response.raise_for_status()
+                                st.session_state.api_schools = schools_response.json()
+                                st.session_state.active_school = st.session_state.api_schools[0]
+                                st.success("Your school workspace has been created.")
+                                st.rerun()
+                        except requests.RequestException:
+                            st.error("We could not complete registration. Please try again shortly.")
+                        except (KeyError, ValueError, IndexError):
+                            st.error("The account service returned an unexpected registration response.")
+        st.markdown('</div>', unsafe_allow_html=True)
+    st.caption("Your password is sent to the school identity service over HTTPS and is not stored in the Streamlit session.")
 def overview_page():
     frame, live = students_frame()
     total = len(frame)
@@ -538,72 +583,74 @@ def generic_module(name):
 
 
 def main():
+    module_names = [m[0] for m in MODULES]
+    pages = {
+        "Overview": overview_page,
+        "Admissions": admissions_page,
+        "Students": students_page,
+        "Parents & Guardians": lambda: people_page("Parents & Guardians"),
+        "Staff & Teachers": lambda: people_page("Staff & Teachers"),
+        "Classes & Subjects": academics_page,
+        "Timetable": timetable_page,
+        "Attendance": attendance_page,
+        "Exams & Gradebook": academics_page,
+        "Fees & Finance": finance_page,
+        "Library": lambda: generic_module("Library"),
+        "Transport": lambda: generic_module("Transport"),
+        "Communications": communications_page,
+        "Events & Calendar": events_page,
+        "Reports & Analytics": reports_page,
+        "HR & Payroll": lambda: generic_module("HR & Payroll"),
+        "Facilities": lambda: generic_module("Facilities"),
+        "Settings": lambda: generic_module("Settings"),
+    }
     if not st.session_state.api_token:
+        with st.sidebar:
+            st.markdown("# ✦ NORTHSTAR")
+            st.caption("SCHOOL MANAGEMENT OS")
+            st.markdown('<span class="tag tag-amber">PUBLIC PRODUCT PREVIEW</span>', unsafe_allow_html=True)
+            st.divider()
+            st.caption("EXPLORE ALL WORKSPACES")
+            current = st.radio("Workspace", module_names, index=0, label_visibility="collapsed")
+            st.divider()
+            st.caption("Preview records are fictional. Changes are temporary and are not saved to a school database.")
+            st.markdown("**Account access**")
+            st.caption("Sign in or create a school workspace from the welcome panel.")
         render_login()
-        st.divider()
-        st.markdown("#### Explore the public product preview")
-        preview=st.selectbox("Open a preview workspace",["Overview","Students","Admissions","Academics","Timetable","Attendance","Fees & Finance","Communications","Reports & Analytics"])
-        if preview=="Overview": overview_page()
-        elif preview=="Students": students_page()
-        elif preview=="Admissions": admissions_page()
-        elif preview=="Academics": academics_page()
-        elif preview=="Timetable": timetable_page()
-        elif preview=="Attendance": attendance_page()
-        elif preview=="Fees & Finance": finance_page()
-        elif preview=="Communications": communications_page()
-        elif preview=="Reports & Analytics": reports_page()
+        st.markdown("")
+        st.markdown(f'<div class="kicker">PRODUCT TOUR • {current.upper()}</div>', unsafe_allow_html=True)
+        pages[current]()
         return
 
-    school_names=[f'{s["name"]} · {s["role"].replace("_"," ").title()}' for s in st.session_state.api_schools]
+    school_names = [f'{s["name"]} · {s["role"].replace("_", " ").title()}' for s in st.session_state.api_schools]
     with st.sidebar:
         st.markdown("# ✦ NORTHSTAR")
         st.caption("SCHOOL MANAGEMENT OS")
         st.divider()
-        selected=st.selectbox("ACTIVE SCHOOL",school_names,index=max(0,next((i for i,s in enumerate(st.session_state.api_schools) if s["id"]==st.session_state.active_school["id"]),0)))
-        st.session_state.active_school=st.session_state.api_schools[school_names.index(selected)]
-        st.markdown(f"**{st.session_state.active_school['name']}**")
+        selected = st.selectbox("ACTIVE SCHOOL", school_names, index=max(0, next((i for i, s in enumerate(st.session_state.api_schools) if s["id"] == st.session_state.active_school["id"]), 0)))
+        st.session_state.active_school = st.session_state.api_schools[school_names.index(selected)]
+        st.markdown(f'**{st.session_state.active_school["name"]}**')
         st.caption(f"Signed in as {st.session_state.api_user}")
         st.divider()
-        st.caption("NAVIGATION")
-        module_names=[m[0] for m in MODULES]
-        current=st.radio("Workspace",module_names,label_visibility="collapsed")
+        st.caption("ALL WORKSPACES")
+        current = st.radio("Workspace", module_names, label_visibility="collapsed")
         st.divider()
         st.caption("CONNECTED SERVICES")
         st.markdown("🟢 Django identity")
         st.markdown("🟢 School membership")
         st.markdown("🟢 Student records API")
-        st.markdown("🟡 Other modules in preview")
-        if st.button("Sign out",use_container_width=True):
-            st.session_state.api_token=""
-            st.session_state.api_user=""
-            st.session_state.api_schools=[]
-            st.session_state.active_school=None
+        st.markdown("🟡 Additional modules are being connected")
+        if st.button("Sign out", use_container_width=True):
+            st.session_state.api_token = ""
+            st.session_state.api_user = ""
+            st.session_state.api_schools = []
+            st.session_state.active_school = None
             st.rerun()
         st.caption("Northstar · Multi-school platform")
-    pages={
-        "Overview":overview_page,
-        "Admissions":admissions_page,
-        "Students":students_page,
-        "Parents & Guardians":lambda:people_page("Parents & Guardians"),
-        "Staff & Teachers":lambda:people_page("Staff & Teachers"),
-        "Classes & Subjects":academics_page,
-        "Timetable":timetable_page,
-        "Attendance":attendance_page,
-        "Exams & Gradebook":academics_page,
-        "Fees & Finance":finance_page,
-        "Library":lambda:generic_module("Library"),
-        "Transport":lambda:generic_module("Transport"),
-        "Communications":communications_page,
-        "Events & Calendar":events_page,
-        "Reports & Analytics":reports_page,
-        "HR & Payroll":lambda:generic_module("HR & Payroll"),
-        "Facilities":lambda:generic_module("Facilities"),
-        "Settings":lambda:generic_module("Settings"),
-    }
     try:
         pages[current]()
     except requests.RequestException:
-        st.error("The school API could not be reached. Check the Django service and try refreshing.")
+        st.error("The school API could not be reached. Check the service and refresh the workspace.")
 
 
 if __name__=="__main__":
