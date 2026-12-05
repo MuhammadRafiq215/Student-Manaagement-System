@@ -5,7 +5,7 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.text import slugify
-from rest_framework import status, viewsets
+from rest_framework import status, viewsets\nfrom django.db import models
 from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import MethodNotAllowed
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -132,3 +132,161 @@ class StudentViewSet(viewsets.ModelViewSet):
             role__in=[SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN],
         )
         serializer.save(school=membership.school)
+
+
+from .models import (
+    AcademicYear, AdmissionApplication, Assessment, AttendanceRecord,
+    AuditEvent, ClassEnrollment, ClassSubject, FeeInvoice, FeePayment,
+    GradeEntry, Guardian, SchoolClass, SchoolNotification, StaffProfile,
+    StudentGuardian, Subject, TimetableSlot,
+)
+from .serializers import (
+    AcademicYearSerializer, AdmissionApplicationSerializer, AssessmentSerializer,
+    AttendanceRecordSerializer, AuditEventSerializer, ClassEnrollmentSerializer,
+    ClassSubjectSerializer, FeeInvoiceSerializer, FeePaymentSerializer,
+    GradeEntrySerializer, GuardianSerializer, SchoolClassSerializer,
+    SchoolNotificationSerializer, StaffProfileSerializer, StudentGuardianSerializer,
+    SubjectSerializer, TimetableSlotSerializer,
+)
+
+
+class SchoolScopedViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+
+    def get_school(self):
+        return School.objects.get(
+            pk=self.request.headers.get("X-School-ID"),
+            is_active=True,
+            memberships__user=self.request.user,
+            memberships__is_active=True,
+        )
+
+    def get_queryset(self):
+        school_id = self.request.headers.get("X-School-ID")
+        if not school_id:
+            return self.queryset.none()
+        return self.queryset.filter(school_id=school_id)
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["school_id"] = self.request.headers.get("X-School-ID")
+        return context
+
+    def perform_create(self, serializer):
+        school = self.get_school()
+        instance = serializer.save(school=school)
+        AuditEvent.objects.create(
+            school=school, actor=self.request.user, action="created",
+            object_type=instance.__class__.__name__, object_id=str(instance.pk),
+        )
+
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        AuditEvent.objects.create(
+            school=instance.school, actor=self.request.user, action="updated",
+            object_type=instance.__class__.__name__, object_id=str(instance.pk),
+        )
+
+
+class AdmissionApplicationViewSet(SchoolScopedViewSet):
+    queryset = AdmissionApplication.objects.all()
+    serializer_class = AdmissionApplicationSerializer
+
+
+class GuardianViewSet(SchoolScopedViewSet):
+    queryset = Guardian.objects.all()
+    serializer_class = GuardianSerializer
+
+
+class StudentGuardianViewSet(SchoolScopedViewSet):
+    queryset = StudentGuardian.objects.select_related("student", "guardian").all()
+    serializer_class = StudentGuardianSerializer
+
+
+class AcademicYearViewSet(SchoolScopedViewSet):
+    queryset = AcademicYear.objects.all()
+    serializer_class = AcademicYearSerializer
+
+
+class SchoolClassViewSet(SchoolScopedViewSet):
+    queryset = SchoolClass.objects.select_related("academic_year").all()
+    serializer_class = SchoolClassSerializer
+
+
+class SubjectViewSet(SchoolScopedViewSet):
+    queryset = Subject.objects.all()
+    serializer_class = SubjectSerializer
+
+
+class ClassSubjectViewSet(SchoolScopedViewSet):
+    queryset = ClassSubject.objects.select_related("school_class", "subject").all()
+    serializer_class = ClassSubjectSerializer
+
+
+class TimetableSlotViewSet(SchoolScopedViewSet):
+    queryset = TimetableSlot.objects.select_related("class_subject").all()
+    serializer_class = TimetableSlotSerializer
+
+
+class ClassEnrollmentViewSet(SchoolScopedViewSet):
+    queryset = ClassEnrollment.objects.select_related("student", "school_class").all()
+    serializer_class = ClassEnrollmentSerializer
+
+
+class AttendanceRecordViewSet(SchoolScopedViewSet):
+    queryset = AttendanceRecord.objects.select_related("student", "school_class").all()
+    serializer_class = AttendanceRecordSerializer
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+
+
+class AssessmentViewSet(SchoolScopedViewSet):
+    queryset = Assessment.objects.select_related("class_subject").all()
+    serializer_class = AssessmentSerializer
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+
+
+class GradeEntryViewSet(SchoolScopedViewSet):
+    queryset = GradeEntry.objects.select_related("assessment", "student").all()
+    serializer_class = GradeEntrySerializer
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+
+
+class StaffProfileViewSet(SchoolScopedViewSet):
+    queryset = StaffProfile.objects.all()
+    serializer_class = StaffProfileSerializer
+
+
+class FeeInvoiceViewSet(SchoolScopedViewSet):
+    queryset = FeeInvoice.objects.select_related("student").all()
+    serializer_class = FeeInvoiceSerializer
+
+
+class FeePaymentViewSet(SchoolScopedViewSet):
+    queryset = FeePayment.objects.select_related("invoice").all()
+    serializer_class = FeePaymentSerializer
+
+
+class SchoolNotificationViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = SchoolNotificationSerializer
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+
+    def get_queryset(self):
+        school_id = self.request.headers.get("X-School-ID")
+        if not school_id:
+            return SchoolNotification.objects.none()
+        return SchoolNotification.objects.filter(school_id=school_id).filter(
+            models.Q(recipient=self.request.user) | models.Q(recipient__isnull=True)
+        )
+
+
+class AuditEventViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = AuditEvent.objects.select_related("actor").all()
+    serializer_class = AuditEventSerializer
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+
+    def get_queryset(self):
+        school_id = self.request.headers.get("X-School-ID")
+        if not school_id:
+            return AuditEvent.objects.none()
+        return AuditEvent.objects.filter(school_id=school_id)
