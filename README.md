@@ -25,7 +25,7 @@ The Streamlit application now has a broad school operations shell with 18 visibl
 - Facilities
 - School settings
 
-The interface uses a refreshed multi-colour design system, responsive Streamlit layout, searchable student directory, CSV exports, attendance register preview, announcement composer, and operational charts.
+The interface uses a refreshed multi-colour design system, larger and more readable sidebar navigation grouped by workflow, searchable module navigation, spacious clickable workspace tiles, responsive layouts, a searchable student directory, CSV exports and operational charts. Signed-in owners/administrators see the full management workspace; teachers get a teaching-focused workspace; students and guardians receive a limited portal landing page rather than the school-wide student directory.
 
 ## Run locally
 
@@ -97,7 +97,7 @@ Do not send connection strings or passwords in chat, commit them to GitHub, or p
 
 **Preview-only frontend modules:** library, transport, communications, events, reports, HR/payroll, facilities and some academic/finance screens still use illustrative data or session-only interactions. They are not yet production-ready workflows.
 
-The unauthenticated preview uses fictional sample records. Do not enter real student, parent or staff information in preview mode. The workspace selector is not a substitute for server-side authorization. Only the Django API's authenticated school membership and role permissions protect live student operations.
+The unauthenticated preview uses fictional sample records. Do not enter real student, parent or staff information in preview mode. The workspace selector is not a substitute for server-side authorization. The API now applies role-based read access as well as write access: school-wide student records are not readable by student or guardian memberships. The current teacher/guardian/student portals are role-focused foundations; personal guardian/student record scoping and complete portals still need to be implemented before institutional use.
 
 ## Technology
 
