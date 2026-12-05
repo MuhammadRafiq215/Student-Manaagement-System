@@ -3,10 +3,13 @@ services:
     name: northstar-api
     runtime: python
     plan: free
+    region: singapore
+    branch: main
     rootDir: backend
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
-    startCommand: python manage.py migrate && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 120
+    startCommand: bash start.sh
     healthCheckPath: /health/
+    autoDeployTrigger: checksPass
     envVars:
       - key: DJANGO_DEBUG
         value: "false"
@@ -14,7 +17,5 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
-      - key: DJANGO_ALLOWED_HOSTS
-        value: northstar-api.onrender.com
-      - key: CSRF_TRUSTED_ORIGINS
-        value: https://northstar-api.onrender.com
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
