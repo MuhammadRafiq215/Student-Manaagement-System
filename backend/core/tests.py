@@ -55,6 +55,16 @@ class TenantBoundaryTests(APITestCase):
         )
         self.assertEqual(response.status_code, 403)
 
+    def test_guardian_cannot_read_school_wide_student_directory(self):
+        SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="guardian")
+        response = self.client.get("/api/students/", HTTP_X_SCHOOL_ID=str(self.school.id))
+        self.assertEqual(response.status_code, 403)
+
+    def test_student_cannot_read_school_wide_student_directory(self):
+        SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="student")
+        response = self.client.get("/api/students/", HTTP_X_SCHOOL_ID=str(self.school.id))
+        self.assertEqual(response.status_code, 403)
+
     def test_school_signup_creates_owner_and_school(self):
         cache.clear()
         response = self.client.post(
