@@ -140,6 +140,19 @@ input,textarea,[data-baseweb="select"]{border-radius:10px!important}
 .panel{border-radius:20px}
 .stButton>button,.stDownloadButton>button{min-height:2.7rem}
 @media(max-width:800px){.block-container{padding-left:1rem;padding-right:1rem}.hero{padding:1.2rem}.hero-title{font-size:1.55rem}}
+html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],[data-testid="stMainBlockContainer"]{background-color:#f6f8fc!important}
+header[data-testid="stHeader"]{background:rgba(246,248,252,.94)!important}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div:first-child{background:linear-gradient(180deg,#17233d 0%,#202e4b 100%)!important}
+[data-testid="stSidebarCollapsedControl"],[data-testid="stSidebarCollapseButton"]{background:#202e4b!important;color:#fff!important;border:1px solid #52658b!important;border-radius:0 12px 12px 0!important}
+[data-testid="stSidebarCollapsedControl"] svg,[data-testid="stSidebarCollapseButton"] svg{fill:#fff!important;color:#fff!important}
+[data-testid="stMainBlockContainer"]{max-width:1640px!important;padding-top:1.05rem!important}
+.northstar-masthead{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.8rem 1.1rem;margin:.15rem 0 1rem;border:1px solid #e5eaf3;border-radius:17px;background:linear-gradient(105deg,#fff 0%,#f0f3ff 68%,#f4efff 100%);box-shadow:0 8px 24px rgba(32,49,91,.045)}
+.northstar-wordmark{font:800 1.12rem 'Manrope',sans-serif;letter-spacing:-.045em;color:#1d2c4a}
+.northstar-wordmark span{display:inline-flex;align-items:center;justify-content:center;width:2rem;height:2rem;margin-right:.55rem;border-radius:10px;background:linear-gradient(135deg,#536cf2,#8a63e8);color:#fff}
+.northstar-tagline{font-size:.72rem;color:#7a879c;margin-left:.2rem}
+.northstar-school{font-size:.78rem;font-weight:700;color:#596780;text-align:right}
+[data-testid="stMain"] .stForm{padding:1rem;border:1px solid #e8edf5;border-radius:16px;background:#fff}
+[data-testid="stMain"] .stExpander{border:1px solid #e8edf5;border-radius:14px;background:#fff}
 </style>
 """, unsafe_allow_html=True)
 
@@ -700,26 +713,121 @@ def attendance_page():
             metric_card(label,str(count),"Current register",icon)
 
 def finance_page():
-    heading("FINANCE • FEE MANAGEMENT","Fees & finance","A clear operational view of billing, instalments and collections.")
-    a,b,c,d=st.columns(4)
-    for col,label,value,note,icon in zip([a,b,c,d],["Billed this term","Collected","Outstanding","Scholarships"],["PKR 8.4M","PKR 6.9M","PKR 1.5M","PKR 420K"],["Illustrative totals","82% collection rate","Pending instalments","Awarded support"],["＄","✓","◷","✧"]):
-        with col: metric_card(label,value,note,icon)
-    left,right=st.columns([1.2,1])
-    with left:
-        panel_title("Monthly collections")
-        months=["Aug","Sep","Oct","Nov","Dec","Jan"]
-        values=[920,1080,1120,980,1320,1480]
-        fig=px.area(x=months,y=values,markers=True)
-        fig.update_traces(line_color="#20a994",fillcolor="rgba(32,169,148,.12)")
-        fig.update_layout(height=300,paper_bgcolor="white",plot_bgcolor="white",xaxis_title="",yaxis_title="PKR thousands")
-        st.plotly_chart(fig,use_container_width=True)
-    with right:
-        panel_title("Fee collection status")
-        fig=go.Figure(data=[go.Pie(labels=["Collected","Outstanding","Scholarship"],values=[69,15,16],hole=.68,marker=dict(colors=["#20a994","#e0a13e","#8a63e8"]))])
-        fig.update_layout(height=300,showlegend=True,paper_bgcolor="white",margin=dict(l=5,r=5,t=10,b=5))
-        st.plotly_chart(fig,use_container_width=True)
-    st.info("Finance figures are fictional placeholders. Payment processing, invoices and student balances are not connected to a live ledger.")
-
+    heading("FINANCE • ACCOUNTS RECEIVABLE", "Fees & finance",
+            "Create fee invoices, record payments received by the school and reconcile each learner's outstanding balance.")
+    if not (API_BASE and st.session_state.api_token and st.session_state.active_school):
+        st.info("Finance preview: connect a school account to manage real invoices and receipts. No sample money figures are presented as actual collections.")
+        st.markdown('<div class="panel"><div class="kicker">FEE COLLECTION WORKFLOW</div><h3>From invoice to confirmed receipt</h3><p class="small-muted">Create an invoice, share its reference with the family, record funds received and review the remaining balance and receipt history.</p></div>', unsafe_allow_html=True)
+        return
+    try:
+        students = api_records("/api/students/")
+        invoices = api_records("/api/fee-invoices/")
+        payments = api_records("/api/fee-payments/")
+    except requests.RequestException as exc:
+        st.error(f"Finance records could not be loaded: {exc}")
+        return
+    payments_by_invoice = {}
+    for payment in payments:
+        payments_by_invoice.setdefault(str(payment.get("invoice")), []).append(payment)
+    def amount(value):
+        try:
+            return float(value or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    invoice_rows = []
+    billed = collected = outstanding = 0.0
+    for invoice in invoices:
+        due = amount(invoice.get("amount_due"))
+        received = sum(amount(item.get("amount")) for item in payments_by_invoice.get(str(invoice.get("id")), []))
+        balance = max(due - received, 0)
+        billed += due
+        collected += received
+        outstanding += balance
+        label = "Paid" if balance <= 0 and due > 0 else ("Part paid" if received > 0 else invoice.get("status", "issued").replace("_", " ").title())
+        invoice_rows.append({"Invoice": invoice.get("invoice_number", ""), "Student ID": str(invoice.get("student", "")), "Description": invoice.get("description", ""), "Due date": invoice.get("due_date", ""), "Billed (PKR)": due, "Paid (PKR)": received, "Balance (PKR)": balance, "Status": label, "_id": str(invoice.get("id", ""))})
+    cols = st.columns(4)
+    metrics = [("Total billed", f"PKR {billed:,.0f}", f"{len(invoices)} invoices", "🧾"), ("Payments received", f"PKR {collected:,.0f}", f"{len(payments)} receipts recorded", "✓"), ("Outstanding balance", f"PKR {outstanding:,.0f}", "Across current invoices", "◷"), ("Collection rate", f"{(collected / billed * 100):.1f}%" if billed else "—", "Received ÷ billed", "📊")]
+    for col, metric in zip(cols, metrics):
+        with col:
+            metric_card(*metric)
+    create_tab, record_tab, ledger_tab = st.tabs(["＋ Create invoice", "＋ Record a payment", "Invoice ledger"])
+    with create_tab:
+        st.caption("Issue a fee invoice against a learner's school record.")
+        if not students:
+            st.info("Add a student record before creating an invoice.")
+        else:
+            options = {f'{item.get("admission_number", str(item.get("id", "")))} · {item.get("first_name", "")} {item.get("last_name", "")}'.strip(): item for item in students}
+            with st.form("northstar_create_invoice"):
+                chosen = st.selectbox("Student", list(options))
+                x, y = st.columns(2)
+                invoice_number = x.text_input("Invoice number", placeholder="INV-2026-001")
+                due_date = y.date_input("Payment due date", value=date.today() + timedelta(days=14))
+                description = st.text_input("Fee description", placeholder="Tuition fee · Term 2")
+                amount_due = st.number_input("Amount due (PKR)", min_value=1.0, step=500.0)
+                issue = st.form_submit_button("Create invoice", type="primary", use_container_width=True)
+                if issue:
+                    if not invoice_number.strip() or not description.strip():
+                        st.error("Enter an invoice number and fee description.")
+                    else:
+                        try:
+                            api_request("POST", "/api/fee-invoices/", json={"student": str(options[chosen]["id"]), "invoice_number": invoice_number.strip(), "description": description.strip(), "amount_due": f"{amount_due:.2f}", "due_date": due_date.isoformat(), "status": "issued"})
+                            st.success("Invoice created in the selected school's finance ledger.")
+                            st.rerun()
+                        except requests.HTTPError as exc:
+                            st.error(f"Invoice was not created. Check the invoice number and permissions. ({exc.response.status_code})")
+                        except requests.RequestException as exc:
+                            st.error(f"Finance service error: {exc}")
+    with record_tab:
+        payable = []
+        for invoice in invoices:
+            due = amount(invoice.get("amount_due"))
+            received = sum(amount(item.get("amount")) for item in payments_by_invoice.get(str(invoice.get("id")), []))
+            if due > received and invoice.get("status") != "void":
+                payable.append((invoice, due - received))
+        if not payable:
+            st.info("There are no unpaid invoices available to receive a payment against.")
+        else:
+            labels = [f'{item.get("invoice_number", "Invoice")} · {item.get("description", "")} · Balance PKR {balance:,.2f}' for item, balance in payable]
+            with st.form("northstar_record_payment"):
+                selected_label = st.selectbox("Invoice", labels)
+                selected_invoice, remaining = payable[labels.index(selected_label)]
+                st.caption(f"Outstanding balance: PKR {remaining:,.2f}")
+                paid_amount = st.number_input("Amount received (PKR)", min_value=1.0, max_value=float(remaining), step=500.0)
+                x, y = st.columns(2)
+                paid_on = x.date_input("Date received", value=date.today())
+                method = y.selectbox("Payment method", ["cash", "bank", "online", "other"], format_func=lambda value: value.replace("_", " ").title())
+                reference = st.text_input("Receipt / transaction reference", placeholder="Optional reference")
+                record = st.form_submit_button("Save payment receipt", type="primary", use_container_width=True)
+                if record:
+                    try:
+                        api_request("POST", "/api/fee-payments/", json={"invoice": str(selected_invoice["id"]), "amount": f"{paid_amount:.2f}", "paid_on": paid_on.isoformat(), "method": method, "reference": reference.strip()})
+                        status_value = "paid" if paid_amount >= remaining else "part_paid"
+                        api_request("PATCH", f'/api/fee-invoices/{selected_invoice["id"]}/', json={"status": status_value})
+                        st.success("Payment receipt recorded. The invoice status has been updated.")
+                        st.rerun()
+                    except requests.HTTPError as exc:
+                        st.error(f"Payment could not be recorded. Please verify the invoice and receipt details. ({exc.response.status_code})")
+                    except requests.RequestException as exc:
+                        st.error(f"Finance service error: {exc}")
+    with ledger_tab:
+        if invoice_rows:
+            ledger = pd.DataFrame(invoice_rows)
+            status_filter = st.selectbox("Filter invoices", ["All", "Unpaid", "Part paid", "Paid", "Overdue", "Draft"], key="finance_status_filter")
+            if status_filter == "Unpaid":
+                ledger = ledger[(ledger["Paid (PKR)"] == 0) & (ledger["Balance (PKR)"] > 0)]
+            elif status_filter != "All":
+                ledger = ledger[ledger["Status"].str.casefold() == status_filter.casefold()]
+            st.dataframe(ledger.drop(columns=["_id"]), use_container_width=True, hide_index=True)
+            st.download_button("Export invoice ledger", ledger.drop(columns=["_id"]).to_csv(index=False).encode("utf-8"), "northstar-fee-ledger.csv", "text/csv")
+        else:
+            st.info("No fee invoices have been issued yet.")
+    with st.expander("Payment history"):
+        if payments:
+            invoice_lookup = {str(item.get("id")): item for item in invoices}
+            rows = [{"Invoice": invoice_lookup.get(str(payment.get("invoice")), {}).get("invoice_number", str(payment.get("invoice", ""))), "Amount (PKR)": amount(payment.get("amount")), "Date": payment.get("paid_on", ""), "Method": str(payment.get("method", "")).replace("_", " ").title(), "Reference": payment.get("reference", "")} for payment in payments]
+            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        else:
+            st.caption("No payment receipts have been recorded yet.")
 
 def communications_page():
     heading("COMMUNITY • COMMUNICATIONS","Announcements & messaging","Draft school-wide updates and keep communication organised.")
@@ -953,6 +1061,8 @@ def main():
     if current == "Overview" and role in {"teacher", "guardian", "student"}:
         pages[current] = lambda: portal_overview_page(role)
     st.markdown(f'<div class="topline"><span>Northstar  /  {current}</span><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div>', unsafe_allow_html=True)
+    school_label = st.session_state.active_school.get("name", "School workspace") if st.session_state.active_school else "Product preview · fictional records"
+    st.markdown(f'<div class="northstar-masthead"><div><div class="northstar-wordmark"><span>✦</span>NORTHSTAR</div><div class="northstar-tagline">A connected workspace for the whole school</div></div><div class="northstar-school">{school_label}<br><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div></div><div class="topline"><span>Workspace  /  {current}</span><span>School operations</span></div>', unsafe_allow_html=True)
     try:
         pages[current]()
     except requests.HTTPError as exc:
