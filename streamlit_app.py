@@ -121,6 +121,25 @@ div[data-testid="stMetric"]{background:#fff;border:1px solid #e8edf5;border-radi
 .stTabs [aria-selected="true"]{background:#e9edff!important;color:#4d62db!important}
 input,textarea,[data-baseweb="select"]{border-radius:10px!important}
 .small-muted{font-size:.78rem;color:#8290a5}
+[data-testid="stSidebar"]{min-width:285px}
+[data-testid="stSidebar"] .block-container{padding-top:1.1rem}
+[data-testid="stSidebar"] .stButton{margin:.18rem 0}
+[data-testid="stSidebar"] .stButton>button{min-height:3rem;padding:.62rem .85rem;border-radius:12px;text-align:left;font-weight:650;letter-spacing:.005em;transition:all .18s ease}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]{background:rgba(255,255,255,.055);border:1px solid rgba(220,230,255,.10);color:#eaf0ff}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover{background:rgba(255,255,255,.13);border-color:rgba(190,205,255,.34);color:#fff}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(105deg,#6278ff,#8b68ed);border:1px solid rgba(255,255,255,.2);color:#fff;box-shadow:0 7px 18px rgba(74,92,210,.26)}
+.sidebar-section{font-size:.68rem;font-weight:850;letter-spacing:.14em;text-transform:uppercase;color:#91a4c7;margin:1.15rem .25rem .42rem}
+.sidebar-brand{font:800 1.38rem 'Manrope',sans-serif;letter-spacing:-.045em;color:#fff}
+.sidebar-sub{font-size:.66rem;letter-spacing:.16em;font-weight:800;color:#9badd0;margin-top:.15rem}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.35rem 0 .8rem;color:#7887a0;font-size:.8rem}
+.role-pill{display:inline-block;border-radius:99px;padding:.3rem .7rem;background:#edf0ff;color:#5266dc;font-size:.7rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.hero{padding:1.7rem 1.9rem;border-radius:24px;background:linear-gradient(115deg,#fff 0%,#edf1ff 52%,#f8efff 100%);border:1px solid #e5eafa;box-shadow:0 15px 42px rgba(35,51,95,.07);margin-bottom:1.35rem}
+.metric{min-height:142px;padding:1.15rem 1.2rem;border-radius:20px;transition:transform .18s ease,box-shadow .18s ease}
+.metric:hover,.module-card:hover{transform:translateY(-2px);box-shadow:0 14px 30px rgba(32,49,91,.09)}
+.module-card{min-height:148px;padding:1.15rem;border-radius:19px;transition:transform .18s ease,box-shadow .18s ease}
+.panel{border-radius:20px}
+.stButton>button,.stDownloadButton>button{min-height:2.7rem}
+@media(max-width:800px){.block-container{padding-left:1rem;padding-right:1rem}.hero{padding:1.2rem}.hero-title{font-size:1.55rem}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -771,10 +790,103 @@ def generic_module(name):
         st.write("**Still required:** persistent Django models, tenant-scoped API endpoints, role permissions, validation, audit history and workflow tests.")
 
 
+def set_active_page(page_name):
+    st.session_state.active_page = page_name
+
+
+def role_workspace(role):
+    """Keep the interface focused on each membership role; API permissions remain authoritative."""
+    all_pages = [item[0] for item in MODULES]
+    access = {
+        "owner": all_pages,
+        "admin": all_pages,
+        "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Communications", "Events & Calendar"],
+        "guardian": ["Overview", "Communications", "Events & Calendar"],
+        "student": ["Overview", "Communications", "Events & Calendar"],
+    }
+    return access.get(role, ["Overview"])
+
+
+def portal_overview_page(role):
+    role_titles = {
+        "teacher": ("Your teaching workspace", "A focused home for the classes, learning and daily work you support."),
+        "guardian": ("Your family portal", "A clear place for school communication and community updates."),
+        "student": ("Your learning space", "A focused home for school life, communication and learning."),
+    }
+    title, subtitle = role_titles.get(role, ("Your Northstar workspace", "Welcome to your school community."))
+    heading("NORTHSTAR • PERSONAL WORKSPACE", title, subtitle)
+    if role == "teacher":
+        try:
+            classes = api_records("/api/classes/")
+            attendance = api_records("/api/attendance/")
+            today = date.today().isoformat()
+            todays_records = [row for row in attendance if row.get("attendance_date") == today]
+            a, b, c = st.columns(3)
+            with a: metric_card("School classes", str(len(classes)), "Classes configured for this school", "▦")
+            with b: metric_card("Registers today", str(len(todays_records)), "Attendance records recorded today", "◷")
+            with c: metric_card("Your role", "Teacher", "Teaching and learning access", "✎")
+            st.markdown("")
+            panel_title("Teaching toolkit", "Your everyday teaching actions")
+            shortcuts = [("Classes & Subjects", "Review the academic structure"), ("Timetable", "View the school timetable"), ("Attendance", "Open a class register"), ("Exams & Gradebook", "Work with assessments and grades")]
+            cols = st.columns(2)
+            for index, (page, desc) in enumerate(shortcuts):
+                with cols[index % 2]:
+                    with st.container(border=True):
+                        st.markdown(f"**{page}**")
+                        st.caption(desc)
+                        if st.button("Open workspace →", key=f"teacher_shortcut_{page}", use_container_width=True):
+                            set_active_page(page)
+                            st.rerun()
+        except requests.RequestException as exc:
+            st.error(f"Teaching data could not be loaded: {exc}")
+    else:
+        a, b, c = st.columns(3)
+        with a: metric_card("Your portal", "Ready", "Signed-in school workspace", "✦")
+        with b: metric_card("School updates", "Explore", "Announcements and community information", "✉")
+        with c: metric_card("School calendar", "Explore", "Events and important dates", "▣")
+        st.markdown("")
+        st.info("Your personal student/guardian records will appear here once the school enables the linked family and learner portal workflows. This preview does not expose the school's full student directory or financial records.")
+        for page, desc in [("Communications", "Read school notices and community updates."), ("Events & Calendar", "Explore upcoming school activities and dates.")]:
+            with st.container(border=True):
+                st.markdown(f"**{page}**")
+                st.caption(desc)
+                if st.button("Open workspace →", key=f"{role}_shortcut_{page}", use_container_width=True):
+                    set_active_page(page)
+                    st.rerun()
+
+
+def sidebar_navigation(available_pages):
+    groups = [
+        ("Your workspace", ["Overview"]),
+        ("People & admissions", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
+        ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook"]),
+        ("School operations", ["Fees & Finance", "Library", "Transport", "Communications", "Events & Calendar"]),
+        ("Insights & administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
+    ]
+    st.session_state.setdefault("active_page", "Overview")
+    if st.session_state.active_page not in available_pages:
+        st.session_state.active_page = "Overview"
+    current = st.session_state.active_page
+    query = st.text_input("⌕  Find a workspace", key="sidebar_module_search", placeholder="Search modules…")
+    for group_name, group_pages in groups:
+        visible = [name for name in group_pages if name in available_pages]
+        if query:
+            visible = [name for name in visible if query.casefold() in name.casefold()]
+        if not visible:
+            continue
+        st.markdown(f'<div class="sidebar-section">{group_name}</div>', unsafe_allow_html=True)
+        for name in visible:
+            module = next((item for item in MODULES if item[0] == name), None)
+            icon = module[1] if module else "•"
+            st.button(f"{icon}   {name}", key=f"northstar_nav_{name}", type="primary" if current == name else "secondary", use_container_width=True, on_click=set_active_page, args=(name,))
+    return st.session_state.active_page
+
+
 def main():
-    module_names = [m[0] for m in MODULES]
+    role = st.session_state.active_school.get("role", "visitor") if st.session_state.active_school else "visitor"
+    available_pages = role_workspace(role) if st.session_state.api_token else [item[0] for item in MODULES]
     pages = {
-        "Overview": overview_page,
+        "Overview": overview_page if role in {"owner", "admin", "visitor"} else lambda: portal_overview_page(role),
         "Admissions": admissions_page,
         "Students": students_page,
         "Parents & Guardians": lambda: people_page("Parents & Guardians"),
@@ -793,53 +905,59 @@ def main():
         "Facilities": lambda: generic_module("Facilities"),
         "Settings": lambda: generic_module("Settings"),
     }
-    if not st.session_state.api_token:
-        with st.sidebar:
-            st.markdown("# ✦ NORTHSTAR")
-            st.caption("SCHOOL MANAGEMENT OS")
-            st.markdown('<span class="tag tag-amber">PUBLIC PRODUCT PREVIEW</span>', unsafe_allow_html=True)
-            st.divider()
-            st.caption("EXPLORE ALL WORKSPACES")
-            current = st.radio("Workspace", module_names, index=0, label_visibility="collapsed")
-            st.divider()
-            st.caption("Preview records are fictional. Changes are temporary and are not saved to a school database.")
-            st.markdown("**Account access**")
-            st.caption("Sign in or create a school workspace from the welcome panel.")
-        render_login()
-        st.markdown("")
-        st.markdown(f'<div class="kicker">PRODUCT TOUR • {current.upper()}</div>', unsafe_allow_html=True)
-        pages[current]()
-        return
 
-    school_names = [f'{s["name"]} · {s["role"].replace("_", " ").title()}' for s in st.session_state.api_schools]
     with st.sidebar:
-        st.markdown("# ✦ NORTHSTAR")
-        st.caption("SCHOOL MANAGEMENT OS")
+        st.markdown('<div class="sidebar-brand">✦ NORTHSTAR</div><div class="sidebar-sub">SCHOOL MANAGEMENT OS</div>', unsafe_allow_html=True)
+        st.markdown("")
+        if st.session_state.api_token and st.session_state.active_school:
+            school = st.session_state.active_school
+            st.markdown(f'<div class="panel" style="background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);padding:.85rem"><div style="font-size:.68rem;color:#aebbd2;font-weight:800;letter-spacing:.1em">ACTIVE INSTITUTION</div><div style="font-weight:750;color:#fff;margin-top:.3rem">{school["name"]}</div><div style="font-size:.72rem;color:#b8c5dc;margin-top:.3rem">{st.session_state.api_user} · {role.replace("_"," ").title()}</div></div>', unsafe_allow_html=True)
+            if len(st.session_state.api_schools) > 1:
+                school_names = [f'{s["name"]} · {s["role"].replace("_", " ").title()}' for s in st.session_state.api_schools]
+                selected = st.selectbox("Switch institution", school_names, index=next((i for i,s in enumerate(st.session_state.api_schools) if s["id"] == school["id"]), 0), key="active_school_picker")
+                st.session_state.active_school = st.session_state.api_schools[school_names.index(selected)]
+                role = st.session_state.active_school.get("role", "visitor")
+                available_pages = role_workspace(role)
+        else:
+            st.markdown('<span class="tag tag-amber">PUBLIC PRODUCT PREVIEW</span>', unsafe_allow_html=True)
+            st.caption("Explore the interface using fictional sample records.")
         st.divider()
-        selected = st.selectbox("ACTIVE SCHOOL", school_names, index=max(0, next((i for i, s in enumerate(st.session_state.api_schools) if s["id"] == st.session_state.active_school["id"]), 0)))
-        st.session_state.active_school = st.session_state.api_schools[school_names.index(selected)]
-        st.markdown(f'**{st.session_state.active_school["name"]}**')
-        st.caption(f"Signed in as {st.session_state.api_user}")
+        current = sidebar_navigation(available_pages)
         st.divider()
-        st.caption("ALL WORKSPACES")
-        current = st.radio("Workspace", module_names, label_visibility="collapsed")
-        st.divider()
-        st.caption("CONNECTED SERVICES")
-        st.markdown("🟢 Django identity")
-        st.markdown("🟢 School membership")
-        st.markdown("🟢 Student records API")
-        st.markdown("🟡 Additional modules are being connected")
-        if st.button("Sign out", use_container_width=True):
-            st.session_state.api_token = ""
-            st.session_state.api_user = ""
-            st.session_state.api_schools = []
-            st.session_state.active_school = None
-            st.rerun()
-        st.caption("Northstar · Multi-school platform")
+        if st.session_state.api_token:
+            st.markdown('<div class="sidebar-section">Connected services</div>', unsafe_allow_html=True)
+            st.markdown("🟢  Django identity")
+            st.markdown("🟢  School membership")
+            st.markdown("🟢  Student records API")
+            if st.button("Sign out", key="northstar_signout", use_container_width=True):
+                st.session_state.api_token = ""
+                st.session_state.api_user = ""
+                st.session_state.api_schools = []
+                st.session_state.active_school = None
+                st.session_state.active_page = "Overview"
+                st.rerun()
+        else:
+            st.caption("Preview actions are temporary and do not write to a school database.")
+            st.caption("Sign in when your institution's Django service is connected.")
+
+    if st.session_state.api_token:
+        role = st.session_state.active_school.get("role", role)
+        available_pages = role_workspace(role)
+        if current not in available_pages:
+            current = "Overview"
+            st.session_state.active_page = current
+    else:
+        current = st.session_state.active_page
+    if current == "Overview" and role in {"teacher", "guardian", "student"}:
+        pages[current] = lambda: portal_overview_page(role)
+    st.markdown(f'<div class="topline"><span>Northstar  /  {current}</span><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div>', unsafe_allow_html=True)
     try:
         pages[current]()
-    except requests.RequestException:
-        st.error("The school API could not be reached. Check the service and refresh the workspace.")
+    except requests.HTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else "unknown"
+        st.error(f"The service returned an error ({status}). Check your school permissions or contact the administrator.")
+    except (requests.RequestException, RuntimeError) as exc:
+        st.error(f"The school service could not complete this action: {exc}")
 
 
 if __name__=="__main__":
