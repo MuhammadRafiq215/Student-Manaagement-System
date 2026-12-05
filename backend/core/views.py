@@ -259,11 +259,13 @@ class StaffProfileViewSet(SchoolScopedViewSet):
 
 
 class FeeInvoiceViewSet(SchoolScopedViewSet):
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
     queryset = FeeInvoice.objects.select_related("student").all()
     serializer_class = FeeInvoiceSerializer
 
 
 class FeePaymentViewSet(SchoolScopedViewSet):
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
     queryset = FeePayment.objects.select_related("invoice").all()
     serializer_class = FeePaymentSerializer
 
