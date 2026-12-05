@@ -59,13 +59,20 @@ TEMPLATES = [{
 }]
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
+# Runtime requests use DATABASE_URL (Neon's pooled endpoint is recommended).
+# manage.py switches DATABASE_URL to DATABASE_URL_UNPOOLED for migration commands.
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
-        conn_max_age=600,
+        conn_max_age=60,
+        conn_health_checks=True,
         ssl_require=not DEBUG,
     )
 }
+# Neon's PgBouncer pooler runs in transaction mode. Avoid server-side cursors,
+# which require session-level state that transaction pooling does not preserve.
+if os.environ.get("DATABASE_URL"):
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
