@@ -161,6 +161,43 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
         self.assertEqual(invoices.status_code, 403)
         self.assertEqual(payments.status_code, 403)
 
+    def test_fee_payment_cannot_exceed_invoice_balance(self):
+        from .models import FeeInvoice, FeePayment
+        student = Student.objects.get(school=self.school, admission_number="N-001")
+        invoice = FeeInvoice.objects.create(
+            school=self.school, student=student, invoice_number="INV-100",
+            description="Term fee", amount_due="100.00", due_date="2026-12-20",
+            status="issued",
+        )
+        first = self.client.post(
+            "/api/fee-payments/",
+            {"invoice": str(invoice.id), "amount": "70.00", "paid_on": "2026-12-06", "method": "cash"},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(first.status_code, 201)
+        second = self.client.post(
+            "/api/fee-payments/",
+            {"invoice": str(invoice.id), "amount": "40.00", "paid_on": "2026-12-06", "method": "bank"},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(second.status_code, 400)
+        self.assertEqual(FeePayment.objects.filter(invoice=invoice).count(), 1)
+
+    def test_fee_payment_rejects_zero_or_negative_amount(self):
+        from .models import FeeInvoice
+        student = Student.objects.get(school=self.school, admission_number="N-001")
+        invoice = FeeInvoice.objects.create(
+            school=self.school, student=student, invoice_number="INV-101",
+            description="Term fee", amount_due="100.00", due_date="2026-12-20",
+            status="issued",
+        )
+        response = self.client.post(
+            "/api/fee-payments/",
+            {"invoice": str(invoice.id), "amount": "0.00", "paid_on": "2026-12-06", "method": "cash"},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_teacher_can_write_attendance_but_not_finance(self):
         from .models import AttendanceRecord, SchoolClass, AcademicYear
         membership = SchoolMembership.objects.get(user=self.user, school=self.school)
