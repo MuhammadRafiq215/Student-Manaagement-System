@@ -297,15 +297,16 @@ def render_login():
 def overview_page():
     frame, live = students_frame()
     total = len(frame)
-    avg_att = float(frame["attendance"].mean()) if total and "attendance" in frame else 0
-    avg_score = float(frame["average"].mean()) if total and "average" in frame else 0
-    at_risk = int((frame["attendance"] < 85).sum()) if total and "attendance" in frame else 0
+    has_sample_metrics = not live and total and "attendance" in frame and "average" in frame
+    avg_att = float(frame["attendance"].mean()) if has_sample_metrics else None
+    avg_score = float(frame["average"].mean()) if has_sample_metrics else None
+    at_risk = int((frame["attendance"] < 85).sum()) if has_sample_metrics else None
     heading("COMMAND CENTRE • SCHOOL OVERVIEW", "Good day. Here's your school at a glance.", "A live operational snapshot for leadership, with quick access to the work that matters.")
     cols = st.columns(4)
     with cols[0]: metric_card("Enrolled students", f"{total:,}", "Current selected-school directory", "♧")
-    with cols[1]: metric_card("Attendance average", f"{avg_att:.1f}%", "Illustrative cohort indicator", "◷")
-    with cols[2]: metric_card("Academic average", f"{avg_score:.1f}%", "Sample performance indicator", "✎")
-    with cols[3]: metric_card("Follow-up flags", str(at_risk), "Students below 85% attendance", "♡")
+    with cols[1]: metric_card("Attendance average", f"{avg_att:.1f}%" if avg_att is not None else "Not connected", "Preview indicator" if not live else "Attendance reporting is next", "◷")
+    with cols[2]: metric_card("Academic average", f"{avg_score:.1f}%" if avg_score is not None else "Not connected", "Preview indicator" if not live else "Gradebook reporting is next", "✎")
+    with cols[3]: metric_card("Follow-up flags", str(at_risk) if at_risk is not None else "Not connected", "Preview indicator" if not live else "Student support reporting is next", "♡")
     st.markdown("")
     left, right = st.columns([1.35, 1], gap="large")
     with left:
@@ -544,14 +545,120 @@ def timetable_page():
 
 
 def attendance_page():
-    heading("DAILY OPERATIONS • ATTENDANCE","Attendance centre","Review attendance patterns and prepare a class register.")
-    frame,_=students_frame()
-    if frame.empty: st.info("Add students to begin."); return
+    heading("DAILY OPERATIONS • ATTENDANCE","Attendance centre","Take a class register, review the day's attendance and keep a reliable record.")
+
+    try:
+        frame, live = students_frame()
+    except (requests.RequestException, RuntimeError) as exc:
+        st.error(f"Student records could not be loaded: {exc}")
+        return
+
+    if live:
+        try:
+            classes = api_records("/api/classes/")
+            if not classes:
+                st.info("No classes are configured for this school yet. Add an academic year and class before taking attendance.")
+                return
+            class_labels = [
+                f'{item.get("name", "Unnamed class")} · {item.get("grade_level", "")} {item.get("section", "")}'.strip()
+                for item in classes
+            ]
+            selected_label = st.selectbox("Class register", class_labels)
+            selected_class = classes[class_labels.index(selected_label)]
+            register_date = st.date_input("Register date", value=date.today())
+            grade_value = str(selected_class.get("grade_level", "")).replace("Grade", "").strip().casefold()
+            section_value = str(selected_class.get("section", "")).strip().casefold()
+
+            if "grade" in frame:
+                student_grades = frame["grade"].fillna("").astype(str).str.replace("Grade", "", regex=False).str.strip().str.casefold()
+                subset = frame[student_grades == grade_value].copy()
+            else:
+                subset = frame.iloc[0:0].copy()
+            if section_value and "section" in subset:
+                subset = subset[subset["section"].fillna("").astype(str).str.strip().str.casefold() == section_value]
+            if subset.empty:
+                st.info("No students match this class's grade and section. Check the class setup and student placement.")
+                return
+
+            attendance_records = api_records("/api/attendance/")
+            existing = {
+                str(record.get("student")): record
+                for record in attendance_records
+                if str(record.get("school_class")) == str(selected_class.get("id"))
+                and str(record.get("attendance_date")) == register_date.isoformat()
+            }
+            status_values = ["present", "absent", "late", "excused"]
+            status_labels = ["Present", "Absent", "Late", "Excused"]
+            role = st.session_state.active_school.get("role", "")
+            can_mark = role in {"owner", "admin", "teacher"}
+            st.caption(f'{len(subset)} learners · {selected_class.get("name", selected_label)} · {register_date.strftime("%d %b %Y")}')
+            if not can_mark:
+                st.info("This is a read-only attendance view for your school role.")
+
+            selections = {}
+            with st.form("live_attendance_register"):
+                for _, student in subset.iterrows():
+                    student_id = str(student.get("id", ""))
+                    saved = existing.get(student_id, {})
+                    saved_status = saved.get("status", "present")
+                    default_index = status_values.index(saved_status) if saved_status in status_values else 0
+                    student_name = f'{student.get("first_name", "")} {student.get("last_name", "")}'.strip()
+                    chosen = st.selectbox(
+                        student_name or "Student",
+                        status_labels,
+                        index=default_index,
+                        key=f"live_att_{register_date}_{selected_class.get('id')}_{student_id}",
+                        disabled=not can_mark,
+                    )
+                    selections[student_id] = chosen
+                save = st.form_submit_button("Save attendance register", type="primary", disabled=not can_mark)
+
+            if save:
+                saved_count = 0
+                failures = []
+                for student_id, chosen in selections.items():
+                    payload = {
+                        "student": student_id,
+                        "school_class": str(selected_class.get("id")),
+                        "attendance_date": register_date.isoformat(),
+                        "status": status_values[status_labels.index(chosen)],
+                    }
+                    previous = existing.get(student_id)
+                    try:
+                        if previous:
+                            api_request("PATCH", f'/api/attendance/{previous["id"]}/', json=payload)
+                        else:
+                            api_request("POST", "/api/attendance/", json=payload)
+                        saved_count += 1
+                    except requests.RequestException as exc:
+                        failures.append(f"{student_id}: {exc}")
+                if saved_count:
+                    st.success(f"Saved attendance for {saved_count} learner(s).")
+                if failures:
+                    st.error(f"{len(failures)} record(s) could not be saved. Check permissions and whether another register already exists.")
+                st.rerun()
+
+            counts = [list(selections.values()).count(label) for label in status_labels]
+            cols = st.columns(4)
+            for col, label, count, icon in zip(cols, status_labels, counts, ["✓", "!", "◷", "＋"]):
+                with col:
+                    metric_card(label, str(count), "Current register", icon)
+            st.caption("Attendance is saved to the selected school's Django database. Each learner can have one attendance record per day.")
+            return
+        except requests.RequestException as exc:
+            st.error(f"Attendance records could not be loaded: {exc}")
+            return
+
+    if frame.empty:
+        st.info("Add students to begin the attendance preview.")
+        return
+    st.caption("DEMO MODE · Attendance changes below are stored only in this session.")
     date_value=st.date_input("Register date",value=date.today())
     class_options=sorted(frame["grade"].dropna().astype(str).unique()) if "grade" in frame else []
     selected=st.selectbox("Class / grade",class_options) if class_options else None
     subset=frame[frame["grade"]==selected].copy() if selected else frame.copy()
-    if "name" not in subset: subset["name"]=subset["first_name"].astype(str)+" "+subset["last_name"].astype(str)
+    if "name" not in subset:
+        subset["name"]=subset["first_name"].astype(str)+" "+subset["last_name"].astype(str)
     key=f"attendance_{date_value}_{selected}"
     if key not in st.session_state:
         st.session_state[key]={str(row.get("id",i)):"Present" for i,(_,row) in enumerate(subset.iterrows())}
@@ -563,12 +670,12 @@ def attendance_page():
         save=st.form_submit_button("Save register (demo)",type="primary")
         if save:
             st.session_state.demo_attendance[key]=st.session_state[key].copy()
-            st.success("Register saved to this session. Persistent attendance API is not yet implemented.")
+            st.success("Register saved to this session only.")
     statuses=list(st.session_state[key].values())
     a,b,c,d=st.columns(4)
     for col,label,count,icon in zip([a,b,c,d],["Present","Absent","Late","Excused"],[statuses.count(x) for x in ["Present","Absent","Late","Excused"]],["✓","!","◷","＋"]):
-        with col: metric_card(label,str(count),"Current register",icon)
-
+        with col:
+            metric_card(label,str(count),"Current register",icon)
 
 def finance_page():
     heading("FINANCE • FEE MANAGEMENT","Fees & finance","A clear operational view of billing, instalments and collections.")
