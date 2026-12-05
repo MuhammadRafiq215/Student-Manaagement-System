@@ -19,7 +19,16 @@ class HasSchoolMembershipAndRole(BasePermission):
         if membership is None:
             return False
         if request.method in SAFE_METHODS:
-            return True
+            allowed_read_roles = getattr(
+                view,
+                "read_roles",
+                {
+                    SchoolMembership.Role.OWNER,
+                    SchoolMembership.Role.ADMIN,
+                    SchoolMembership.Role.TEACHER,
+                },
+            )
+            return membership.role in allowed_read_roles
         allowed_roles = getattr(
             view,
             "write_roles",
