@@ -39,3 +39,16 @@ class StudentAdmin(SuperuserOnlyAdmin):
     list_display = ("admission_number", "first_name", "last_name", "school", "grade", "section", "status")
     list_filter = ("school", "status", "grade")
     search_fields = ("admission_number", "first_name", "last_name", "email")
+
+from .models import (
+    AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, AuditEvent,
+    ClassEnrollment, ClassSubject, FeeInvoice, FeePayment, GradeEntry, Guardian,
+    SchoolClass, SchoolNotification, StaffProfile, StudentGuardian, Subject, TimetableSlot,
+)
+
+for model in (
+    AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, AuditEvent,
+    ClassEnrollment, ClassSubject, FeeInvoice, FeePayment, GradeEntry, Guardian,
+    SchoolClass, SchoolNotification, StaffProfile, StudentGuardian, Subject, TimetableSlot,
+):
+    admin.site.register(model, SuperuserOnlyAdmin)
