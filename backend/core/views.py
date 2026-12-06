@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import AttendanceRecord, AuditEvent, ClassEnrollment, School, SchoolClass, SchoolMembership, Student
+from .models import (AcademicPeriod, AcademicYear, Assessment, AttendanceRecord, AuditEvent, ClassEnrollment, ClassSubject, GradeEntry, GradingBand, GradingScale, ReportCard, ReportCardSubject, School, SchoolClass, SchoolMembership, Student, StudentGuardian)
 from .permissions import HasSchoolMembershipAndRole
 from .serializers import StudentSerializer
 
@@ -1073,6 +1073,404 @@ class ReportCardSummaryAPIView(APIView):
             "report_type": "progress_summary",
             "is_official_report_card": False,
         })
+
+
+def _grade_for_percentage(scale, percentage):
+    if percentage is None:
+        return ""
+    bands = list(scale.bands.all())
+    for band in bands:
+        if band.minimum_percent <= percentage < band.maximum_percent:
+            return band.grade
+        if percentage == Decimal("100.00") and band.maximum_percent == Decimal("100.00"):
+            return band.grade
+    return ""
+
+
+class AcademicPeriodAPIView(APIView):
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+
+    def get(self, request):
+        school_id = request.headers.get("X-School-ID")
+        rows = AcademicPeriod.objects.filter(
+            school_id=school_id, academic_year__school_id=school_id
+        ).select_related("academic_year")
+        return Response([{
+            "id": str(row.pk), "name": row.name,
+            "academic_year": str(row.academic_year_id),
+            "academic_year_name": row.academic_year.name,
+            "starts_on": row.starts_on.isoformat(),
+            "ends_on": row.ends_on.isoformat(),
+            "is_current": row.is_current,
+        } for row in rows])
+
+    @transaction.atomic
+    def post(self, request):
+        school_id = request.headers.get("X-School-ID")
+        name = str(request.data.get("name", "")).strip()
+        year_id = str(request.data.get("academic_year", "")).strip()
+        starts_on = parse_date(str(request.data.get("starts_on", "")))
+        ends_on = parse_date(str(request.data.get("ends_on", "")))
+        is_current = request.data.get("is_current", False) is True
+        if not name or len(name) > 80 or not starts_on or not ends_on or ends_on <= starts_on:
+            return Response({"detail": "Provide a name and a valid period date range."}, status=400)
+        year = AcademicYear.objects.filter(pk=year_id, school_id=school_id).first()
+        if year is None:
+            return Response({"detail": "Select an academic year belonging to this school."}, status=400)
+        if starts_on < year.starts_on or ends_on > year.ends_on:
+            return Response({"detail": "The period must fall within its academic year."}, status=400)
+        if AcademicPeriod.objects.filter(school_id=school_id, academic_year=year, name__iexact=name).exists():
+            return Response({"detail": "A period with this name already exists in the academic year."}, status=409)
+        if is_current:
+            AcademicPeriod.objects.filter(school_id=school_id, academic_year=year, is_current=True).update(is_current=False)
+        period = AcademicPeriod.objects.create(
+            school_id=school_id, academic_year=year, name=name,
+            starts_on=starts_on, ends_on=ends_on, is_current=is_current,
+        )
+        AuditEvent.objects.create(
+            school_id=school_id, actor=request.user, action="academic_period_created",
+            object_type="AcademicPeriod", object_id=str(period.pk),
+        )
+        return Response({
+            "id": str(period.pk), "name": period.name,
+            "academic_year": str(year.pk), "academic_year_name": year.name,
+            "starts_on": period.starts_on.isoformat(), "ends_on": period.ends_on.isoformat(),
+            "is_current": period.is_current,
+        }, status=201)
+
+
+class GradingScaleAPIView(APIView):
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+
+    def get(self, request):
+        school_id = request.headers.get("X-School-ID")
+        scales = GradingScale.objects.filter(school_id=school_id).prefetch_related("bands")
+        return Response([{
+            "id": str(scale.pk), "name": scale.name, "is_default": scale.is_default,
+            "bands": [{
+                "grade": band.grade, "descriptor": band.descriptor,
+                "minimum_percent": str(band.minimum_percent),
+                "maximum_percent": str(band.maximum_percent),
+                "grade_point": str(band.grade_point) if band.grade_point is not None else None,
+            } for band in scale.bands.all()],
+        } for scale in scales])
+
+    @transaction.atomic
+    def post(self, request):
+        school_id = request.headers.get("X-School-ID")
+        name = str(request.data.get("name", "")).strip()
+        raw_bands = request.data.get("bands")
+        is_default = request.data.get("is_default", False) is True
+        if not name or len(name) > 100 or not isinstance(raw_bands, list) or not 2 <= len(raw_bands) <= 12:
+            return Response({"detail": "Provide a scale name and between 2 and 12 grade bands."}, status=400)
+        parsed = []
+        grades = set()
+        try:
+            for item in raw_bands:
+                if not isinstance(item, dict):
+                    raise ValueError("Each grading band must be an object.")
+                grade = str(item.get("grade", "")).strip()
+                lower = Decimal(str(item.get("minimum_percent", "")))
+                upper = Decimal(str(item.get("maximum_percent", "")))
+                point_raw = item.get("grade_point")
+                point = Decimal(str(point_raw)) if point_raw not in (None, "") else None
+                if (
+                    not grade or len(grade) > 12 or grade.casefold() in grades
+                    or not lower.is_finite() or not upper.is_finite()
+                    or lower < 0 or upper > 100 or upper <= lower
+                    or lower != lower.quantize(Decimal("0.01"))
+                    or upper != upper.quantize(Decimal("0.01"))
+                    or (point is not None and (not point.is_finite() or point < 0 or point > 5))
+                ):
+                    raise ValueError("Each band needs a unique grade, valid 0–100 boundaries and an optional grade point from 0 to 5.")
+                grades.add(grade.casefold())
+                parsed.append({
+                    "grade": grade, "descriptor": str(item.get("descriptor", ""))[:100],
+                    "minimum_percent": lower, "maximum_percent": upper, "grade_point": point,
+                })
+        except (InvalidOperation, TypeError, ValueError) as exc:
+            return Response({"detail": str(exc) or "Invalid grading band."}, status=400)
+        parsed.sort(key=lambda item: item["minimum_percent"])
+        if parsed[0]["minimum_percent"] != Decimal("0.00") or parsed[-1]["maximum_percent"] != Decimal("100.00"):
+            return Response({"detail": "Grade bands must cover the complete 0–100% range."}, status=400)
+        for index in range(1, len(parsed)):
+            if parsed[index - 1]["maximum_percent"] != parsed[index]["minimum_percent"]:
+                return Response({"detail": "Grade bands must be contiguous with no gaps or overlaps."}, status=400)
+        if GradingScale.objects.filter(school_id=school_id, name__iexact=name).exists():
+            return Response({"detail": "A grading scale with this name already exists."}, status=409)
+        if is_default:
+            GradingScale.objects.filter(school_id=school_id, is_default=True).update(is_default=False)
+        scale = GradingScale.objects.create(
+            school_id=school_id, name=name, is_default=is_default, created_by=request.user,
+        )
+        GradingBand.objects.bulk_create([
+            GradingBand(school_id=school_id, grading_scale=scale, **item)
+            for item in parsed
+        ])
+        AuditEvent.objects.create(
+            school_id=school_id, actor=request.user, action="grading_scale_created",
+            object_type="GradingScale", object_id=str(scale.pk),
+            details={"band_count": len(parsed), "is_default": is_default},
+        )
+        return Response({"id": str(scale.pk), "name": scale.name, "is_default": scale.is_default, "bands": len(parsed)}, status=201)
+
+
+class OfficialReportCardAPIView(APIView):
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    read_roles = {
+        SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.TEACHER, SchoolMembership.Role.GUARDIAN,
+    }
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+
+    def _card_payload(self, card):
+        return {
+            "id": str(card.pk),
+            "status": card.status,
+            "student": {
+                "id": str(card.student_id),
+                "name": f"{card.student.first_name} {card.student.last_name}".strip(),
+                "admission_number": card.student.admission_number,
+                "grade": card.student.grade, "section": card.student.section,
+            },
+            "school_class": card.school_class.name,
+            "academic_period": {"id": str(card.academic_period_id), "name": card.academic_period.name},
+            "academic_year": card.academic_period.academic_year.name,
+            "grading_scale": card.grading_scale.name,
+            "overall_percentage": str(card.overall_percentage) if card.overall_percentage is not None else None,
+            "overall_grade": card.overall_grade,
+            "teacher_comment": card.teacher_comment,
+            "principal_comment": card.principal_comment,
+            "subjects": [{
+                "id": str(row.pk), "class_subject": str(row.class_subject_id),
+                "subject": row.subject_name,
+                "percentage": str(row.percentage) if row.percentage is not None else None,
+                "grade": row.grade_label, "assessments_recorded": row.assessments_recorded,
+                "teacher_comment": row.teacher_comment,
+            } for row in card.subjects.all()],
+            "created_at": card.created_at.isoformat(),
+            "submitted_at": card.submitted_at.isoformat() if card.submitted_at else None,
+            "approved_at": card.approved_at.isoformat() if card.approved_at else None,
+            "published_at": card.published_at.isoformat() if card.published_at else None,
+        }
+
+    def get(self, request):
+        school_id = request.headers.get("X-School-ID")
+        membership = SchoolMembership.objects.filter(
+            user=request.user, school_id=school_id, is_active=True, school__is_active=True,
+        ).first()
+        if membership is None:
+            return Response({"detail": "Active school membership required."}, status=403)
+        cards = ReportCard.objects.filter(
+            school_id=school_id, student__school_id=school_id,
+            school_class__school_id=school_id, academic_period__school_id=school_id,
+            grading_scale__school_id=school_id,
+        ).select_related(
+            "student", "school_class", "academic_period__academic_year", "grading_scale",
+        ).prefetch_related("subjects")
+        period_id = request.query_params.get("academic_period")
+        if period_id:
+            cards = cards.filter(academic_period_id=period_id)
+        if membership.role == SchoolMembership.Role.TEACHER:
+            cards = cards.filter(school_class__class_subjects__teacher=request.user).distinct()
+        elif membership.role == SchoolMembership.Role.GUARDIAN:
+            linked_students = StudentGuardian.objects.filter(
+                school_id=school_id, guardian__school_id=school_id,
+                guardian__user=request.user, receives_academic_updates=True,
+                student__school_id=school_id,
+            ).values_list("student_id", flat=True)
+            cards = cards.filter(student_id__in=linked_students, status=ReportCard.Status.PUBLISHED)
+        return Response({"cards": [self._card_payload(card) for card in cards]})
+
+    @transaction.atomic
+    def post(self, request):
+        school_id = request.headers.get("X-School-ID")
+        class_id = str(request.data.get("school_class", "")).strip()
+        period_id = str(request.data.get("academic_period", "")).strip()
+        scale_id = str(request.data.get("grading_scale", "")).strip()
+        school_class = SchoolClass.objects.filter(
+            pk=class_id, school_id=school_id, academic_year__school_id=school_id,
+        ).select_related("academic_year").first()
+        period = AcademicPeriod.objects.filter(
+            pk=period_id, school_id=school_id, academic_year__school_id=school_id,
+        ).select_related("academic_year").first()
+        scale = GradingScale.objects.filter(school_id=school_id, pk=scale_id).prefetch_related("bands").first()
+        if not school_class or not period or period.academic_year_id != school_class.academic_year_id or not scale:
+            return Response({"detail": "Select a class, academic period and grading scale belonging to the same school and academic year."}, status=400)
+        bands = list(scale.bands.all())
+        if not bands or bands[0].minimum_percent != Decimal("0.00") or bands[-1].maximum_percent != Decimal("100.00"):
+            return Response({"detail": "The selected grading scale is incomplete."}, status=400)
+        assignments = list(ClassSubject.objects.filter(
+            school_id=school_id, school_class=school_class, subject__school_id=school_id,
+        ).select_related("subject"))
+        if not assignments:
+            return Response({"detail": "Add class subjects before generating report cards."}, status=400)
+        active_enrolments = ClassEnrollment.objects.filter(
+            school_id=school_id, school_class=school_class, is_active=True,
+            student__school_id=school_id, student__status=Student.Status.ACTIVE,
+        )
+        if active_enrolments.exists():
+            roster = list(Student.objects.filter(
+                pk__in=active_enrolments.values_list("student_id", flat=True),
+                school_id=school_id, status=Student.Status.ACTIVE,
+            ).order_by("last_name", "first_name"))
+        else:
+            grade_level = str(school_class.grade_level).replace("Grade", "").strip().casefold()
+            section = str(school_class.section).strip().casefold()
+            roster = [
+                student for student in Student.objects.filter(school_id=school_id, status=Student.Status.ACTIVE)
+                if str(student.grade).replace("Grade", "").strip().casefold() == grade_level
+                and (not section or str(student.section).strip().casefold() == section)
+            ]
+        if not roster:
+            return Response({"detail": "There are no active students in this class roster."}, status=400)
+
+        created = 0
+        existing = 0
+        for student in roster:
+            card, was_created = ReportCard.objects.get_or_create(
+                school_id=school_id, student=student, academic_period=period,
+                defaults={
+                    "school_class": school_class, "grading_scale": scale,
+                    "created_by": request.user,
+                },
+            )
+            if not was_created:
+                existing += 1
+                continue
+            subject_percentages = []
+            for assignment in assignments:
+                entries = GradeEntry.objects.filter(
+                    school_id=school_id, student=student,
+                    assessment__school_id=school_id,
+                    assessment__class_subject=assignment,
+                    assessment__assessment_date__gte=period.starts_on,
+                    assessment__assessment_date__lte=period.ends_on,
+                ).select_related("assessment")
+                weighted_points = Decimal("0")
+                total_weight = Decimal("0")
+                for entry in entries:
+                    weight = entry.assessment.weight_percent
+                    maximum = entry.assessment.maximum_score
+                    if weight > 0 and maximum > 0:
+                        weighted_points += (entry.score / maximum * Decimal("100")) * weight
+                        total_weight += weight
+                percentage = (
+                    (weighted_points / total_weight).quantize(Decimal("0.01"))
+                    if total_weight else None
+                )
+                grade = _grade_for_percentage(scale, percentage)
+                ReportCardSubject.objects.create(
+                    school_id=school_id, report_card=card, class_subject=assignment,
+                    subject_name=assignment.subject.name, percentage=percentage,
+                    grade_label=grade, assessments_recorded=entries.count(),
+                )
+                if percentage is not None:
+                    subject_percentages.append(percentage)
+            overall = (
+                (sum(subject_percentages, Decimal("0")) / len(subject_percentages)).quantize(Decimal("0.01"))
+                if subject_percentages else None
+            )
+            card.overall_percentage = overall
+            card.overall_grade = _grade_for_percentage(scale, overall)
+            card.save(update_fields=["overall_percentage", "overall_grade", "updated_at"])
+            created += 1
+
+        AuditEvent.objects.create(
+            school_id=school_id, actor=request.user, action="report_cards_generated",
+            object_type="AcademicPeriod", object_id=str(period.pk),
+            details={"class_id": str(school_class.pk), "created_count": created, "existing_count": existing},
+        )
+        return Response({"created_count": created, "existing_count": existing, "total_students": len(roster)}, status=201)
+
+
+class OfficialReportCardTransitionAPIView(APIView):
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+
+    @transaction.atomic
+    def post(self, request, report_card_id):
+        school_id = request.headers.get("X-School-ID")
+        card = ReportCard.objects.select_for_update().filter(
+            pk=report_card_id, school_id=school_id,
+        ).first()
+        if card is None:
+            return Response({"detail": "Report card not found."}, status=404)
+        action = str(request.data.get("action", "")).strip()
+        now = timezone.now()
+        if action == "submit":
+            if card.status != ReportCard.Status.DRAFT:
+                return Response({"detail": "Only draft report cards can be submitted."}, status=409)
+            if card.subjects.filter(assessments_recorded=0).exists() or not card.subjects.exists():
+                return Response({"detail": "Complete every class subject gradebook before submitting this report card."}, status=400)
+            card.status = ReportCard.Status.SUBMITTED
+            card.submitted_by = request.user
+            card.submitted_at = now
+        elif action == "approve":
+            if card.status != ReportCard.Status.SUBMITTED:
+                return Response({"detail": "Only submitted report cards can be approved."}, status=409)
+            if card.submitted_by_id == request.user.pk:
+                return Response({"detail": "A different school administrator must approve the submitted report card."}, status=403)
+            comment = str(request.data.get("principal_comment", "") or "")
+            if len(comment) > 3000:
+                return Response({"detail": "The principal comment must be 3,000 characters or fewer."}, status=400)
+            card.status = ReportCard.Status.APPROVED
+            card.approved_by = request.user
+            card.approved_at = now
+            card.principal_comment = comment
+        elif action == "publish":
+            if card.status != ReportCard.Status.APPROVED:
+                return Response({"detail": "Only approved report cards can be published."}, status=409)
+            card.status = ReportCard.Status.PUBLISHED
+            card.published_by = request.user
+            card.published_at = now
+        else:
+            return Response({"detail": "Action must be submit, approve or publish."}, status=400)
+        card.save()
+        AuditEvent.objects.create(
+            school_id=school_id, actor=request.user, action=f"report_card_{action}",
+            object_type="ReportCard", object_id=str(card.pk),
+            details={"student_id": str(card.student_id), "period_id": str(card.academic_period_id)},
+        )
+        return Response({"id": str(card.pk), "status": card.status})
+
+
+class ReportCardSubjectCommentAPIView(APIView):
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    write_roles = {
+        SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.TEACHER,
+    }
+
+    def patch(self, request, report_card_id, subject_row_id):
+        school_id = request.headers.get("X-School-ID")
+        card = ReportCard.objects.filter(pk=report_card_id, school_id=school_id).first()
+        row = ReportCardSubject.objects.filter(
+            pk=subject_row_id, report_card=card, school_id=school_id,
+        ).select_related("class_subject").first() if card else None
+        if row is None:
+            return Response({"detail": "Report card subject not found."}, status=404)
+        if card.status != ReportCard.Status.DRAFT:
+            return Response({"detail": "Subject comments are locked after the report card is submitted."}, status=409)
+        comment = str(request.data.get("teacher_comment", "") or "")
+        if len(comment) > 500:
+            return Response({"detail": "Subject feedback must be 500 characters or fewer."}, status=400)
+        role = SchoolMembership.objects.filter(
+            user=request.user, school_id=school_id, is_active=True,
+        ).values_list("role", flat=True).first()
+        if role == SchoolMembership.Role.TEACHER and row.class_subject.teacher_id != request.user.pk:
+            return Response({"detail": "Teachers can comment only on their assigned subjects."}, status=403)
+        row.teacher_comment = comment
+        row.save(update_fields=["teacher_comment", "updated_at"])
+        AuditEvent.objects.create(
+            school_id=school_id, actor=request.user, action="report_card_subject_commented",
+            object_type="ReportCardSubject", object_id=str(row.pk),
+        )
+        return Response({"id": str(row.pk), "teacher_comment": row.teacher_comment})
 
 
 class StaffProfileViewSet(SchoolScopedViewSet):
