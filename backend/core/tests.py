@@ -650,3 +650,189 @@ class SecureFamilyPortalTests(APITestCase):
             format="json", **self.headers,
         )
         self.assertEqual(response.status_code, 403)
+
+
+class AcademicProgressTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        from .models import (
+            AcademicYear, Assessment, ClassSubject, Guardian, GradeEntry,
+            SchoolClass, StudentGuardian, Subject,
+        )
+        self.AcademicYear = AcademicYear
+        self.Assessment = Assessment
+        self.ClassSubject = ClassSubject
+        self.Guardian = Guardian
+        self.GradeEntry = GradeEntry
+        self.SchoolClass = SchoolClass
+        self.StudentGuardian = StudentGuardian
+        self.Subject = Subject
+
+        self.admin = User.objects.create_user(
+            username="academic-admin", password="test-password-123"
+        )
+        self.teacher = User.objects.create_user(
+            username="academic-teacher", password="test-password-123"
+        )
+        self.guardian_user = User.objects.create_user(
+            username="academic-guardian", password="test-password-123"
+        )
+        self.school = School.objects.create(name="Academic Academy", slug="academic-academy")
+        SchoolMembership.objects.create(user=self.admin, school=self.school, role="admin")
+        SchoolMembership.objects.create(user=self.teacher, school=self.school, role="teacher")
+        SchoolMembership.objects.create(user=self.guardian_user, school=self.school, role="guardian")
+        self.year = AcademicYear.objects.create(
+            school=self.school, name="2026-2027",
+            starts_on="2026-08-01", ends_on="2027-06-30", is_current=True,
+        )
+        self.school_class = SchoolClass.objects.create(
+            school=self.school, name="Grade 8 A", grade_level="8",
+            section="A", academic_year=self.year,
+        )
+        self.subject = Subject.objects.create(school=self.school, name="Mathematics", code="MATH")
+        self.assignment = ClassSubject.objects.create(
+            school=self.school, school_class=self.school_class,
+            subject=self.subject, teacher=self.teacher,
+        )
+        self.student = Student.objects.create(
+            school=self.school, admission_number="A-001",
+            first_name="Amina", last_name="Example",
+            grade="Grade 8", section="A",
+        )
+        self.second_student = Student.objects.create(
+            school=self.school, admission_number="A-002",
+            first_name="Bilal", last_name="Example",
+            grade="Grade 8", section="A",
+        )
+        self.outside_student = Student.objects.create(
+            school=self.school, admission_number="A-003",
+            first_name="Sara", last_name="Example",
+            grade="Grade 9", section="B",
+        )
+        self.guardian = Guardian.objects.create(
+            school=self.school, full_name="Guardian Example",
+            email="guardian@academic.test", user=self.guardian_user,
+        )
+        self.StudentGuardian.objects.create(
+            school=self.school, student=self.student, guardian=self.guardian,
+            receives_academic_updates=True,
+        )
+        self.StudentGuardian.objects.create(
+            school=self.school, student=self.second_student, guardian=self.guardian,
+            receives_academic_updates=False,
+        )
+        self.assessment = self.Assessment.objects.create(
+            school=self.school, title="Unit 1 Test",
+            class_subject=self.assignment, assessment_date="2026-10-10",
+            maximum_score="10", weight_percent="40",
+        )
+        self.headers = {"HTTP_X_SCHOOL_ID": str(self.school.pk)}
+
+    def test_teacher_can_save_complete_gradebook_and_audit_it(self):
+        from .models import AuditEvent
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.post(
+            "/api/grades/bulk/",
+            {
+                "assessment": str(self.assessment.pk),
+                "records": [
+                    {"student": str(self.student.pk), "score": "8", "feedback": "Good progress"},
+                    {"student": str(self.second_student.pk), "score": "7", "feedback": ""},
+                ],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["saved_count"], 2)
+        self.assertEqual(self.GradeEntry.objects.filter(assessment=self.assessment).count(), 2)
+        self.assertTrue(AuditEvent.objects.filter(
+            school=self.school, actor=self.teacher, action="gradebook_saved",
+        ).exists())
+
+    def test_gradebook_rejects_out_of_range_score_without_partial_writes(self):
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.post(
+            "/api/grades/bulk/",
+            {
+                "assessment": str(self.assessment.pk),
+                "records": [
+                    {"student": str(self.student.pk), "score": "8"},
+                    {"student": str(self.second_student.pk), "score": "11"},
+                ],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.GradeEntry.objects.filter(assessment=self.assessment).count(), 0)
+
+    def test_gradebook_rejects_student_outside_assessment_class(self):
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.post(
+            "/api/grades/bulk/",
+            {
+                "assessment": str(self.assessment.pk),
+                "records": [{"student": str(self.outside_student.pk), "score": "6"}],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.GradeEntry.objects.filter(assessment=self.assessment).count(), 0)
+
+    def test_report_summary_uses_weighted_assessment_results(self):
+        from .models import GradeEntry
+        second = self.Assessment.objects.create(
+            school=self.school, title="Unit 2 Test",
+            class_subject=self.assignment, assessment_date="2026-11-10",
+            maximum_score="20", weight_percent="60",
+        )
+        GradeEntry.objects.create(
+            school=self.school, assessment=self.assessment,
+            student=self.student, score="8",
+        )
+        GradeEntry.objects.create(
+            school=self.school, assessment=second,
+            student=self.student, score="15",
+        )
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.get("/api/report-cards/", **self.headers)
+        self.assertEqual(response.status_code, 200)
+        report = response.data["reports"][0]
+        self.assertEqual(report["student"]["id"], str(self.student.pk))
+        self.assertEqual(report["overall_percentage"], 77.0)
+        self.assertFalse(response.data["is_official_report_card"])
+        self.assertEqual(report["subjects"][0]["subject"], "Mathematics")
+
+    def test_guardian_progress_summary_only_includes_linked_children_with_consent(self):
+        from .models import GradeEntry
+        GradeEntry.objects.create(
+            school=self.school, assessment=self.assessment,
+            student=self.student, score="8",
+        )
+        GradeEntry.objects.create(
+            school=self.school, assessment=self.assessment,
+            student=self.second_student, score="9",
+        )
+        self.client.force_authenticate(user=self.guardian_user)
+        response = self.client.get("/api/report-cards/", **self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["student"]["id"] for item in response.data["reports"]],
+            [str(self.student.pk)],
+        )
+
+    def test_teacher_report_summary_is_limited_to_assigned_subjects(self):
+        from .models import GradeEntry
+        other_teacher = User.objects.create_user(
+            username="other-academic-teacher", password="test-password-123"
+        )
+        SchoolMembership.objects.create(
+            user=other_teacher, school=self.school, role="teacher"
+        )
+        GradeEntry.objects.create(
+            school=self.school, assessment=self.assessment,
+            student=self.student, score="8",
+        )
+        self.client.force_authenticate(user=other_teacher)
+        response = self.client.get("/api/report-cards/", **self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["reports"], [])
