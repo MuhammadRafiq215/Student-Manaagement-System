@@ -1,7 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from .views import (
+from .portfolio import StudentPortfolioAPIView\nfrom .views import (
     AcademicYearViewSet, AcademicPeriodAPIView, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView, BulkGradeEntryAPIView, GradingScaleAPIView, OfficialReportCardAPIView, OfficialReportCardTransitionAPIView, ReportCardSubjectCommentAPIView, ReportCardSummaryAPIView,
     AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
@@ -36,7 +36,7 @@ from .security import StudentInvitationCreateAPIView
 urlpatterns = [
     path("schools/", MySchoolsAPIView.as_view(), name="my-schools"),
     path("students/<uuid:student_id>/invite/", StudentInvitationCreateAPIView.as_view(), name="student-invite"),
-    path("guardian-portal/", GuardianPortalAPIView.as_view(), name="guardian-portal"),
+    path("guardian-portal/", GuardianPortalAPIView.as_view(), name="guardian-portal"),\n    path("student-portfolio/", StudentPortfolioAPIView.as_view(), name="student-portfolio"),\n    path("student-portfolio/<str:kind>/<uuid:record_id>/", StudentPortfolioAPIView.as_view(), name="student-portfolio-detail"),
     path("guardians/<uuid:guardian_id>/link-account/", GuardianAccountLinkAPIView.as_view(), name="guardian-link-account"),
     path("attendance/bulk/", BulkAttendanceAPIView.as_view(), name="attendance-bulk"),
     path("grades/bulk/", BulkGradeEntryAPIView.as_view(), name="grades-bulk"),
