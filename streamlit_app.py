@@ -53,6 +53,7 @@ MODULES = [
     ("Timetable","🗓️","Schedules & rooms","violet"),
     ("Attendance","✓","Daily registers","teal"),
     ("Exams & Gradebook","✏️","Assessment & results","pink"),
+    ("Report Cards","📄","Learner progress summaries","blue"),
     ("Fees & Finance","💳","Billing & collections","amber"),
     ("Library","📖","Books & circulation","blue"),
     ("Transport","🚌","Routes & vehicles","teal"),
@@ -175,6 +176,50 @@ header[data-testid="stHeader"]{background:rgba(246,248,252,.94)!important}
 .next-step-panel p{color:#6f7d96;margin:.4rem 0 0;line-height:1.65;}
 .stButton>button[kind="primary"]{background:linear-gradient(105deg,var(--ns-indigo),var(--ns-violet));}
 .stTabs [aria-selected="true"]{background:#ecefff!important;color:#4d5fd5!important;}
+
+
+/* Northstar interface refresh */
+:root{--ns-ink:#1d2b45;--ns-muted:#718099;--ns-line:#e5eaf2;--ns-primary:#5364df;--ns-canvas:#f5f7fb;}
+html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{background:var(--ns-canvas)!important;color:var(--ns-ink)!important;}
+[data-testid="stMainBlockContainer"]{max-width:1500px!important;padding-top:1.35rem!important;}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div:first-child{background:#fff!important;border-right:1px solid #e6eaf2!important;}
+[data-testid="stSidebar"] *{color:#293750;}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{color:#738099;}
+[data-testid="stSidebar"] hr{border-color:#e9edf4;}
+[data-testid="stSidebar"] .sidebar-brand{color:#1d2b45;font-size:1.3rem;letter-spacing:-.05em;}
+[data-testid="stSidebar"] .sidebar-sub{color:#8792a7;font-size:.62rem;letter-spacing:.15em;}
+[data-testid="stSidebar"] .sidebar-section{color:#8a95a9;margin:1.05rem .3rem .35rem;font-size:.64rem;letter-spacing:.12em;}
+[data-testid="stSidebar"] .stButton>button{min-height:2.55rem;padding:.48rem .72rem;border-radius:10px;text-align:left;font-size:.84rem;font-weight:650;box-shadow:none;}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]{background:transparent;border:1px solid transparent;color:#4e5d75;}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover{background:#f5f7fc;border-color:#e8ecf5;color:#273650;}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{background:#eef1ff;border:1px solid #e0e5ff;border-left:3px solid #5364df;color:#394bc2;box-shadow:none;}
+[data-testid="stSidebarCollapsedControl"],[data-testid="stSidebarCollapseButton"]{background:#fff!important;color:#42516a!important;border:1px solid #e3e8f1!important;border-radius:0 10px 10px 0!important;}
+[data-testid="stSidebarCollapsedControl"] svg,[data-testid="stSidebarCollapseButton"] svg{fill:#42516a!important;color:#42516a!important;}
+.northstar-masthead{padding:.75rem 1.05rem;margin:.1rem 0 1.15rem;border:1px solid #e5eaf2;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(26,42,72,.025);}
+.northstar-wordmark{font-size:1.05rem;color:#1d2b45;}
+.northstar-wordmark span{width:1.85rem;height:1.85rem;border-radius:8px;background:#5364df;}
+.northstar-tagline{font-size:.69rem;color:#8792a7;}
+.northstar-school{font-size:.76rem;color:#56647b;}
+.topline{font-size:.74rem;color:#8490a4;padding:.1rem 0 .55rem;}
+.hero{padding:1.35rem 1.55rem;border-radius:16px;background:#fff;border:1px solid #e5eaf2;box-shadow:0 3px 12px rgba(26,42,72,.025);}
+.hero-title{font-size:1.8rem;color:#1d2b45;}
+.hero-sub{color:#748198;}
+.metric{min-height:118px;padding:1rem 1.05rem;border:1px solid #e5eaf2;border-top:2px solid #dce2fb;border-radius:14px;box-shadow:none;background:#fff;}
+.metric:hover,.module-card:hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(26,42,72,.06);}
+.metric-value{font-size:1.65rem;}
+.panel,.module-card,.action-panel,.next-step-panel{border:1px solid #e5eaf2;border-radius:14px;box-shadow:none;background:#fff;}
+.module-card{min-height:120px;padding:1rem;}
+.next-step-panel{background:#fff;}
+.stButton>button,.stDownloadButton>button{border-radius:9px;min-height:2.55rem;}
+.stButton>button[kind="primary"]{background:#5364df;border:1px solid #5364df;box-shadow:none;}
+.stButton>button[kind="primary"]:hover{background:#4454ce;border-color:#4454ce;}
+.stTabs [data-baseweb="tab-list"]{gap:5px;border-bottom:1px solid #e7ebf3;}
+.stTabs [data-baseweb="tab"]{background:transparent;border-radius:8px 8px 0 0;color:#65728a;}
+.stTabs [aria-selected="true"]{background:#eef1ff!important;color:#4354c8!important;}
+[data-testid="stDataFrame"]{border:1px solid #e5eaf2;border-radius:12px;overflow:hidden;}
+[data-testid="stMain"] .stForm{border:1px solid #e5eaf2;border-radius:13px;box-shadow:none;}
+[data-testid="stMain"] .stExpander{border:1px solid #e5eaf2;border-radius:12px;background:#fff;}
+@media(max-width:800px){[data-testid="stMainBlockContainer"]{padding-left:.85rem;padding-right:.85rem}.northstar-masthead{align-items:flex-start}.northstar-school{text-align:left}.hero{padding:1rem}.hero-title{font-size:1.45rem!important}}
 
 </style>
 """, unsafe_allow_html=True)
@@ -1547,7 +1592,7 @@ def main():
                 st.rerun()
         if st.session_state.api_token and st.session_state.active_school:
             school = st.session_state.active_school
-            st.markdown(f'<div class="panel" style="background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);padding:.85rem"><div style="font-size:.68rem;color:#aebbd2;font-weight:800;letter-spacing:.1em">ACTIVE INSTITUTION</div><div style="font-weight:750;color:#fff;margin-top:.3rem">{school["name"]}</div><div style="font-size:.72rem;color:#b8c5dc;margin-top:.3rem">{st.session_state.api_user} · {role.replace("_"," ").title()}</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="panel" style="background:#f7f8fc;border-color:#e7ebf3;padding:.85rem"><div style="font-size:.66rem;color:#8490a5;font-weight:800;letter-spacing:.1em">ACTIVE INSTITUTION</div><div style="font-weight:750;color:#25334d;margin-top:.3rem">{school["name"]}</div><div style="font-size:.72rem;color:#77839a;margin-top:.3rem">{st.session_state.api_user} · {role.replace("_"," ").title()}</div></div>', unsafe_allow_html=True)
             if len(st.session_state.api_schools) > 1:
                 school_names = [f'{s["name"]} · {s["role"].replace("_", " ").title()}' for s in st.session_state.api_schools]
                 selected = st.selectbox("Switch institution", school_names, index=next((i for i,s in enumerate(st.session_state.api_schools) if s["id"] == school["id"]), 0), key="active_school_picker")
