@@ -107,3 +107,11 @@ The unauthenticated preview uses fictional sample records. The sidebar now ident
 ## Technology
 
 Python · Streamlit · Django 5.2 LTS · Django REST Framework · PostgreSQL · Pandas · Plotly · Requests
+
+
+### Connected reporting and family finance milestone
+
+- Guardian family records now include fee invoices, payment totals, remaining balances and receipt history only for children connected to that verified guardian record. The Family Portal provides downloadable fee statement PDFs; these are school ledger statements, not payment-gateway confirmations.
+- Leadership reports now aggregate the selected school's student directory, attendance register, admissions, fee invoices/payments and operational records, with CSV exports for enrolment, attendance, fee reconciliation and operations summaries. Access is restricted to school owners and administrators.
+- The communications workspace includes the signed-in member's school notification feed alongside audience-scoped announcements and the existing private family–teacher messaging workflow.
+- Online payment gateway checkout, automated recurring invoices, parent-initiated payment, notification read-state updates, audited statutory financial statements and full report-card transcript bundles remain future work.
