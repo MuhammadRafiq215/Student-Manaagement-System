@@ -18,6 +18,9 @@
 - School announcements v1: persistent school-scoped drafts and published notices, audience-specific feeds, role-checked publishing and audit events.
 - Family Portal v1: owner/admin-only guardian account linking by unique exact email match after an explicit school identity-verification attestation; guardian-only endpoint returns linked active children, preference-controlled attendance summaries and family-facing published notices.
 - Academic Progress v1: teachers can create assessments for assigned class subjects and save gradebooks atomically; scores are range-checked against maximum marks and class rosters, with an audit event for each bulk save.
+- Official Report Cards v1: school owners/admins configure academic reporting periods and complete 0–100 grading scales; generate class report-card drafts from gradebook snapshots; teachers add feedback only to their assigned subjects; an independent school administrator approves submitted cards; authorised administrators publish cards for eligible guardians.
+- Published report cards include frozen subject results, school grading labels, teacher feedback, reviewer comments and a printable PDF. Guardians see only published cards for linked children with academic updates enabled.
+- Academic insights show subject-level progress averages and learner summaries based on records visible to the signed-in role.
 - Permission-scoped progress summaries: school owners/admins see school results, teachers see only assigned classes, and guardians see only linked children whose academic-update preference is enabled. Summaries use assessment weights and do not invent letter-grade boundaries.
 - Guardian account links are audited; guardian user assignment is read-only through the generic guardian serializer; one guardian account per school is enforced by a database constraint.
 - Legacy Flask source files, Flask dependencies and the tracked SQLite database removed from the current branch.
@@ -28,12 +31,13 @@
 - Streamlit now displays a database-aware readiness indicator so configuration, API availability and database connectivity are not confused.
 - The Render API deployment is configured with Neon PostgreSQL; live end-to-end verification of database-backed workflows is still required.
 - Attendance register now saves a whole class register through one atomic API request, validates the school/class/student scope, records the marking user and writes an audit event. The Streamlit screen reports failure without leaving a partially saved register.
-- Official report-card publishing, approval workflows, school-configured grading scales, teacher comments, downloadable PDF report cards and comprehensive academic reporting remain future work.
+- Report-card v1 does not yet include student self-service accounts, attendance/behavior narrative sections, configurable weighted subject credits, multi-language report templates, school logos/signature images, or bulk ZIP delivery of PDFs.
+- Broader leadership intelligence across finance, staffing, transport, admissions and attendance remains future work.
 - Community Learning Hub links to external providers; Northstar does not claim to verify third-party availability, collect learner information through those links, or provide professional wellbeing support.
 - The new CI workflow has been added; its first successful run still needs confirmation.
 - Guardian account linking requires an administrator to verify the guardian's identity and email outside Northstar before confirming the link. The first release does not provide self-service invitations or email verification.
 - Streamlit Community Cloud redeployment and live behavior have not yet been independently verified.
-- Progress summaries are calculated from the current assessment records; they are not locked, approved or issued as official school report cards.
+- Progress summaries remain live analytical views. Official report cards are separate frozen snapshots and become family-visible only after independent approval and publication.
 
 ## Data and history note
 
