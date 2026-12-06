@@ -1227,10 +1227,11 @@ class OfficialReportCardAPIView(APIView):
     }
     write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
 
-    def _card_payload(self, card):
+    def _card_payload(self, card, user=None):
         return {
             "id": str(card.pk),
             "status": card.status,
+            "can_approve": bool(user and card.submitted_by_id != user.pk),
             "student": {
                 "id": str(card.student_id),
                 "name": f"{card.student.first_name} {card.student.last_name}".strip(),
@@ -1284,7 +1285,7 @@ class OfficialReportCardAPIView(APIView):
                 student__school_id=school_id,
             ).values_list("student_id", flat=True)
             cards = cards.filter(student_id__in=linked_students, status=ReportCard.Status.PUBLISHED)
-        return Response({"cards": [self._card_payload(card) for card in cards]})
+        return Response({"cards": [self._card_payload(card, request.user) for card in cards]})
 
     @transaction.atomic
     def post(self, request):
@@ -1397,6 +1398,8 @@ class OfficialReportCardTransitionAPIView(APIView):
         school_id = request.headers.get("X-School-ID")
         card = ReportCard.objects.select_for_update().filter(
             pk=report_card_id, school_id=school_id,
+            student__school_id=school_id, school_class__school_id=school_id,
+            academic_period__school_id=school_id, grading_scale__school_id=school_id,
         ).first()
         if card is None:
             return Response({"detail": "Report card not found."}, status=404)
@@ -1451,6 +1454,8 @@ class ReportCardSubjectCommentAPIView(APIView):
         card = ReportCard.objects.filter(pk=report_card_id, school_id=school_id).first()
         row = ReportCardSubject.objects.filter(
             pk=subject_row_id, report_card=card, school_id=school_id,
+            class_subject__school_id=school_id,
+            class_subject__school_class=card.school_class if card else None,
         ).select_related("class_subject").first() if card else None
         if row is None:
             return Response({"detail": "Report card subject not found."}, status=404)
