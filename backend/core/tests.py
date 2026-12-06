@@ -969,6 +969,11 @@ class AcademicProgressTests(APITestCase):
         self.assertEqual(first.overall_grade, "A")
         self.assertEqual(first.subjects.count(), 1)
         self.assertEqual(first.subjects.first().grade_label, "A")
+        grade_entry = self.GradeEntry.objects.get(assessment=self.assessment, student=self.student)
+        grade_entry.score = "5"
+        grade_entry.save(update_fields=["score", "updated_at"])
+        first.refresh_from_db()
+        self.assertEqual(str(first.overall_percentage), "80.00")
         self.client.force_authenticate(user=self.admin)
         repeated = self.client.post(
             "/api/official-report-cards/",
@@ -1092,3 +1097,40 @@ class AcademicProgressTests(APITestCase):
         response = self.client.get("/api/official-report-cards/", **self.headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["cards"], [])
+
+
+    def test_teacher_cannot_create_academic_periods_scales_or_official_cards(self):
+        self.client.force_authenticate(user=self.teacher)
+        period = self.client.post(
+            "/api/academic-periods/",
+            {
+                "name": "Teacher-created term",
+                "academic_year": str(self.year.pk),
+                "starts_on": "2026-08-01",
+                "ends_on": "2026-12-20",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(period.status_code, 403)
+        scale = self.client.post(
+            "/api/grading-scales/",
+            {
+                "name": "Teacher-created scale",
+                "bands": [
+                    {"grade": "F", "minimum_percent": 0, "maximum_percent": 50},
+                    {"grade": "A", "minimum_percent": 50, "maximum_percent": 100},
+                ],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(scale.status_code, 403)
+        cards = self.client.post(
+            "/api/official-report-cards/",
+            {
+                "school_class": str(self.school_class.pk),
+                "academic_period": "00000000-0000-0000-0000-000000000000",
+                "grading_scale": "00000000-0000-0000-0000-000000000000",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(cards.status_code, 403)
