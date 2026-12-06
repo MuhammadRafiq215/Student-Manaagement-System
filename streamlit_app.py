@@ -66,6 +66,9 @@ MODULES = [
     ("Reports & Analytics","📊","Insights & exports","amber"),
     ("HR & Payroll","🧑‍💼","Staff operations","blue"),
     ("Facilities","🏫","Campus operations","teal"),
+    ("Inventory","📦","Stock & supplies","amber"),
+    ("Procurement","🧾","Purchasing & suppliers","violet"),
+    ("Visitor Management","🪪","Reception & visitor log","blue"),
     ("Settings","⚙️","School configuration","violet"),
 ]
 
@@ -2642,6 +2645,19 @@ def generic_module(name):
             ("leave", "Leave requests", [("reference","Request reference","LV-001"),("employee_number","Employee number","EMP-001"),("leave_type","Leave type","Annual / Sick / Personal"),("start_date","Start date","YYYY-MM-DD"),("end_date","End date","YYYY-MM-DD")]),
             ("payroll", "Payroll cycles", [("reference","Payroll reference","PAY-2026-12"),("period","Payroll period","December 2026"),("approval_status","Approval status","Draft / Reviewed / Approved")]),
         ]),
+        "Inventory": ("inventory", [
+            ("item", "Stock items", [("code","Item code","INV-001"),("name","Item name","Exercise books"),("category","Category","Stationery / Lab / Sports"),("unit","Unit of measure","Each / Box / Pack"),("reorder_level","Reorder level","e.g. 20")]),
+            ("movement", "Stock movements", [("reference","Movement reference","MOV-001"),("item_code","Item code","INV-001"),("movement_type","Movement","Received / Issued / Adjustment"),("quantity","Quantity","e.g. 50"),("destination","Issued to / received from","Department or supplier")]),
+        ]),
+        "Procurement": ("procurement", [
+            ("supplier", "Suppliers", [("code","Supplier code","SUP-001"),("name","Supplier name","Supplier organisation"),("contact","Contact person","Name"),("email","Business email","contact@example.com")]),
+            ("request", "Purchase requests", [("reference","Request reference","PR-001"),("title","Requested items","Lab equipment"),("department","Requesting department","Science"),("priority","Priority","Routine / Urgent"),("justification","Business justification","Why is it needed?")]),
+            ("purchase_order", "Purchase orders", [("reference","Purchase order number","PO-001"),("supplier_code","Supplier code","SUP-001"),("description","Order description","Items ordered"),("order_date","Order date","YYYY-MM-DD"),("approval_status","Approval status","Draft / Approved")]),
+        ]),
+        "Visitor Management": ("visitors", [
+            ("visitor", "Visitor register", [("reference","Visitor reference","VIS-001"),("full_name","Visitor name","Full name"),("organisation","Organisation","Organisation"),("contact","Contact number","Reception contact")]),
+            ("visit", "Visit log", [("reference","Visit reference","VST-001"),("visitor_reference","Visitor reference","VIS-001"),("host","Staff host","Employee number"),("purpose","Visit purpose","Meeting / Delivery"),("visit_date","Visit date","YYYY-MM-DD"),("check_in","Check-in time","09:00"),("check_out","Check-out time","10:00")]),
+        ]),
         "Settings": ("facilities", [
             ("space", "School spaces", [("code","Space code","ROOM-101"),("name","Space name","Classroom"),("building","Building","Main block"),("space_type","Space type","Classroom / Lab")]),
         ]),
@@ -3163,6 +3179,9 @@ def main():
         "Reports & Analytics": reports_page,
         "HR & Payroll": lambda: generic_module("HR & Payroll"),
         "Facilities": lambda: generic_module("Facilities"),
+        "Inventory": lambda: generic_module("Inventory"),
+        "Procurement": lambda: generic_module("Procurement"),
+        "Visitor Management": lambda: generic_module("Visitor Management"),
         "Settings": lambda: generic_module("Settings"),
     }
 
