@@ -21,7 +21,7 @@ from .models import (
     AcademicYear, AdmissionApplication, Assessment, AttendanceRecord,
     AuditEvent, ClassEnrollment, ClassSubject, FeeInvoice, FeePayment,
     GradeEntry, Guardian, SchoolClass, SchoolNotification, StaffProfile,
-    StudentGuardian, Subject, TimetableSlot, SchoolAnnouncement,
+    StudentGuardian, Subject, TimetableSlot, SchoolAnnouncement, SchoolMembership,
 )
 
 
@@ -61,7 +61,37 @@ def school_serializer(model):
 
 AcademicYearSerializer = school_serializer(AcademicYear)
 AdmissionApplicationSerializer = school_serializer(AdmissionApplication)
-AssessmentSerializer = school_serializer(Assessment)
+class AssessmentSerializer(SchoolOwnedSerializer):
+    class Meta:
+        model = Assessment
+        fields = "__all__"
+        read_only_fields = ("id", "school", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        maximum = attrs.get("maximum_score", self.instance.maximum_score if self.instance else None)
+        weight = attrs.get("weight_percent", self.instance.weight_percent if self.instance else None)
+        class_subject = attrs.get("class_subject", self.instance.class_subject if self.instance else None)
+        assessment_date = attrs.get("assessment_date", self.instance.assessment_date if self.instance else None)
+        if maximum is None or maximum <= 0:
+            raise serializers.ValidationError({"maximum_score": "Maximum score must be greater than zero."})
+        if weight is None or weight < 0 or weight > 100:
+            raise serializers.ValidationError({"weight_percent": "Assessment weight must be between 0 and 100."})
+        if class_subject and assessment_date:
+            academic_year = class_subject.school_class.academic_year
+            if not academic_year.starts_on <= assessment_date <= academic_year.ends_on:
+                raise serializers.ValidationError({"assessment_date": "Assessment date must fall within the class academic year."})
+            request = self.context.get("request")
+            if request and request.user.is_authenticated:
+                role = SchoolMembership.objects.filter(
+                    user=request.user, school_id=self.context.get("school_id"),
+                    is_active=True,
+                ).values_list("role", flat=True).first()
+                if role == SchoolMembership.Role.TEACHER and class_subject.teacher_id != request.user.pk:
+                    raise serializers.ValidationError({"class_subject": "Teachers can create assessments only for their assigned class subjects."})
+        return attrs
+
+
 AttendanceRecordSerializer = school_serializer(AttendanceRecord)
 AuditEventSerializer = school_serializer(AuditEvent)
 ClassEnrollmentSerializer = school_serializer(ClassEnrollment)
@@ -92,7 +122,51 @@ class FeePaymentSerializer(SchoolOwnedSerializer):
             if received + amount > invoice.amount_due:
                 raise serializers.ValidationError({"amount": "The payment exceeds the invoice's remaining balance."})
         return attrs
-GradeEntrySerializer = school_serializer(GradeEntry)
+class GradeEntrySerializer(SchoolOwnedSerializer):
+    class Meta:
+        model = GradeEntry
+        fields = "__all__"
+        read_only_fields = ("id", "school", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        assessment = attrs.get("assessment", self.instance.assessment if self.instance else None)
+        student = attrs.get("student", self.instance.student if self.instance else None)
+        score = attrs.get("score", self.instance.score if self.instance else None)
+        if assessment is None or student is None or score is None:
+            raise serializers.ValidationError("Assessment, student and score are required.")
+        if assessment.maximum_score <= 0 or score < 0 or score > assessment.maximum_score:
+            raise serializers.ValidationError({
+                "score": f"Score must be between 0 and {assessment.maximum_score}."
+            })
+        school_id = self.context.get("school_id")
+        if str(assessment.school_id) != str(school_id) or str(student.school_id) != str(school_id):
+            raise serializers.ValidationError("Assessment and student must belong to the active school.")
+        request = self.context.get("request")
+        if request and request.user.is_authenticated:
+            role = SchoolMembership.objects.filter(
+                user=request.user, school_id=school_id, is_active=True,
+            ).values_list("role", flat=True).first()
+            if role == SchoolMembership.Role.TEACHER and assessment.class_subject.teacher_id != request.user.pk:
+                raise serializers.ValidationError({"assessment": "Teachers can enter marks only for their assigned class subjects."})
+        school_class = assessment.class_subject.school_class
+        active_roster = ClassEnrollment.objects.filter(
+            school_id=school_id, school_class=school_class, is_active=True
+        )
+        if active_roster.exists():
+            if not active_roster.filter(student=student).exists():
+                raise serializers.ValidationError({"student": "Student is not actively enrolled in this class."})
+        else:
+            grade_level = str(school_class.grade_level).replace("Grade", "").strip().casefold()
+            section = str(school_class.section).strip().casefold()
+            if (
+                str(student.grade).replace("Grade", "").strip().casefold() != grade_level
+                or (section and str(student.section).strip().casefold() != section)
+            ):
+                raise serializers.ValidationError({"student": "Student does not match this class's grade and section."})
+        return attrs
+
+
 class GuardianSerializer(SchoolOwnedSerializer):
     class Meta:
         model = Guardian

@@ -53,6 +53,7 @@ MODULES = [
     ("Timetable","🗓️","Schedules & rooms","violet"),
     ("Attendance","✓","Daily registers","teal"),
     ("Exams & Gradebook","✏️","Assessment & results","pink"),
+    ("Report Cards","📄","Learner progress summaries","blue"),
     ("Fees & Finance","💳","Billing & collections","amber"),
     ("Library","📖","Books & circulation","blue"),
     ("Transport","🚌","Routes & vehicles","teal"),
@@ -175,6 +176,50 @@ header[data-testid="stHeader"]{background:rgba(246,248,252,.94)!important}
 .next-step-panel p{color:#6f7d96;margin:.4rem 0 0;line-height:1.65;}
 .stButton>button[kind="primary"]{background:linear-gradient(105deg,var(--ns-indigo),var(--ns-violet));}
 .stTabs [aria-selected="true"]{background:#ecefff!important;color:#4d5fd5!important;}
+
+
+/* Northstar interface refresh */
+:root{--ns-ink:#1d2b45;--ns-muted:#718099;--ns-line:#e5eaf2;--ns-primary:#5364df;--ns-canvas:#f5f7fb;}
+html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{background:var(--ns-canvas)!important;color:var(--ns-ink)!important;}
+[data-testid="stMainBlockContainer"]{max-width:1500px!important;padding-top:1.35rem!important;}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div:first-child{background:#fff!important;border-right:1px solid #e6eaf2!important;}
+[data-testid="stSidebar"] *{color:#293750;}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{color:#738099;}
+[data-testid="stSidebar"] hr{border-color:#e9edf4;}
+[data-testid="stSidebar"] .sidebar-brand{color:#1d2b45;font-size:1.3rem;letter-spacing:-.05em;}
+[data-testid="stSidebar"] .sidebar-sub{color:#8792a7;font-size:.62rem;letter-spacing:.15em;}
+[data-testid="stSidebar"] .sidebar-section{color:#8a95a9;margin:1.05rem .3rem .35rem;font-size:.64rem;letter-spacing:.12em;}
+[data-testid="stSidebar"] .stButton>button{min-height:2.55rem;padding:.48rem .72rem;border-radius:10px;text-align:left;font-size:.84rem;font-weight:650;box-shadow:none;}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]{background:transparent;border:1px solid transparent;color:#4e5d75;}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover{background:#f5f7fc;border-color:#e8ecf5;color:#273650;}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{background:#eef1ff;border:1px solid #e0e5ff;border-left:3px solid #5364df;color:#394bc2;box-shadow:none;}
+[data-testid="stSidebarCollapsedControl"],[data-testid="stSidebarCollapseButton"]{background:#fff!important;color:#42516a!important;border:1px solid #e3e8f1!important;border-radius:0 10px 10px 0!important;}
+[data-testid="stSidebarCollapsedControl"] svg,[data-testid="stSidebarCollapseButton"] svg{fill:#42516a!important;color:#42516a!important;}
+.northstar-masthead{padding:.75rem 1.05rem;margin:.1rem 0 1.15rem;border:1px solid #e5eaf2;border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(26,42,72,.025);}
+.northstar-wordmark{font-size:1.05rem;color:#1d2b45;}
+.northstar-wordmark span{width:1.85rem;height:1.85rem;border-radius:8px;background:#5364df;}
+.northstar-tagline{font-size:.69rem;color:#8792a7;}
+.northstar-school{font-size:.76rem;color:#56647b;}
+.topline{font-size:.74rem;color:#8490a4;padding:.1rem 0 .55rem;}
+.hero{padding:1.35rem 1.55rem;border-radius:16px;background:#fff;border:1px solid #e5eaf2;box-shadow:0 3px 12px rgba(26,42,72,.025);}
+.hero-title{font-size:1.8rem;color:#1d2b45;}
+.hero-sub{color:#748198;}
+.metric{min-height:118px;padding:1rem 1.05rem;border:1px solid #e5eaf2;border-top:2px solid #dce2fb;border-radius:14px;box-shadow:none;background:#fff;}
+.metric:hover,.module-card:hover{transform:translateY(-1px);box-shadow:0 7px 18px rgba(26,42,72,.06);}
+.metric-value{font-size:1.65rem;}
+.panel,.module-card,.action-panel,.next-step-panel{border:1px solid #e5eaf2;border-radius:14px;box-shadow:none;background:#fff;}
+.module-card{min-height:120px;padding:1rem;}
+.next-step-panel{background:#fff;}
+.stButton>button,.stDownloadButton>button{border-radius:9px;min-height:2.55rem;}
+.stButton>button[kind="primary"]{background:#5364df;border:1px solid #5364df;box-shadow:none;}
+.stButton>button[kind="primary"]:hover{background:#4454ce;border-color:#4454ce;}
+.stTabs [data-baseweb="tab-list"]{gap:5px;border-bottom:1px solid #e7ebf3;}
+.stTabs [data-baseweb="tab"]{background:transparent;border-radius:8px 8px 0 0;color:#65728a;}
+.stTabs [aria-selected="true"]{background:#eef1ff!important;color:#4354c8!important;}
+[data-testid="stDataFrame"]{border:1px solid #e5eaf2;border-radius:12px;overflow:hidden;}
+[data-testid="stMain"] .stForm{border:1px solid #e5eaf2;border-radius:13px;box-shadow:none;}
+[data-testid="stMain"] .stExpander{border:1px solid #e5eaf2;border-radius:12px;background:#fff;}
+@media(max-width:800px){[data-testid="stMainBlockContainer"]{padding-left:.85rem;padding-right:.85rem}.northstar-masthead{align-items:flex-start}.northstar-school{text-align:left}.hero{padding:1rem}.hero-title{font-size:1.45rem!important}}
 
 </style>
 """, unsafe_allow_html=True)
@@ -1003,6 +1048,234 @@ def attendance_page():
         with col:
             metric_card(label,str(count),"Current register",icon)
 
+def gradebook_page():
+    heading(
+        "TEACHING & LEARNING • ASSESSMENT",
+        "Exams & gradebook",
+        "Create assessments, enter class results in one validated register and review saved marks.",
+    )
+    if not (API_BASE and st.session_state.api_token and st.session_state.active_school):
+        st.info("The gradebook requires a connected school account. Preview mode does not create or store academic results.")
+        return
+
+    role = st.session_state.active_school.get("role", "")
+    can_write = role in {"owner", "admin", "teacher"}
+    try:
+        assessments = api_records("/api/assessments/")
+        assignments = api_records("/api/class-subjects/")
+        classes = api_records("/api/classes/")
+        subjects = api_records("/api/subjects/")
+        students = api_records("/api/students/")
+        enrollments = api_records("/api/enrollments/")
+        grades = api_records("/api/grades/")
+    except requests.RequestException as exc:
+        st.error(f"Academic records could not be loaded: {exc}")
+        return
+
+    class_lookup = {str(item.get("id")): item for item in classes}
+    subject_lookup = {str(item.get("id")): item for item in subjects}
+    assignment_lookup = {str(item.get("id")): item for item in assignments}
+    assignment_labels = {}
+    for item in assignments:
+        school_class = class_lookup.get(str(item.get("school_class")), {})
+        subject = subject_lookup.get(str(item.get("subject")), {})
+        label = f'{school_class.get("name", "Class")} · {subject.get("name", "Subject")}'
+        assignment_labels[label] = item
+
+    a, b, c = st.columns(3)
+    with a: metric_card("Assessments", str(len(assessments)), "Saved in this school", "✎")
+    with b: metric_card("Grade entries", str(len(grades)), "Recorded marks", "▤")
+    with c: metric_card("Class subjects", str(len(assignments)), "Available assignments", "📚")
+
+    if can_write and assignment_labels:
+        with st.expander("＋ Create an assessment", expanded=not assessments):
+            with st.form("northstar_create_assessment"):
+                title = st.text_input("Assessment title", placeholder="Unit 1 · Mathematics")
+                assignment_label = st.selectbox("Class and subject", list(assignment_labels))
+                left, right = st.columns(2)
+                assessment_date = left.date_input("Assessment date", value=date.today())
+                maximum_score = right.number_input("Maximum score", min_value=0.5, max_value=10000.0, value=100.0, step=1.0)
+                weight = st.slider("Weight in subject progress", min_value=0, max_value=100, value=100, step=5)
+                create = st.form_submit_button("Create assessment", type="primary")
+                if create:
+                    if not title.strip():
+                        st.error("Enter an assessment title.")
+                    else:
+                        try:
+                            api_request("POST", "/api/assessments/", json={
+                                "title": title.strip(),
+                                "class_subject": str(assignment_labels[assignment_label]["id"]),
+                                "assessment_date": assessment_date.isoformat(),
+                                "maximum_score": f"{maximum_score:.2f}",
+                                "weight_percent": f"{weight:.2f}",
+                            })
+                            st.success("Assessment created. You can now enter the class results below.")
+                            st.rerun()
+                        except requests.HTTPError as exc:
+                            st.error(f"Assessment was not created. Check the selected class subject and permissions. ({exc.response.status_code})")
+                        except requests.RequestException as exc:
+                            st.error(f"Academic service error: {exc}")
+    elif can_write:
+        st.info("Create a class, subject and class-subject assignment before adding assessments.")
+
+    if not assessments:
+        st.info("No assessments have been created for this school yet.")
+        return
+
+    assessment_labels = {}
+    for item in assessments:
+        assignment = assignment_lookup.get(str(item.get("class_subject")), {})
+        school_class = class_lookup.get(str(assignment.get("school_class")), {})
+        subject = subject_lookup.get(str(assignment.get("subject")), {})
+        label = f'{item.get("title", "Assessment")} · {school_class.get("name", "Class")} · {subject.get("name", "Subject")} · {item.get("assessment_date", "")}'
+        assessment_labels[label] = item
+
+    selected_label = st.selectbox("Assessment workspace", list(assessment_labels), key="northstar_gradebook_assessment")
+    selected = assessment_labels[selected_label]
+    assignment = assignment_lookup.get(str(selected.get("class_subject")), {})
+    school_class = class_lookup.get(str(assignment.get("school_class")), {})
+    subject = subject_lookup.get(str(assignment.get("subject")), {})
+    st.caption(
+        f'{school_class.get("name", "Class")} · {subject.get("name", "Subject")} · '
+        f'Maximum score: {selected.get("maximum_score", "—")} · '
+        f'Weight: {selected.get("weight_percent", "—")}%'
+    )
+
+    class_id = str(assignment.get("school_class", ""))
+    class_enrollments = [
+        item for item in enrollments
+        if str(item.get("school_class")) == class_id and item.get("is_active", True)
+    ]
+    if class_enrollments:
+        roster_ids = {str(item.get("student")) for item in class_enrollments}
+        roster = [item for item in students if str(item.get("id")) in roster_ids and item.get("status") == "active"]
+    else:
+        grade_level = str(school_class.get("grade_level", "")).replace("Grade", "").strip().casefold()
+        section = str(school_class.get("section", "")).strip().casefold()
+        roster = [
+            item for item in students
+            if item.get("status") == "active"
+            and str(item.get("grade", "")).replace("Grade", "").strip().casefold() == grade_level
+            and (not section or str(item.get("section", "")).strip().casefold() == section)
+        ]
+
+    existing = {
+        str(item.get("student")): item
+        for item in grades if str(item.get("assessment")) == str(selected.get("id"))
+    }
+    if not roster:
+        st.warning("There are no active students in this class roster. Check class enrolments or grade and section values.")
+        return
+
+    rows = []
+    for student in roster:
+        student_id = str(student.get("id"))
+        grade_entry = existing.get(student_id, {})
+        rows.append({
+            "Student": f'{student.get("first_name", "")} {student.get("last_name", "")}'.strip(),
+            "Admission number": student.get("admission_number", ""),
+            "Score": float(grade_entry["score"]) if grade_entry.get("score") not in (None, "") else None,
+            "Feedback": grade_entry.get("feedback", ""),
+            "student_id": student_id,
+        })
+
+    if can_write:
+        st.markdown("#### Enter or update marks")
+        st.caption("Leave a score blank to leave that learner ungraded. Saving replaces only the submitted learners' entries.")
+        edited = st.data_editor(
+            pd.DataFrame(rows),
+            hide_index=True,
+            use_container_width=True,
+            num_rows="fixed",
+            column_order=["Student", "Admission number", "Score", "Feedback"],
+            disabled=["Student", "Admission number", "student_id"],
+            column_config={
+                "Score": st.column_config.NumberColumn(
+                    "Score", min_value=0.0,
+                    max_value=float(selected.get("maximum_score") or 100),
+                    step=0.5, format="%.2f",
+                ),
+                "Feedback": st.column_config.TextColumn("Feedback", max_chars=500),
+                "student_id": None,
+            },
+            key=f'northstar_gradebook_editor_{selected["id"]}',
+        )
+        if st.button("Save gradebook", type="primary", key=f'northstar_save_gradebook_{selected["id"]}'):
+            payload = []
+            for index, row in edited.iterrows():
+                score = row.get("Score")
+                if pd.isna(score):
+                    continue
+                payload.append({
+                    "student": str(rows[index]["student_id"]),
+                    "score": f"{float(score):.2f}",
+                    "feedback": str(row.get("Feedback") or "")[:500],
+                })
+            if not payload:
+                st.error("Enter at least one score before saving.")
+            else:
+                try:
+                    result = api_request("POST", "/api/grades/bulk/", json={
+                        "assessment": str(selected["id"]),
+                        "records": payload,
+                    })
+                    st.success(f'Saved {result.get("saved_count", len(payload))} grade entries.')
+                    st.rerun()
+                except requests.HTTPError as exc:
+                    st.error(f"Gradebook was not saved. Check scores and class membership. ({exc.response.status_code})")
+                except requests.RequestException as exc:
+                    st.error(f"Academic service error: {exc}")
+    else:
+        st.info("This account can review academic results but cannot change marks.")
+        st.dataframe(pd.DataFrame(rows).drop(columns=["student_id"]), use_container_width=True, hide_index=True)
+
+
+def report_cards_page():
+    heading("ACADEMIC PROGRESS • FAMILY & SCHOOL VIEW", "Report cards", "Review subject-by-subject progress calculated from recorded assessments.")
+    if not (API_BASE and st.session_state.api_token and st.session_state.active_school):
+        st.info("Sign in to a connected school account to view permission-scoped progress summaries. No sample results are shown.")
+        return
+    try:
+        payload = api_request("GET", "/api/report-cards/")
+    except requests.HTTPError as exc:
+        st.error(f"Progress summaries are not available for this account. ({exc.response.status_code})")
+        return
+    except requests.RequestException as exc:
+        st.error(f"Progress summaries could not be loaded: {exc}")
+        return
+    year = payload.get("academic_year")
+    reports = payload.get("reports", [])
+    if not year:
+        st.info("Create an academic year before preparing progress summaries.")
+        return
+    st.caption(f'Academic year: {year.get("name", "Current year")} · Calculated from saved assessment results')
+    st.info("These are live progress summaries, not approved or final school report cards. No letter grades or pass/fail labels are assigned without a school grading policy.")
+    if not reports:
+        st.info("No reportable grades are available yet. Add assessments and save marks in the Exams & Gradebook workspace.")
+        return
+    average = sum(float(item.get("overall_percentage") or 0) for item in reports) / len(reports)
+    total_entries = sum(int(item.get("assessments_recorded") or 0) for item in reports)
+    c1, c2, c3 = st.columns(3)
+    with c1: metric_card("Learners with results", str(len(reports)), "Visible to this account", "🎓")
+    with c2: metric_card("Average progress", f"{average:.1f}%", "Across visible learner summaries", "↗")
+    with c3: metric_card("Recorded results", str(total_entries), "Assessment entries", "▤")
+    labels = {f'{item["student"]["name"]} · {item["student"].get("admission_number", "")}': item for item in reports}
+    selected_label = st.selectbox("Learner", list(labels), key="northstar_report_card_student")
+    report_item = labels[selected_label]
+    student = report_item["student"]
+    st.markdown(f'### {html_escape(student["name"])}')
+    st.caption(f'{html_escape(str(student.get("grade", "")))} · Section {html_escape(str(student.get("section", "")))} · {html_escape(str(student.get("admission_number", "")))}')
+    st.metric("Overall progress", f'{float(report_item.get("overall_percentage") or 0):.1f}%')
+    subject_rows = [{"Subject": item.get("subject", ""), "Progress": f'{float(item.get("percentage") or 0):.1f}%', "Assessments recorded": item.get("assessments_recorded", 0)} for item in report_item.get("subjects", [])]
+    st.dataframe(pd.DataFrame(subject_rows), use_container_width=True, hide_index=True)
+    if subject_rows:
+        export = pd.DataFrame(subject_rows)
+        export.insert(0, "Learner", student["name"])
+        export.insert(1, "Academic year", year.get("name", ""))
+        export["Overall progress"] = f'{float(report_item.get("overall_percentage") or 0):.1f}%'
+        st.download_button("Download progress summary (CSV)", export.to_csv(index=False).encode("utf-8"), "northstar-progress-summary.csv", "text/csv")
+
+
 def finance_page():
     heading("FINANCE • ACCOUNTS RECEIVABLE", "Fees & finance",
             "Create fee invoices, record payments received by the school and reconcile each learner's outstanding balance.")
@@ -1422,8 +1695,8 @@ def role_workspace(role):
     access = {
         "owner": school_admin_pages,
         "admin": school_admin_pages,
-        "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Communications", "Community Learning Hub", "Events & Calendar"],
-        "guardian": ["Overview", "Family Portal", "Communications", "Community Learning Hub", "Events & Calendar"],
+        "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
+        "guardian": ["Overview", "Family Portal", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
         "student": ["Overview", "Communications", "Community Learning Hub", "Events & Calendar"],
     }
     return access.get(role, ["Overview"])
@@ -1481,7 +1754,7 @@ def sidebar_navigation(available_pages):
     groups = [
         ("Your workspace", ["Overview"]),
         ("People & admissions", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
-        ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook"]),
+        ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards"]),
         ("School operations", ["Fees & Finance", "Library", "Transport", "Communications", "Events & Calendar"]),
         ("Community & wellbeing", ["Community Learning Hub"]),
         ("Insights & administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
@@ -1519,7 +1792,8 @@ def main():
         "Classes & Subjects": academics_page,
         "Timetable": timetable_page,
         "Attendance": attendance_page,
-        "Exams & Gradebook": academics_page,
+        "Exams & Gradebook": gradebook_page,
+        "Report Cards": report_cards_page,
         "Fees & Finance": finance_page,
         "Library": lambda: generic_module("Library"),
         "Transport": lambda: generic_module("Transport"),
@@ -1547,7 +1821,7 @@ def main():
                 st.rerun()
         if st.session_state.api_token and st.session_state.active_school:
             school = st.session_state.active_school
-            st.markdown(f'<div class="panel" style="background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);padding:.85rem"><div style="font-size:.68rem;color:#aebbd2;font-weight:800;letter-spacing:.1em">ACTIVE INSTITUTION</div><div style="font-weight:750;color:#fff;margin-top:.3rem">{school["name"]}</div><div style="font-size:.72rem;color:#b8c5dc;margin-top:.3rem">{st.session_state.api_user} · {role.replace("_"," ").title()}</div></div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="panel" style="background:#f7f8fc;border-color:#e7ebf3;padding:.85rem"><div style="font-size:.66rem;color:#8490a5;font-weight:800;letter-spacing:.1em">ACTIVE INSTITUTION</div><div style="font-weight:750;color:#25334d;margin-top:.3rem">{school["name"]}</div><div style="font-size:.72rem;color:#77839a;margin-top:.3rem">{st.session_state.api_user} · {role.replace("_"," ").title()}</div></div>', unsafe_allow_html=True)
             if len(st.session_state.api_schools) > 1:
                 school_names = [f'{s["name"]} · {s["role"].replace("_", " ").title()}' for s in st.session_state.api_schools]
                 selected = st.selectbox("Switch institution", school_names, index=next((i for i,s in enumerate(st.session_state.api_schools) if s["id"] == school["id"]), 0), key="active_school_picker")
@@ -1586,9 +1860,8 @@ def main():
         current = st.session_state.active_page
     if current == "Overview" and role in {"teacher", "guardian", "student"}:
         pages[current] = lambda: portal_overview_page(role)
-    st.markdown(f'<div class="topline"><span>Northstar  /  {current}</span><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div>', unsafe_allow_html=True)
     school_label = html_escape(st.session_state.active_school.get("name", "School workspace")) if st.session_state.active_school else "Product preview · fictional records"
-    st.markdown(f'<div class="northstar-masthead"><div><div class="northstar-wordmark"><span>✦</span>NORTHSTAR</div><div class="northstar-tagline">A connected workspace for the whole school</div></div><div class="northstar-school">{school_label}<br><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div></div><div class="topline"><span>Workspace  /  {current}</span><span>School operations</span></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="topline"><span>WORKSPACE / {current}</span><span>{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div><div class="northstar-masthead"><div><div class="northstar-wordmark"><span>✦</span>NORTHSTAR</div><div class="northstar-tagline">A connected workspace for the whole school</div></div><div class="northstar-school">{school_label}<br><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div></div>', unsafe_allow_html=True)
     try:
         pages[current]()
     except requests.HTTPError as exc:

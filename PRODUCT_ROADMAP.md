@@ -33,7 +33,7 @@ These references inform feature coverage and workflow design. Northstar should k
 - [ ] Admissions, enrolment and student profiles
 - [ ] Classes, sections, subjects, academic years and timetables
 - [ ] Attendance registers and absence notifications
-- [ ] Assignments, assessments, gradebook and report cards
+- [x] Assessment creation, atomic gradebook and permission-scoped progress summaries (report-card foundation v1; official approval and publishing remain future work)
 
 ### Phase 3 — Administration and community
 - [ ] Fee plans, invoices, scholarships and payment reconciliation
