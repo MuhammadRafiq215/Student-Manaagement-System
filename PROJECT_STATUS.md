@@ -27,19 +27,22 @@
 
 ## Not yet complete
 
-- School access journey: public visitors now land on a dedicated sign-in / create-school page; sign-in uses the Django token endpoint, and school-owner registration creates a user, school, owner membership and token atomically. The school dashboard remains behind authenticated membership; public preview records remain fictional and session-only.
+- School access journey: public visitors land on sign-in / create-school; school-owner registration creates an inactive owner account and school membership, then sends a single-use email verification link. Unverified owners cannot sign in. Password reset uses one-hour single-use tokens and revokes existing API tokens after success. Login, signup, reset and invitation endpoints are throttled.
 - Family Portal v2: verified guardians can review published official report cards for linked children, inspect subject-level results and teacher/principal comments, and download the school's published report as a PDF. The API remains the authority for linked-child, publication and academic-update filtering.
 - Visual identity refresh: a colour-forward Northstar palette, indigo/violet/teal/coral/amber accents, gradient hero surfaces, distinct module treatments, higher-contrast active navigation and a responsive deep-indigo sidebar replace the previously muted all-white workspace treatment.
 - Streamlit now displays a database-aware readiness indicator so configuration, API availability and database connectivity are not confused.
 - The Render API deployment is configured with Neon PostgreSQL; live end-to-end verification of database-backed workflows is still required.
 - Attendance register now saves a whole class register through one atomic API request, validates the school/class/student scope, records the marking user and writes an audit event. The Streamlit screen reports failure without leaving a partially saved register.
 - Report-card v1 does not yet include student self-service accounts, attendance/behavior narrative sections, configurable weighted subject credits, multi-language report templates, school logos/signature images, or bulk ZIP delivery of PDFs. Student self-service remains intentionally unavailable until a school-attested student-to-user linking workflow is designed and tested.
+- Assignments & homework v1: assigned teachers and school leaders can create and publish tasks; enrolled students submit written responses; assigned teachers can grade and return feedback. Submissions are unique per student and assignment, and graded work is immutable to students.
+- Private family messaging v1: guardian and teacher messages are limited to linked guardian relationships with academic updates enabled and teachers assigned to the student's active class enrolment. Message content is not copied into audit details.
 - Broader leadership intelligence across finance, staffing, transport, admissions and attendance remains future work.
 - Community Learning Hub links to external providers; Northstar does not claim to verify third-party availability, collect learner information through those links, or provide professional wellbeing support.
 - The new CI workflow has been added; its first successful run still needs confirmation.
 - Guardian account linking requires an administrator to verify the guardian's identity and email outside Northstar before confirming the link. The first release does not provide self-service invitations or email verification.
-- School-owner registration is rate-limited and password-validated, but email verification, password recovery, owner invitations and stronger production abuse controls remain future work. If public registration is enabled in production, configure a shared cache backend for reliable cross-worker throttling.
-- Streamlit Community Cloud redeployment and live behavior have not yet been independently verified.
+- Account email flows require a trusted SMTP provider configured through environment variables (`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`). Without email configuration, school registration and student invitations deliberately return a service-unavailable response. Password-reset requests keep a generic response to reduce account enumeration.
+- Student invitation links are single-use, expire after 48 hours and are tied to the student's recorded email address. Account-action tokens are stored as SHA-256 hashes, not raw tokens. A shared cache backend is still required for reliable cross-worker throttling in production.
+- Streamlit Community Cloud redeployment and live behavior have not yet been independently verified. The API host is not confirmed deployed; configure SMTP secrets and test verification/reset/invitation emails before enabling real registrations.
 - Progress summaries remain live analytical views. Official report cards are separate frozen snapshots and become family-visible only after independent approval and publication.
 
 ## Data and history note
