@@ -123,7 +123,7 @@ class StudentPortfolioAPITests(APITestCase):
         self.assertEqual(portfolio.status_code, 200)
         self.assertEqual(portfolio.data["entries"][0]["assignment"], "Science investigation")
         self.assertEqual(portfolio.data["entries"][0]["score"], "18.00")
-        self.assertEqual(portfolio.data["entries"][0]["teacher_feedback"], "Clear reasoning and good use of evidence")
+        self.assertEqual(portfolio.data["entries"][0]["teacher_feedback"], "Clear reasoning and good use of evidence.")
 
         duplicate = self.client.post(
             "/api/student-portfolio/",
