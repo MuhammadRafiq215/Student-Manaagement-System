@@ -232,6 +232,7 @@ class OperationalRecordSerializer(SchoolOwnedSerializer):
             "inventory": {"item", "movement"},
             "procurement": {"request", "supplier", "purchase_order"},
             "visitors": {"visitor", "visit"},
+            "events": {"event"},
         }
         if module not in allowed or record_type not in allowed[module]:
             raise serializers.ValidationError({"record_type": "This record type is not available in the selected workspace."})
