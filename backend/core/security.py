@@ -163,6 +163,30 @@ class EmailVerificationAPIView(APIView):
         return _page("Email verified", "Your Northstar account is now active. You can return to the school sign-in page.", success=True)
 
 
+class VerificationResendAPIView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "email_verification"
+
+    def post(self, request):
+        email = str(request.data.get("email", "")).strip().lower()
+        User = get_user_model()
+        user = User.objects.filter(email__iexact=email, is_active=False).order_by("pk").first() if email else None
+        if user and _email_ready():
+            raw, _ = _new_action_token(AccountActionToken.Purpose.EMAIL_VERIFICATION, user=user, hours=24)
+            verify_url = request.build_absolute_uri(reverse("account-verify", kwargs={"token": raw}))
+            try:
+                _send_action_email(
+                    "Verify your Northstar school account",
+                    f"Use this one-time link within 24 hours to verify your email and activate your Northstar account:\\n{verify_url}\\n\\nIf you did not request this, ignore this email.",
+                    user.email,
+                )
+            except RuntimeError:
+                pass
+        return Response({"detail": "If an unverified account matches that email, a new verification link will be sent."}, status=202)
+
+
 class PasswordResetRequestAPIView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
