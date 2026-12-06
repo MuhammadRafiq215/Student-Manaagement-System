@@ -242,6 +242,104 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
         self.assertEqual(invoices.status_code, 403)
 
 
+class BulkAttendanceAPITests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            username="attendance-teacher", password="test-password-123"
+        )
+        self.school = School.objects.create(
+            name="Attendance Academy", slug="attendance-academy"
+        )
+        SchoolMembership.objects.create(
+            user=self.user, school=self.school, role=SchoolMembership.Role.TEACHER
+        )
+        from .models import AcademicYear, SchoolClass
+        self.year = AcademicYear.objects.create(
+            school=self.school, name="2026", starts_on="2026-01-01",
+            ends_on="2026-12-31",
+        )
+        self.school_class = SchoolClass.objects.create(
+            school=self.school, name="Grade 10 A", grade_level="10",
+            section="A", academic_year=self.year,
+        )
+        self.student = Student.objects.create(
+            school=self.school, admission_number="A-001",
+            first_name="Amina", last_name="Example",
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def submit_register(self, records, school_class=None, attendance_date="2026-12-01"):
+        return self.client.post(
+            "/api/attendance/bulk/",
+            {
+                "school_class": str((school_class or self.school_class).pk),
+                "attendance_date": attendance_date,
+                "records": records,
+            },
+            format="json",
+            HTTP_X_SCHOOL_ID=str(self.school.pk),
+        )
+
+    def test_teacher_saves_complete_register_and_audit_event(self):
+        response = self.submit_register([
+            {"student": str(self.student.pk), "status": "present"}
+        ])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["saved_count"], 1)
+
+        from .models import AttendanceRecord, AuditEvent
+        record = AttendanceRecord.objects.get(student=self.student)
+        self.assertEqual(record.status, "present")
+        self.assertEqual(record.marked_by, self.user)
+        event = AuditEvent.objects.get(action="attendance_register_saved")
+        self.assertEqual(event.actor, self.user)
+        self.assertEqual(event.details["record_count"], 1)
+
+    def test_invalid_student_rejects_entire_register_without_partial_writes(self):
+        other_school = School.objects.create(
+            name="Separate Academy", slug="separate-academy"
+        )
+        other_student = Student.objects.create(
+            school=other_school, admission_number="X-001",
+            first_name="Other", last_name="Learner",
+        )
+        response = self.submit_register([
+            {"student": str(self.student.pk), "status": "present"},
+            {"student": str(other_student.pk), "status": "absent"},
+        ])
+        self.assertEqual(response.status_code, 400)
+        from .models import AttendanceRecord
+        self.assertEqual(AttendanceRecord.objects.count(), 0)
+
+    def test_duplicate_student_rows_are_rejected(self):
+        student_id = str(self.student.pk)
+        response = self.submit_register([
+            {"student": student_id, "status": "present"},
+            {"student": student_id, "status": "late"},
+        ])
+        self.assertEqual(response.status_code, 400)
+
+    def test_register_cannot_move_existing_daily_attendance_to_another_class(self):
+        from .models import AttendanceRecord, SchoolClass
+        other_class = SchoolClass.objects.create(
+            school=self.school, name="Grade 10 B", grade_level="10",
+            section="B", academic_year=self.year,
+        )
+        AttendanceRecord.objects.create(
+            school=self.school, student=self.student, school_class=other_class,
+            attendance_date="2026-12-01", status="present",
+        )
+        response = self.submit_register(
+            [{"student": str(self.student.pk), "status": "absent"}]
+        )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(
+            AttendanceRecord.objects.get(student=self.student).school_class,
+            other_class,
+        )
+
+
 
 class HealthEndpointTests(APITestCase):
     def test_health_endpoint_is_public_and_reports_service(self):
