@@ -2616,6 +2616,12 @@ def assignments_page():
             with st.expander(f'{item.get("title", "Assignment")} · {item.get("subject", "")}', expanded=False):
                 st.caption(f'{item.get("class_name", "")} · Due: {item.get("due_at") or "Not specified"} · Maximum score: {item.get("maximum_score", "100")}')
                 st.write(item.get("instructions") or "No additional instructions.")
+                if item.get("rubric"):
+                    st.markdown("**How this work will be assessed**")
+                    for criterion in item["rubric"]:
+                        st.caption(f'{criterion["title"]} · {criterion["maximum_points"]} points')
+                        if criterion.get("description"):
+                            st.write(criterion["description"])
                 if submission:
                     st.markdown(f'**Submission status:** {submission.get("status", "submitted").title()}')
                     if submission.get("score") is not None:
@@ -2713,11 +2719,11 @@ def assignments_page():
             st.caption(f'Status: {item.get("status", "draft")} · Due: {item.get("due_at") or "Not specified"} · Maximum: {item.get("maximum_score")}')
             st.write(item.get("instructions") or "No additional instructions.")
             if item.get("rubric"):
-                with st.expander("Marking rubric"):
-                    for criterion in item["rubric"]:
-                        st.write(f'**{criterion["title"]}** — {criterion["maximum_points"]} points')
-                        if criterion.get("description"):
-                            st.caption(criterion["description"])
+                st.markdown("**Marking rubric**")
+                for criterion in item["rubric"]:
+                    st.caption(f'{criterion["title"]} — {criterion["maximum_points"]} points')
+                    if criterion.get("description"):
+                        st.write(criterion["description"])
             if item.get("status") == "draft":
                 if st.button("Publish assignment", key=f'publish_assignment_{item["id"]}'):
                     try:
