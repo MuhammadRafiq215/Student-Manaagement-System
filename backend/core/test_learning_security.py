@@ -50,6 +50,24 @@ class AccountSecurityFlowTests(APITestCase):
         }, format="json").status_code, 200)
         self.assertIn(b"invalid, expired or has already been used", self.client.post(f"/api/account/verify/{token}/").content)
 
+    def test_unverified_school_owner_can_resend_a_single_use_verification_link(self):
+        signup = self.client.post("/api/signup/", {
+            "username": "resend-owner",
+            "email": "resend@example.test",
+            "password": "A-Strong-Test-Password-739!",
+            "school_name": "Resend Academy",
+        }, format="json")
+        self.assertEqual(signup.status_code, 202)
+        first_token = re.search(r"/api/account/verify/([^/]+)/", mail.outbox[0].body).group(1)
+        resent = self.client.post("/api/account/verification/resend/", {
+            "email": "resend@example.test",
+        }, format="json")
+        self.assertEqual(resent.status_code, 202)
+        self.assertEqual(len(mail.outbox), 2)
+        second_token = re.search(r"/api/account/verify/([^/]+)/", mail.outbox[1].body).group(1)
+        self.assertIn(b"invalid, expired or has already been used", self.client.post(f"/api/account/verify/{first_token}/").content)
+        self.assertEqual(self.client.post(f"/api/account/verify/{second_token}/").status_code, 200)
+
     def test_password_reset_is_one_time_and_revokes_existing_token(self):
         user = User.objects.create_user(username="reset-user", email="reset@example.test", password="Old-Password-739!")
         from rest_framework.authtoken.models import Token
