@@ -1,28 +1,41 @@
 # Project status
 
-**Last repository update:** 2 December 2026  
-**Default branch:** `main`
+**Last repository review:** 6 December 2026  
+**Default branch inspected:** `main`
 
-## Implemented
+## Implemented on main
 
-- Streamlit presentation preview with administrator, teacher and student workspace previews.
-- Fictional student/faculty data, student search and filters, attendance and academic charts, announcements and CSV export.
-- Django 5.2 LTS + Django REST Framework backend foundation.
-- School and school-membership models, tenant-scoped student records and per-school admission-number uniqueness.
-- Authenticated school listing and student API endpoints.
-- Membership verification using `X-School-ID`; student writes restricted to school owners and administrators.
-- Initial Django migration and tenant-boundary API tests.
-- GitHub Actions workflow for Python compilation, Django checks, migration consistency and backend tests.
-- Legacy Flask source files, Flask dependencies and the tracked SQLite database removed from the current branch.
+- Streamlit school-management workspace with 18 navigation areas and fictional preview data.
+- Django 5.2 LTS + Django REST Framework backend.
+- Multi-school School and SchoolMembership foundation with tenant-scoped API endpoints.
+- Student archival protection and role-based API permissions.
+- School signup, token authentication and login throttling with Redis cache support.
+- Admissions, guardian profiles/links, staff profiles and academic-year models/API.
+- Classes, subjects, class-subject teacher assignments, timetable slots and class enrolments.
+- Attendance, assessments, grade entries, fee invoices/payments, notifications and audit-event foundations.
+- Existing CI workflow for compilation, Django checks, migrations and backend tests.
+- Flask source and dependencies removed from the active tree; the Streamlit + Django architecture is the active stack.
+
+## Current development branch
+
+`feature/teacher-assignment-boundaries` adds:
+- Teacher read access limited to explicitly assigned classes and subjects across class, class-subject, timetable, enrolment, attendance, assessment and grade endpoints.
+- Teacher attendance creation restricted to an assigned class and actively enrolled student.
+- Teacher assessment creation restricted to an assigned class-subject.
+- Teacher grade entry restricted to an assigned subject and enrolled student.
+- Regression tests for assigned-class visibility and rejection of attendance writes to unassigned classes.
+
+This branch must not be merged until GitHub Actions passes.
 
 ## Not yet complete
 
-- Streamlit is not yet connected to the Django API; the preview still uses session-only fictional records.
-- The backend has not yet been deployed or connected to a production PostgreSQL instance.
-- Admissions, classes, timetable, attendance registers, assessments, gradebook, fees, guardian portal, communications, audit logs and reporting remain future work.
-- The new CI workflow has been added; its first successful run still needs confirmation.
-- Streamlit Community Cloud redeployment and live behavior have not yet been independently verified.
+- Streamlit API integration and production API deployment are not verified.
+- Streamlit preview data remains fictional/session-only; role navigation is not authentication.
+- Student account association and verified guardian self-service access are not complete on main.
+- Broader least-privilege review is still required for teacher-visible school resources.
+- Timetable conflict detection, complete report cards, assignment workflows, family portals and audit review remain outstanding.
+- Production PostgreSQL operations, backups, token expiry/revocation, MFA, monitoring and independent security review remain outstanding.
 
 ## Data and history note
 
-The old tracked SQLite file is absent from the current branch, but deleting it in a new commit does not erase it from earlier Git history. If it ever held real personal information or credentials, treat that historical copy as exposed and arrange history cleanup and credential rotation before sharing the repository further.
+The legacy SQLite file is absent from the current branch, but deleting it in a new commit does not erase earlier Git history. If it ever held real personal information or credentials, treat that historical copy as exposed and arrange history cleanup and credential rotation before wider distribution. Use fictional fixtures only.
