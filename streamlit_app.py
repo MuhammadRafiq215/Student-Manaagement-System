@@ -2675,7 +2675,16 @@ def operational_workspace(name, module, definitions):
                     payload = {key: value.strip() for key, value in values.items() if key not in {"reference", "code", "employee_number", "registration", "ticket", "accession", "route_code", "staff_code", "title", "name", "full_name", "description"} and value.strip()}
                     payload.update({key: value.strip() for key, value in values.items() if key not in payload and value.strip() and key not in {"reference", "code", "employee_number", "registration", "ticket", "accession", "route_code", "staff_code", "title", "name", "full_name", "description"}})
                     payload["source_fields"] = {key: value.strip() for key, value in values.items()}
-                    body = {"module": module, "record_type": kind, "reference": reference.strip(), "title": title.strip(), "status": "active", "payload": payload}
+                    initial_status = {
+                        ("library", "loan"): "on_loan",
+                        ("hr", "leave"): "pending_approval",
+                        ("hr", "payroll"): "draft",
+                        ("procurement", "request"): "pending_approval",
+                        ("procurement", "purchase_order"): "pending_approval",
+                        ("facilities", "maintenance"): "in_progress",
+                        ("visitors", "visit"): "checked_in",
+                    }.get((module, kind), "active")
+                    body = {"module": module, "record_type": kind, "reference": reference.strip(), "title": title.strip(), "status": initial_status, "payload": payload}
                     try:
                         if live:
                             api_request("POST", "/api/operations/", json=body)
@@ -2701,7 +2710,7 @@ def operational_workspace(name, module, definitions):
                 if options:
                     selected_label = st.selectbox("Select record", list(options), key=f"{module}_status_record")
                     selected_row = options[selected_label]
-                    new_status = st.selectbox("New status", ["active", "in_progress", "completed", "on_loan", "returned", "overdue", "on_leave", "approved", "rejected", "archived"], key=f"{module}_status_value")
+                    new_status = st.selectbox("New status", ["active", "draft", "pending_approval", "scheduled", "checked_in", "checked_out", "in_progress", "completed", "on_loan", "returned", "overdue", "on_leave", "approved", "rejected", "archived"], key=f"{module}_status_value")
                     if st.button("Update record", key=f"{module}_update_status"):
                         try:
                             api_request("PATCH", f"/api/operations/{selected_row['id']}/", json={"status": new_status})
