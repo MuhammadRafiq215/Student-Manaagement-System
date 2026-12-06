@@ -2484,7 +2484,7 @@ def assignments_page():
                                 "class_subject": subject_options[chosen_subject],
                                 "title": title, "instructions": instructions,
                                 "maximum_score": str(maximum),
-                                "due_at": datetime.combine(due, datetime.max.time()).astimezone().isoformat(),
+                                "due_at": datetime.combine(due, datetime.max.time()).isoformat(),
                                 "status": "published" if publish else "draft",
                             })
                             st.success("Assignment created.")
