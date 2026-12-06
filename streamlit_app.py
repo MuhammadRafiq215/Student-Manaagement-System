@@ -2566,7 +2566,7 @@ def assignments_page():
                 submissions = []
             st.markdown(f'**Submissions received: {len(submissions)}**')
             for submission in submissions:
-                with st.expander(f'{submission.get("student_name", "Student")} · {submission.get("status", "").title()}', expanded=False):
+                with st.container(border=True):
                     st.write(submission.get("response_text", ""))
                     if submission.get("score") is not None:
                         st.metric("Score", f'{submission["score"]} / {item.get("maximum_score")}')
