@@ -1695,8 +1695,8 @@ def role_workspace(role):
     access = {
         "owner": school_admin_pages,
         "admin": school_admin_pages,
-        "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Communications", "Community Learning Hub", "Events & Calendar"],
-        "guardian": ["Overview", "Family Portal", "Communications", "Community Learning Hub", "Events & Calendar"],
+        "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
+        "guardian": ["Overview", "Family Portal", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
         "student": ["Overview", "Communications", "Community Learning Hub", "Events & Calendar"],
     }
     return access.get(role, ["Overview"])
@@ -1754,7 +1754,7 @@ def sidebar_navigation(available_pages):
     groups = [
         ("Your workspace", ["Overview"]),
         ("People & admissions", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
-        ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook"]),
+        ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards"]),
         ("School operations", ["Fees & Finance", "Library", "Transport", "Communications", "Events & Calendar"]),
         ("Community & wellbeing", ["Community Learning Hub"]),
         ("Insights & administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
@@ -1792,7 +1792,8 @@ def main():
         "Classes & Subjects": academics_page,
         "Timetable": timetable_page,
         "Attendance": attendance_page,
-        "Exams & Gradebook": academics_page,
+        "Exams & Gradebook": gradebook_page,
+        "Report Cards": report_cards_page,
         "Fees & Finance": finance_page,
         "Library": lambda: generic_module("Library"),
         "Transport": lambda: generic_module("Transport"),
