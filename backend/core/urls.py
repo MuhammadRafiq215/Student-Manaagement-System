@@ -31,8 +31,11 @@ router.register("notifications", SchoolNotificationViewSet, basename="school-not
 router.register("announcements", SchoolAnnouncementViewSet, basename="school-announcement")
 router.register("audit-events", AuditEventViewSet, basename="audit-event")
 
+from .security import StudentInvitationCreateAPIView
+
 urlpatterns = [
     path("schools/", MySchoolsAPIView.as_view(), name="my-schools"),
+    path("students/<uuid:student_id>/invite/", StudentInvitationCreateAPIView.as_view(), name="student-invite"),
     path("guardian-portal/", GuardianPortalAPIView.as_view(), name="guardian-portal"),
     path("guardians/<uuid:guardian_id>/link-account/", GuardianAccountLinkAPIView.as_view(), name="guardian-link-account"),
     path("attendance/bulk/", BulkAttendanceAPIView.as_view(), name="attendance-bulk"),
