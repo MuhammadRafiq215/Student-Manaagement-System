@@ -1,4 +1,4 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import AttendanceRecord, AuditEvent, School, SchoolClass, SchoolMembership, Student
+from .models import AttendanceRecord, AuditEvent, ClassEnrollment, School, SchoolClass, SchoolMembership, Student
 from .permissions import HasSchoolMembershipAndRole
 from .serializers import StudentSerializer
 
@@ -295,6 +295,14 @@ class BulkAttendanceAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        try:
+            UUID(str(class_id))
+        except (ValueError, TypeError, AttributeError):
+            return Response(
+                {"detail": "The selected class identifier is invalid."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         school_class = SchoolClass.objects.filter(
             pk=class_id, school_id=school_id
         ).first()
@@ -319,6 +327,13 @@ class BulkAttendanceAPIView(APIView):
                     {"detail": "Each record needs a valid student and attendance status."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            try:
+                UUID(student_id)
+            except (ValueError, TypeError, AttributeError):
+                return Response(
+                    {"detail": "A student identifier is invalid."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             student_ids.append(student_id)
 
         if len(student_ids) != len(set(student_ids)):
@@ -338,6 +353,32 @@ class BulkAttendanceAPIView(APIView):
         if len(students) != len(student_ids):
             return Response(
                 {"detail": "One or more students are inactive or do not belong to this school."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        enrolled_student_ids = set(
+            ClassEnrollment.objects.filter(
+                school_id=school_id, school_class=school_class, is_active=True
+            ).values_list("student_id", flat=True)
+        )
+        if enrolled_student_ids:
+            roster_student_ids = {str(student_id) for student_id in enrolled_student_ids}
+        else:
+            normalized_grade = str(school_class.grade_level).replace("Grade", "").strip().casefold()
+            normalized_section = str(school_class.section).strip().casefold()
+            roster_student_ids = {
+                str(student.pk)
+                for student in students.values()
+                if str(student.grade).replace("Grade", "").strip().casefold() == normalized_grade
+                and (
+                    not normalized_section
+                    or str(student.section).strip().casefold() == normalized_section
+                )
+            }
+
+        if not set(student_ids).issubset(roster_student_ids):
+            return Response(
+                {"detail": "Every learner must be actively enrolled in this class or match its grade and section."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
