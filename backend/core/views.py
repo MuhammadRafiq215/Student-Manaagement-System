@@ -524,6 +524,17 @@ class ClassSubjectViewSet(SchoolScopedViewSet):
     queryset = ClassSubject.objects.select_related("school_class", "subject").all()
     serializer_class = ClassSubjectSerializer
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        role = SchoolMembership.objects.filter(
+            user=self.request.user,
+            school_id=self.request.headers.get("X-School-ID"),
+            is_active=True,
+        ).values_list("role", flat=True).first()
+        if role == SchoolMembership.Role.TEACHER:
+            return queryset.filter(teacher=self.request.user)
+        return queryset
+
 
 class TimetableSlotViewSet(SchoolScopedViewSet):
     queryset = TimetableSlot.objects.select_related("class_subject").all()
@@ -705,11 +716,33 @@ class AssessmentViewSet(SchoolScopedViewSet):
     serializer_class = AssessmentSerializer
     write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        role = SchoolMembership.objects.filter(
+            user=self.request.user,
+            school_id=self.request.headers.get("X-School-ID"),
+            is_active=True,
+        ).values_list("role", flat=True).first()
+        if role == SchoolMembership.Role.TEACHER:
+            return queryset.filter(class_subject__teacher=self.request.user)
+        return queryset
+
 
 class GradeEntryViewSet(SchoolScopedViewSet):
     queryset = GradeEntry.objects.select_related("assessment", "student").all()
     serializer_class = GradeEntrySerializer
     write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        role = SchoolMembership.objects.filter(
+            user=self.request.user,
+            school_id=self.request.headers.get("X-School-ID"),
+            is_active=True,
+        ).values_list("role", flat=True).first()
+        if role == SchoolMembership.Role.TEACHER:
+            return queryset.filter(assessment__class_subject__teacher=self.request.user)
+        return queryset
 
 
 class BulkGradeEntryAPIView(APIView):
@@ -756,7 +789,7 @@ class BulkGradeEntryAPIView(APIView):
         )
         if (
             membership.role == SchoolMembership.Role.TEACHER
-            and assessment.class_subject.teacher_id not in (None, request.user.id)
+            and assessment.class_subject.teacher_id != request.user.id
         ):
             return Response(
                 {"detail": "You are not assigned to this class subject."},
@@ -913,21 +946,38 @@ class ReportCardSummaryAPIView(APIView):
             ).values_list("student_id", flat=True)
             student_queryset = student_queryset.filter(pk__in=permitted_ids)
         elif membership.role == SchoolMembership.Role.TEACHER:
-            assigned_class_ids = ClassSubject.objects.filter(
-                school_id=school_id, teacher=request.user,
-                school_class__academic_year=academic_year,
-                school_class__school_id=school_id,
-            ).values_list("school_class_id", flat=True)
-            enrolled_ids = ClassEnrollment.objects.filter(
-                school_id=school_id, school_class_id__in=assigned_class_ids,
-                is_active=True, student__school_id=school_id,
-            ).values_list("student_id", flat=True)
-            student_queryset = student_queryset.filter(
-                models.Q(pk__in=enrolled_ids)
-                | models.Q(grade__in=SchoolClass.objects.filter(
-                    pk__in=assigned_class_ids
-                ).values_list("grade_level", flat=True))
-            )
+            assigned_classes = SchoolClass.objects.filter(
+                school_id=school_id,
+                academic_year=academic_year,
+                class_subjects__school_id=school_id,
+                class_subjects__teacher=request.user,
+            ).distinct()
+            allowed_student_ids = set()
+            for school_class in assigned_classes:
+                active_roster = ClassEnrollment.objects.filter(
+                    school_id=school_id,
+                    school_class=school_class,
+                    is_active=True,
+                    student__school_id=school_id,
+                )
+                if active_roster.exists():
+                    allowed_student_ids.update(
+                        active_roster.values_list("student_id", flat=True)
+                    )
+                else:
+                    grade_level = str(school_class.grade_level).replace("Grade", "").strip().casefold()
+                    section = str(school_class.section).strip().casefold()
+                    matching_students = student_queryset
+                    for student in matching_students.only("id", "grade", "section"):
+                        if (
+                            str(student.grade).replace("Grade", "").strip().casefold() == grade_level
+                            and (
+                                not section
+                                or str(student.section).strip().casefold() == section
+                            )
+                        ):
+                            allowed_student_ids.add(student.pk)
+            student_queryset = student_queryset.filter(pk__in=allowed_student_ids)
         else:
             requested_student = request.query_params.get("student")
             if requested_student:
