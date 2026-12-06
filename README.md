@@ -37,15 +37,34 @@ pip install -r requirements.txt
 streamlit run streamlit_app.py
 ```
 
-## Deployment status and hosting plan
+## Deployment architecture
 
-The Streamlit front end remains on Streamlit Community Cloud. The Django API has an optional Render Blueprint in the repository root (`render.yaml`), but Render is **not currently usable for this account** because its signup flow is requesting card verification. Do not add a card or proceed with a paid service just to deploy this project. The Blueprint is retained as a future option if account billing requirements change.
+Northstar uses a separate frontend and API:
 
-We reviewed alternative providers and documented their current Django compatibility, Neon connectivity, card requirements and free-tier limitations in [HOSTING_OPTIONS.md](HOSTING_OPTIONS.md). No provider in that review is confirmed as a dependable, no-card, production-suitable host for the API. The immediate development path is local Django + the existing Neon PostgreSQL database, with fictional data only in the public Streamlit preview.
+- **Streamlit Community Cloud:** user-facing Streamlit application.
+- **Render:** Django REST API and authentication service (Free plan for preview/development).
+- **Neon PostgreSQL:** existing persistent database; retained independently of the Render service.
+- **GitHub:** source control and Render Blueprint configuration.
 
-The Render Blueprint requests the two Neon database URLs as private dashboard secrets (`sync: false`) and generates a Django secret key. It does not contain database credentials. If Render becomes available later, the pooled Neon URL belongs in `DATABASE_URL` and the direct Neon URL in `DATABASE_URL_UNPOOLED`. The included `backend/start.sh` applies migrations at process startup before starting Gunicorn; before scaling or production use, move migrations to a controlled release step.
+The repository-root `render.yaml` defines the `northstar-api` Python web service. It uses `backend/` as its root directory, installs `backend/requirements.txt`, collects static files, starts the API through `backend/start.sh`, and checks `/health/`. Render generates `DJANGO_SECRET_KEY`; database URLs are private values entered during Blueprint creation.
 
-Keep the Streamlit frontend's `NORTHSTAR_API_URL` secret set only when a Django API is actually deployed (no trailing `/api`). Do not commit real connection strings, database passwords or Django secret keys.
+### Render Blueprint values
+
+- Blueprint name: `northstar` (or another unique name)
+- Branch: `main`
+- Blueprint path: `render.yaml`
+- `DATABASE_URL`: Neon pooled connection string (hostname contains `-pooler`)
+- `DATABASE_URL_UNPOOLED`: Neon direct connection string (hostname has no `-pooler`)
+
+Use the existing Neon project's production branch, database and role. The Django runtime uses the pooled URL; `backend/manage.py` switches to the direct URL for migrations and other migration-related commands. Do not delete or replace Neon as part of the Render deployment.
+
+### Free-tier limitations and data safety
+
+Render Free web services spin down after 15 minutes without inbound traffic and can take about a minute to wake. Their local filesystem is ephemeral, so SQLite files and uploads stored there are not persistent. Render Free Postgres expires after 30 days; Northstar therefore retains Neon for persistent relational data. Free Render is for a fictional-data preview and development, not production school operations. Do not enter real student, guardian, staff, attendance, assessment or financial records.
+
+After Render reports a successful deploy, verify the service's `/health/` endpoint returns HTTP 200. Only then set `NORTHSTAR_API_URL` in Streamlit Community Cloud secrets to the Render base URL (no trailing slash and no `/api`). A GitHub commit or green CI check alone does not prove the live deployment succeeded.
+
+See [RENDER_DEPLOYMENT.md](RENDER_DEPLOYMENT.md) for the deployment checklist and [HOSTING_OPTIONS.md](HOSTING_OPTIONS.md) for the hosting decision and operational limits.
 
 ## Backend and Neon PostgreSQL
 
@@ -77,18 +96,6 @@ python manage.py runserver
 
 The safe template is in `backend/.env.example`. It contains placeholders only. Never commit a real `.env` file, connection string, database password or Django secret key.
 
-### Connecting the existing Neon project
-
-1. In the existing Neon project, open **Connect** and select the `production` branch, `neondb` database and `neondb_owner` role.
-2. Copy the pooled URL into the API host's secret named `DATABASE_URL`.
-3. Turn connection pooling off in the Neon Connect dialog and copy the direct URL into `DATABASE_URL_UNPOOLED`.
-4. The Render Blueprint generates `DJANGO_SECRET_KEY`, sets `DJANGO_DEBUG=false`, and derives allowed hosts and trusted HTTPS origins from Render's hostname.
-5. The included startup script runs migrations with `DATABASE_URL_UNPOOLED`, then starts Gunicorn.
-6. Configure the Streamlit app's `NORTHSTAR_API_URL` secret with the Django API's base URL (no trailing `/api`).
-
-Do not send connection strings or passwords in chat, commit them to GitHub, or put them in Streamlit frontend source. Configure database secrets only in the private environment-variable settings of the Django API host. No Neon account, database or credential has been created as part of this code preparation.
-
-
 ## Honest implementation status
 
 **Connected to Django:** authentication token sign-in, active school membership lookup, school selection, student records, admissions applications, guardian profiles, staff profiles, academic years, classes, subjects, class-subject assignments, timetable slots, attendance registers, fee invoices and fee payment receipts. The finance workspace calculates billed, received and outstanding totals from invoice/payment records, supports partial payments, and exports the invoice ledger. Fee receipt validation rejects zero/negative payments and payments above the invoice balance.
@@ -98,6 +105,8 @@ Do not send connection strings or passwords in chat, commit them to GitHub, or p
 **Preview-only frontend modules:** library, transport, communications, events, reports, HR/payroll, facilities, gradebook workflows still use illustrative data or session-only interactions. Online payment gateway checkout, automated family billing notices, guardian/student self-service account activation and detailed class-scoped teacher permissions are not yet implemented.
 
 The unauthenticated preview uses fictional sample records. Do not enter real student, parent or staff information in preview mode. The workspace selector is not a substitute for server-side authorization. The API now applies role-based read access as well as write access: school-wide student records are not readable by student or guardian memberships. The current teacher/guardian/student portals are role-focused foundations; personal guardian/student record scoping and complete portals still need to be implemented before institutional use.
+
+A successful Render deployment is a hosting milestone, not a production-readiness certification. Production use requires suitable hosting, tested backup/restore procedures, monitoring, controlled migrations, complete authorization and privacy controls, and an institutional security review.
 
 ## Technology
 
