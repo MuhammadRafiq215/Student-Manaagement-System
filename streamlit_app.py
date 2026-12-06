@@ -720,7 +720,7 @@ def overview_page():
     avg_att = float(frame["attendance"].mean()) if has_sample_metrics else None
     avg_score = float(frame["average"].mean()) if has_sample_metrics else None
     at_risk = int((frame["attendance"] < 85).sum()) if has_sample_metrics else None
-    heading("SCHOOL LEADERSHIP • OVERVIEW", "A clearer view of your school.", live ? "Your school workspace, with the latest records available to your account." : "Explore Northstar with sample school records. Connect a school account to work with live information.")
+    heading("SCHOOL LEADERSHIP • OVERVIEW", "A clearer view of your school.", "Your school workspace, with the latest records available to your account." if live else "Explore Northstar with sample school records. Connect a school account to work with live information.")
     cols = st.columns(4)
     with cols[0]: metric_card("Enrolled students" if live else "Sample student records", f"{total:,}", "Live school directory" if live else "Fictional preview data", "♧")
     with cols[1]: metric_card("Attendance", f"{avg_att:.1f}%" if live and avg_att is not None else "Connect data", "From recorded registers" if live and avg_att is not None else "Available with live attendance records", "◷")
