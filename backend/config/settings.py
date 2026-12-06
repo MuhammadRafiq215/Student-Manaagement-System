@@ -139,7 +139,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
-    "DEFAULT_THROTTLE_RATES": {"auth": "5/min", "signup": "3/hour", "password_reset": "5/hour", "student_invite": "10/hour"},
+    "DEFAULT_THROTTLE_RATES": {"auth": "5/min", "signup": "3/hour", "password_reset": "5/hour", "student_invite": "10/hour", "email_verification": "3/hour"},
 }
 if not DEBUG:
     # Render terminates HTTPS at its edge proxy and forwards the original scheme.
