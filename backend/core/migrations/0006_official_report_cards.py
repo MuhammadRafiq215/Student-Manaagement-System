@@ -126,10 +126,10 @@ class Migration(migrations.Migration):
         migrations.AddConstraint(
             model_name="gradingband",
             constraint=models.CheckConstraint(
-                condition=models.Q(
-                    minimum_percent__gte=0,
-                    maximum_percent__lte=100,
-                    maximum_percent__gt=models.F("minimum_percent"),
+                condition=(
+                    models.Q(minimum_percent__gte=0)
+                    & models.Q(maximum_percent__lte=100)
+                    & models.Q(maximum_percent__gt=models.F("minimum_percent"))
                 ),
                 name="grading_band_valid_range",
             ),
