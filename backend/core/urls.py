@@ -5,7 +5,7 @@ from .views import (
     AcademicYearViewSet, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView,
     AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
-    GuardianViewSet, MySchoolsAPIView, SchoolClassViewSet,
+    GuardianViewSet, GuardianAccountLinkAPIView, GuardianPortalAPIView, MySchoolsAPIView, SchoolClassViewSet,
     SchoolNotificationViewSet, StaffProfileViewSet, StudentGuardianViewSet, SchoolAnnouncementViewSet,
     StudentViewSet, SubjectViewSet, TimetableSlotViewSet,
 )
@@ -33,6 +33,8 @@ router.register("audit-events", AuditEventViewSet, basename="audit-event")
 
 urlpatterns = [
     path("schools/", MySchoolsAPIView.as_view(), name="my-schools"),
+    path("guardian-portal/", GuardianPortalAPIView.as_view(), name="guardian-portal"),
+    path("guardians/<uuid:guardian_id>/link-account/", GuardianAccountLinkAPIView.as_view(), name="guardian-link-account"),
     path("attendance/bulk/", BulkAttendanceAPIView.as_view(), name="attendance-bulk"),
     path("", include(router.urls)),
 ]
