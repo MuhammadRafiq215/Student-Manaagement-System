@@ -2678,17 +2678,104 @@ def events_page():
 
 
 def reports_page():
-    heading("INTELLIGENCE • REPORTS & ANALYTICS","Reports & analytics","Turn school operations into clear, useful information for decision-makers.")
-    frame,_=students_frame()
-    a,b,c=st.columns(3)
-    with a: metric_card("Student records",str(len(frame)),"Current selected school","♧")
-    with b: metric_card("Average attendance",f'{frame["attendance"].mean():.1f}%' if len(frame) and "attendance" in frame else "—","Illustrative","◷")
-    with c: metric_card("Average score",f'{frame["average"].mean():.1f}%' if len(frame) and "average" in frame else "—","Illustrative","✎")
-    if len(frame) and "grade" in frame:
-        summary=frame.groupby("grade",as_index=False).agg(Students=("grade","size"))
-        st.dataframe(summary,use_container_width=True,hide_index=True)
-        st.download_button("Export grade summary",summary.to_csv(index=False).encode("utf-8"),"northstar-grade-summary.csv","text/csv")
-    st.caption("Live reports will expand as attendance, assessment, finance and admissions records become persistent backend modules.")
+    heading(
+        "INTELLIGENCE • SCHOOL PERFORMANCE",
+        "Reports & analytics",
+        "A connected view of enrolment, attendance, fees and school operations for authorised leaders.",
+    )
+    live = bool(API_BASE and st.session_state.api_token and st.session_state.active_school)
+    if not live:
+        st.info("Sign in to a connected school account to build reports from its operational records. Preview figures are not presented as real school statistics.")
+        return
+    role = st.session_state.active_school.get("role", "")
+    if role not in {"owner", "admin"}:
+        st.warning("School-wide analytics are available to school owners and administrators.")
+        return
+    try:
+        students = api_records("/api/students/")
+        attendance = api_records("/api/attendance/")
+        invoices = api_records("/api/fee-invoices/")
+        payments = api_records("/api/fee-payments/")
+        admissions = api_records("/api/admissions/")
+        operations = api_records("/api/operations/")
+    except requests.RequestException as exc:
+        st.error(f"Reports could not load all school records: {exc}")
+        return
+    def number(value):
+        try:
+            return float(value or 0)
+        except (TypeError, ValueError):
+            return 0.0
+    paid_by_invoice = {}
+    for payment in payments:
+        paid_by_invoice[str(payment.get("invoice"))] = paid_by_invoice.get(str(payment.get("invoice")), 0.0) + number(payment.get("amount"))
+    billed = sum(number(row.get("amount_due")) for row in invoices if row.get("status") != "void")
+    collected = sum(paid_by_invoice.values())
+    present = sum(1 for row in attendance if row.get("status") in {"present", "late"})
+    attendance_rate = present / len(attendance) * 100 if attendance else None
+    metrics = [
+        ("Active students", str(sum(1 for row in students if row.get("status", "active") == "active")), "Current school directory", "♧"),
+        ("Attendance rate", f"{attendance_rate:.1f}%" if attendance_rate is not None else "—", f"{len(attendance)} recorded sessions", "◷"),
+        ("Fees collected", f"PKR {collected:,.0f}", f"Of PKR {billed:,.0f} billed", "✓"),
+        ("Open admissions", str(sum(1 for row in admissions if str(row.get("status", "")).lower() not in {"accepted", "rejected", "withdrawn"})), "Applications awaiting outcome", "✉"),
+    ]
+    cols = st.columns(4)
+    for col, metric in zip(cols, metrics):
+        with col:
+            metric_card(*metric)
+    st.markdown("### Enrolment by grade")
+    grade_rows = {}
+    for student in students:
+        grade = student.get("grade") or "Unassigned"
+        grade_rows[grade] = grade_rows.get(grade, 0) + 1
+    if grade_rows:
+        grade_frame = pd.DataFrame([{"Grade": key, "Students": value} for key, value in sorted(grade_rows.items())])
+        st.dataframe(grade_frame, use_container_width=True, hide_index=True)
+        st.download_button("Download enrolment report · CSV", grade_frame.to_csv(index=False).encode("utf-8"), "northstar-enrolment-report.csv", "text/csv")
+    else:
+        st.info("No student records are available for this school.")
+    st.markdown("### Attendance breakdown")
+    attendance_counts = {}
+    for row in attendance:
+        status = str(row.get("status", "unknown")).replace("_", " ").title()
+        attendance_counts[status] = attendance_counts.get(status, 0) + 1
+    if attendance_counts:
+        attendance_frame = pd.DataFrame([{"Attendance status": key, "Sessions": value} for key, value in sorted(attendance_counts.items())])
+        st.dataframe(attendance_frame, use_container_width=True, hide_index=True)
+        st.download_button("Download attendance report · CSV", attendance_frame.to_csv(index=False).encode("utf-8"), "northstar-attendance-report.csv", "text/csv")
+    st.markdown("### Finance reconciliation")
+    finance_rows = []
+    for invoice in invoices:
+        if invoice.get("status") == "void":
+            continue
+        received = paid_by_invoice.get(str(invoice.get("id")), 0.0)
+        due = number(invoice.get("amount_due"))
+        finance_rows.append({
+            "Invoice": invoice.get("invoice_number", ""),
+            "Student": str(invoice.get("student", "")),
+            "Due date": invoice.get("due_date", ""),
+            "Billed (PKR)": due,
+            "Paid (PKR)": received,
+            "Outstanding (PKR)": max(due - received, 0),
+        })
+    if finance_rows:
+        finance_frame = pd.DataFrame(finance_rows)
+        st.dataframe(finance_frame, use_container_width=True, hide_index=True)
+        st.download_button("Download fee reconciliation · CSV", finance_frame.to_csv(index=False).encode("utf-8"), "northstar-fee-reconciliation.csv", "text/csv")
+    st.markdown("### Operational workload")
+    operation_counts = {}
+    for record in operations:
+        if record.get("status") == "archived":
+            continue
+        key = f'{str(record.get("module", "")).replace("_", " ").title()} · {str(record.get("record_type", "")).replace("_", " ").title()}'
+        operation_counts[key] = operation_counts.get(key, 0) + 1
+    if operation_counts:
+        operation_frame = pd.DataFrame([{"Workspace / record type": key, "Records": value} for key, value in sorted(operation_counts.items())])
+        st.dataframe(operation_frame, use_container_width=True, hide_index=True)
+        st.download_button("Download operations summary · CSV", operation_frame.to_csv(index=False).encode("utf-8"), "northstar-operations-summary.csv", "text/csv")
+    else:
+        st.info("No operational records have been entered yet.")
+    st.caption("These summaries are calculated from records currently returned by the selected school's API. They are operational summaries, not audited financial statements.")
 
 
 def operational_workspace(name, module, definitions):
