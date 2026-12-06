@@ -2501,20 +2501,66 @@ def community_hub_page():
 
 
 def events_page():
-    heading("SCHOOL LIFE • EVENTS & CALENDAR","Events & school calendar","Bring academic dates, activities and community events into one shared view.")
-    events=pd.DataFrame([
-        {"Date":"08 Dec 2026","Event":"Inter-house debate","Audience":"Senior school","Venue":"Auditorium","Status":"Scheduled"},
-        {"Date":"12 Dec 2026","Event":"Science showcase","Audience":"Grades 8–11","Venue":"Innovation Lab","Status":"Registration open"},
-        {"Date":"16 Dec 2026","Event":"Family–teacher meetings","Audience":"Families","Venue":"Classrooms","Status":"Planning"},
-        {"Date":"21 Dec 2026","Event":"Winter break begins","Audience":"Whole school","Venue":"—","Status":"Confirmed"},
-    ])
-    st.dataframe(events,use_container_width=True,hide_index=True)
-    with st.expander("Add an event (preview)"):
-        with st.form("add_event"):
-            name=st.text_input("Event name"); event_date=st.date_input("Event date",value=date.today()+timedelta(days=7)); audience=st.selectbox("Audience",["Whole school","Students","Families","Staff"])
-            if st.form_submit_button("Create event"):
-                if name.strip(): st.success(f"{name} is ready for the events backend.")
-                else: st.error("Enter an event name.")
+    heading("SCHOOL LIFE • EVENTS & CALENDAR", "Events & school calendar",
+            "Plan school dates, invite the right audiences and keep the community informed.")
+    live = bool(API_BASE and st.session_state.api_token and st.session_state.active_school)
+    if live:
+        try:
+            events = api_records("/api/operations/?module=visitors&record_type=visit")
+            calendar_records = api_records("/api/announcements/")
+        except requests.RequestException:
+            events, calendar_records = [], []
+    else:
+        events = st.session_state.setdefault("demo_events", [])
+        calendar_records = []
+        st.info("Connect a school account to publish and retain calendar events.")
+    role = st.session_state.active_school.get("role", "visitor") if st.session_state.active_school else "visitor"
+    can_manage = role in {"owner", "admin"}
+    if can_manage:
+        with st.expander("＋ Add a school event", expanded=False):
+            with st.form("northstar_add_event"):
+                event_name = st.text_input("Event name", max_chars=180)
+                event_date = st.date_input("Event date", value=date.today() + timedelta(days=7))
+                audience = st.selectbox("Audience", ["Whole school", "Students", "Families", "Staff"])
+                venue = st.text_input("Venue or meeting link")
+                details = st.text_area("Event details", max_chars=3000)
+                save = st.form_submit_button("Save event", type="primary")
+            if save:
+                if not event_name.strip():
+                    st.error("Enter an event name.")
+                else:
+                    body = {"module": "visitors", "record_type": "visit", "reference": f"EVT-{uuid4().hex[:8].upper()}",
+                            "title": event_name.strip(), "status": "scheduled",
+                            "payload": {"event_date": event_date.isoformat(), "audience": audience, "venue": venue.strip(), "details": details.strip(), "kind": "school_event"}}
+                    try:
+                        if live:
+                            api_request("POST", "/api/operations/", json=body)
+                        else:
+                            events.append({"id": uuid4().hex, **body})
+                        st.success("Event saved." if live else "Event added to this temporary preview session.")
+                        st.rerun()
+                    except (requests.RequestException, RuntimeError) as exc:
+                        st.error(f"Event was not saved: {exc}")
+    rows = []
+    for item in events:
+        payload = item.get("payload") or {}
+        if payload.get("kind") != "school_event":
+            continue
+        rows.append({"Date": payload.get("event_date", ""), "Event": item.get("title", ""), "Audience": payload.get("audience", ""), "Venue": payload.get("venue", ""), "Status": item.get("status", "").replace("_", " ").title()})
+    if rows:
+        frame = pd.DataFrame(rows).sort_values("Date")
+        st.dataframe(frame, use_container_width=True, hide_index=True)
+        st.download_button("Export school calendar (CSV)", frame.to_csv(index=False).encode("utf-8"), "northstar-school-calendar.csv", "text/csv")
+    else:
+        st.info("No school events have been scheduled in this workspace yet.")
+    if calendar_records:
+        panel_title("School announcements", "Published notices from the school communications team.")
+        for notice in calendar_records:
+            if notice.get("status") == "published":
+                with st.container(border=True):
+                    st.markdown(f"**{html_escape(notice.get('title', 'School update'))}**")
+                    st.caption(f"{html_escape(notice.get('category', 'General'))} · {str(notice.get('published_at') or '')[:10]}")
+                    st.write(notice.get("message", ""))
 
 
 def reports_page():
@@ -2532,17 +2578,18 @@ def reports_page():
 
 
 def operational_workspace(name, module, definitions):
-    heading("SCHOOL OPERATIONS • " + name.upper(), {
-        "Library": "A library that keeps learning moving",
-        "Transport": "Every journey, organised",
-        "Facilities": "A campus that runs smoothly",
-        "HR & Payroll": "People operations, thoughtfully managed",
-    }[name], {
-        "Library": "Manage your catalogue, circulation desk, reservations and returns.",
-        "Transport": "Coordinate the school fleet, drivers, routes and student allocations.",
-        "Facilities": "Look after buildings, learning spaces, equipment and maintenance.",
-        "HR & Payroll": "Maintain staff records, attendance, leave and payroll-cycle administration.",
-    }[name])
+    titles = {
+        "Library": ("A library that keeps learning moving", "Manage your catalogue, circulation desk, reservations and returns."),
+        "Transport": ("Every journey, organised", "Coordinate the school fleet, drivers, routes and student allocations."),
+        "Facilities": ("A campus that runs smoothly", "Look after buildings, learning spaces, equipment and maintenance."),
+        "HR & Payroll": ("People operations, thoughtfully managed", "Maintain staff records, attendance, leave and payroll-cycle administration."),
+        "Inventory": ("Know what the school has", "Track supplies, receipts, issues and reorder levels across departments."),
+        "Procurement": ("Purchasing with clear oversight", "Coordinate suppliers, purchase requests and approval stages."),
+        "Visitor Management": ("A welcoming and secure front desk", "Register visitors, record hosts and keep a clear campus visit log."),
+        "Settings": ("Your school's control centre", "Manage the campus spaces and operational configuration."),
+    }
+    title, subtitle = titles.get(name, (f"{name} workspace", f"Manage {name.lower()} records for this school."))
+    heading("SCHOOL OPERATIONS • " + name.upper(), title, subtitle)
     live = bool(st.session_state.api_token and st.session_state.active_school)
     if live:
         try:
