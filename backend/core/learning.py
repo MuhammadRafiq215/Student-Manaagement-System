@@ -1,6 +1,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction, models
+from django.db.models import Count
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -84,7 +85,7 @@ class StudentPortalAPIView(APIView):
             school_id=school_id, student=student, school_class__school_id=school_id
         ).order_by("-attendance_date")
         attendance_rows = list(attendance.values("attendance_date", "status")[:30])
-        counts = {row["status"]: row["total"] for row in attendance.values("status").annotate(total=__import__("django.db.models", fromlist=["Count"]).Count("id"))}
+        counts = {row["status"]: row["total"] for row in attendance.values("status").annotate(total=Count("id"))}
         total = sum(counts.values())
         present = counts.get("present", 0) + counts.get("late", 0)
         report_cards = ReportCard.objects.filter(
