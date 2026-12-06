@@ -489,6 +489,14 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 [data-testid="stSidebar"] .stButton>button{min-height:2.42rem;padding:.42rem .65rem;font-size:.81rem}
 
 .preview-banner{display:flex;align-items:center;gap:.75rem;padding:.85rem .9rem;margin:.65rem 0 .9rem;border:1px solid #dfe5f2;border-radius:13px;background:linear-gradient(115deg,#f1f4ff,#f4efff 70%,#eaf9f5);color:#263654}.preview-banner b{display:block;font-size:.83rem;color:#263654}.preview-banner small{display:block;margin-top:.12rem;font-size:.7rem;color:#65738d}.preview-dot{width:.62rem;height:.62rem;flex:0 0 .62rem;border-radius:50%;background:#8a63e8;box-shadow:0 0 0 4px rgba(138,99,232,.13)}.workspace-identity{padding:.8rem .85rem;margin:.55rem 0 .85rem;border:1px solid #e7ebf3;border-radius:12px;background:#f8f9fd}.identity-kicker{font-size:.62rem;font-weight:850;letter-spacing:.12em;color:#8a95a9}.identity-name{font-weight:800;color:#263550;margin-top:.25rem;overflow-wrap:anywhere}.identity-meta{font-size:.69rem;color:#75829a;margin-top:.22rem}[data-testid="stSidebar"] .stTextInput input{min-height:2.55rem;font-size:.82rem;background:#f7f8fc;border-color:#e4e9f2}[data-testid="stSidebar"] .sidebar-section{margin:.85rem .25rem .28rem}[data-testid="stSidebar"] .stButton>button{min-height:2.42rem;padding:.42rem .65rem;font-size:.81rem}
+
+.workspace-identity{padding:.8rem .85rem;margin:.55rem 0 .85rem;border:1px solid #e7ebf3;border-radius:12px;background:#f8f9fd}
+.identity-kicker{font-size:.62rem;font-weight:850;letter-spacing:.12em;color:#8a95a9}
+.identity-name{font-weight:800;color:#263550;margin-top:.25rem;overflow-wrap:anywhere}
+.identity-meta{font-size:.69rem;color:#75829a;margin-top:.22rem}
+[data-testid="stSidebar"] .stTextInput input{min-height:2.55rem;font-size:.82rem;background:#f7f8fc;border-color:#e4e9f2}
+[data-testid="stSidebar"] .sidebar-section{margin:.85rem .25rem .28rem}
+[data-testid="stSidebar"] .stButton>button{min-height:2.42rem;padding:.42rem .65rem;font-size:.81rem}
 </style>
 """, unsafe_allow_html=True)
 
@@ -3185,7 +3193,8 @@ def main():
         st.markdown("")
         if st.session_state.api_token and st.session_state.active_school:
             school = st.session_state.active_school
-            st.markdown(f'<div class="panel" style="background:#f7f8fc;border-color:#e7ebf3;padding:.85rem"><div style="font-size:.66rem;color:#8490a5;font-weight:800;letter-spacing:.1em">ACTIVE INSTITUTION</div><div style="font-weight:750;color:#25334d;margin-top:.3rem">{school["name"]}</div><div style="font-size:.72rem;color:#77839a;margin-top:.3rem">{st.session_state.api_user} · {role.replace("_"," ").title()}</div></div>', unsafe_allow_html=True)
+            school_name = html_escape(school.get("name", "School workspace"))
+            st.markdown(f'<div class="workspace-identity"><div class="identity-kicker">YOUR SCHOOL</div><div class="identity-name">{school_name}</div><div class="identity-meta">{html_escape(st.session_state.api_user)} · {role.replace("_"," ").title()}</div></div>', unsafe_allow_html=True)
             if len(st.session_state.api_schools) > 1:
                 school_names = [f'{s["name"]} · {s["role"].replace("_", " ").title()}' for s in st.session_state.api_schools]
                 selected = st.selectbox("Switch institution", school_names, index=next((i for i,s in enumerate(st.session_state.api_schools) if s["id"] == school["id"]), 0), key="active_school_picker")
