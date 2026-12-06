@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
-    AcademicYearViewSet, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView, BulkGradeEntryAPIView, ReportCardSummaryAPIView,
+    AcademicYearViewSet, AcademicPeriodAPIView, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView, BulkGradeEntryAPIView, GradingScaleAPIView, OfficialReportCardAPIView, OfficialReportCardTransitionAPIView, ReportCardSubjectCommentAPIView, ReportCardSummaryAPIView,
     AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
     GuardianViewSet, GuardianAccountLinkAPIView, GuardianPortalAPIView, MySchoolsAPIView, SchoolClassViewSet,
@@ -38,5 +38,10 @@ urlpatterns = [
     path("attendance/bulk/", BulkAttendanceAPIView.as_view(), name="attendance-bulk"),
     path("grades/bulk/", BulkGradeEntryAPIView.as_view(), name="grades-bulk"),
     path("report-cards/", ReportCardSummaryAPIView.as_view(), name="report-card-summaries"),
+    path("academic-periods/", AcademicPeriodAPIView.as_view(), name="academic-periods"),
+    path("grading-scales/", GradingScaleAPIView.as_view(), name="grading-scales"),
+    path("official-report-cards/", OfficialReportCardAPIView.as_view(), name="official-report-cards"),
+    path("official-report-cards/<uuid:report_card_id>/transition/", OfficialReportCardTransitionAPIView.as_view(), name="official-report-card-transition"),
+    path("official-report-cards/<uuid:report_card_id>/subjects/<uuid:subject_row_id>/comment/", ReportCardSubjectCommentAPIView.as_view(), name="official-report-card-subject-comment"),
     path("", include(router.urls)),
 ]

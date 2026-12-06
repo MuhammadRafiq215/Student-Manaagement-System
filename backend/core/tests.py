@@ -904,3 +904,255 @@ class AcademicProgressTests(APITestCase):
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(self.GradeEntry.objects.filter(assessment=other_assessment).count(), 0)
+
+
+    def _create_official_report_card_setup(self):
+        self.client.force_authenticate(user=self.admin)
+        period_response = self.client.post(
+            "/api/academic-periods/",
+            {
+                "name": "Term 1",
+                "academic_year": str(self.year.pk),
+                "starts_on": "2026-08-01",
+                "ends_on": "2026-12-20",
+                "is_current": True,
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(period_response.status_code, 201, period_response.data)
+        self.period_id = period_response.data["id"]
+        scale_response = self.client.post(
+            "/api/grading-scales/",
+            {
+                "name": "Standard school scale",
+                "is_default": True,
+                "bands": [
+                    {"grade": "F", "minimum_percent": "0", "maximum_percent": "50", "descriptor": "Needs improvement"},
+                    {"grade": "D", "minimum_percent": "50", "maximum_percent": "60"},
+                    {"grade": "C", "minimum_percent": "60", "maximum_percent": "70"},
+                    {"grade": "B", "minimum_percent": "70", "maximum_percent": "80"},
+                    {"grade": "A", "minimum_percent": "80", "maximum_percent": "100", "grade_point": "4.00"},
+                ],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(scale_response.status_code, 201, scale_response.data)
+        self.scale_id = scale_response.data["id"]
+        self.GradeEntry.objects.create(
+            school=self.school, assessment=self.assessment,
+            student=self.student, score="8",
+        )
+        self.GradeEntry.objects.create(
+            school=self.school, assessment=self.assessment,
+            student=self.second_student, score="6",
+        )
+        generate = self.client.post(
+            "/api/official-report-cards/",
+            {
+                "school_class": str(self.school_class.pk),
+                "academic_period": self.period_id,
+                "grading_scale": self.scale_id,
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(generate.status_code, 201, generate.data)
+        self.assertEqual(generate.data["created_count"], 2)
+        return generate
+
+    def test_official_report_cards_are_snapshotted_and_generation_is_idempotent(self):
+        from .models import ReportCard
+        self._create_official_report_card_setup()
+        cards = ReportCard.objects.filter(school=self.school, academic_period_id=self.period_id)
+        self.assertEqual(cards.count(), 2)
+        first = cards.get(student=self.student)
+        self.assertEqual(str(first.overall_percentage), "80.00")
+        self.assertEqual(first.overall_grade, "A")
+        self.assertEqual(first.subjects.count(), 1)
+        self.assertEqual(first.subjects.first().grade_label, "A")
+        grade_entry = self.GradeEntry.objects.get(assessment=self.assessment, student=self.student)
+        grade_entry.score = "5"
+        grade_entry.save(update_fields=["score", "updated_at"])
+        first.refresh_from_db()
+        self.assertEqual(str(first.overall_percentage), "80.00")
+        self.client.force_authenticate(user=self.admin)
+        repeated = self.client.post(
+            "/api/official-report-cards/",
+            {
+                "school_class": str(self.school_class.pk),
+                "academic_period": self.period_id,
+                "grading_scale": self.scale_id,
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(repeated.status_code, 201)
+        self.assertEqual(repeated.data["created_count"], 0)
+        self.assertEqual(repeated.data["existing_count"], 2)
+
+    def test_grading_scale_rejects_gaps_and_period_must_fit_academic_year(self):
+        self.client.force_authenticate(user=self.admin)
+        bad_scale = self.client.post(
+            "/api/grading-scales/",
+            {
+                "name": "Broken scale",
+                "bands": [
+                    {"grade": "F", "minimum_percent": "0", "maximum_percent": "49"},
+                    {"grade": "A", "minimum_percent": "50", "maximum_percent": "100"},
+                ],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(bad_scale.status_code, 400)
+        bad_period = self.client.post(
+            "/api/academic-periods/",
+            {
+                "name": "Outside year",
+                "academic_year": str(self.year.pk),
+                "starts_on": "2027-07-01",
+                "ends_on": "2027-08-01",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(bad_period.status_code, 400)
+        valid_period = self.client.post(
+            "/api/academic-periods/",
+            {
+                "name": "Term 1",
+                "academic_year": str(self.year.pk),
+                "starts_on": "2026-08-01",
+                "ends_on": "2026-12-20",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(valid_period.status_code, 201)
+        overlapping_period = self.client.post(
+            "/api/academic-periods/",
+            {
+                "name": "Overlapping Term",
+                "academic_year": str(self.year.pk),
+                "starts_on": "2026-12-01",
+                "ends_on": "2027-02-01",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(overlapping_period.status_code, 409)
+
+    def test_official_report_card_requires_two_person_approval_and_guardian_publication(self):
+        from .models import ReportCard
+        self._create_official_report_card_setup()
+        card = ReportCard.objects.get(student=self.student, academic_period_id=self.period_id)
+        self.client.force_authenticate(user=self.admin)
+        submit = self.client.post(
+            f"/api/official-report-cards/{card.pk}/transition/",
+            {"action": "submit"}, format="json", **self.headers,
+        )
+        self.assertEqual(submit.status_code, 200, submit.data)
+        self.assertEqual(submit.data["status"], "submitted")
+        same_person = self.client.post(
+            f"/api/official-report-cards/{card.pk}/transition/",
+            {"action": "approve", "principal_comment": "Reviewed"},
+            format="json", **self.headers,
+        )
+        self.assertEqual(same_person.status_code, 403)
+
+        second_admin = User.objects.create_user(
+            username="independent-report-approver", password="test-password-123"
+        )
+        SchoolMembership.objects.create(
+            user=second_admin, school=self.school, role=SchoolMembership.Role.ADMIN
+        )
+        self.client.force_authenticate(user=second_admin)
+        approve = self.client.post(
+            f"/api/official-report-cards/{card.pk}/transition/",
+            {"action": "approve", "principal_comment": "Reviewed and approved."},
+            format="json", **self.headers,
+        )
+        self.assertEqual(approve.status_code, 200, approve.data)
+        self.assertEqual(approve.data["status"], "approved")
+
+        self.client.force_authenticate(user=self.admin)
+        publish = self.client.post(
+            f"/api/official-report-cards/{card.pk}/transition/",
+            {"action": "publish"}, format="json", **self.headers,
+        )
+        self.assertEqual(publish.status_code, 200, publish.data)
+        self.assertEqual(publish.data["status"], "published")
+
+        self.client.force_authenticate(user=self.guardian_user)
+        portal = self.client.get("/api/official-report-cards/", **self.headers)
+        self.assertEqual(portal.status_code, 200)
+        self.assertEqual([item["student"]["id"] for item in portal.data["cards"]], [str(self.student.pk)])
+        self.assertEqual(portal.data["cards"][0]["status"], "published")
+        self.assertEqual(portal.data["cards"][0]["principal_comment"], "Reviewed and approved.")
+
+    def test_teacher_subject_comments_are_limited_to_assigned_subjects_and_draft_cards(self):
+        from .models import ReportCard
+        self._create_official_report_card_setup()
+        card = ReportCard.objects.get(student=self.student, academic_period_id=self.period_id)
+        row = card.subjects.get(class_subject=self.assignment)
+        self.client.force_authenticate(user=self.teacher)
+        comment = self.client.patch(
+            f"/api/official-report-cards/{card.pk}/subjects/{row.pk}/comment/",
+            {"teacher_comment": "A thoughtful and consistent effort."},
+            format="json", **self.headers,
+        )
+        self.assertEqual(comment.status_code, 200, comment.data)
+        self.assertEqual(row.__class__.objects.get(pk=row.pk).teacher_comment, "A thoughtful and consistent effort.")
+
+        other_teacher = User.objects.create_user(
+            username="unassigned-comment-teacher", password="test-password-123"
+        )
+        SchoolMembership.objects.create(
+            user=other_teacher, school=self.school, role=SchoolMembership.Role.TEACHER
+        )
+        self.client.force_authenticate(user=other_teacher)
+        denied = self.client.patch(
+            f"/api/official-report-cards/{card.pk}/subjects/{row.pk}/comment/",
+            {"teacher_comment": "Not assigned."},
+            format="json", **self.headers,
+        )
+        self.assertEqual(denied.status_code, 403)
+
+    def test_guardian_cannot_read_unpublished_official_report_cards(self):
+        from .models import ReportCard
+        self._create_official_report_card_setup()
+        self.client.force_authenticate(user=self.guardian_user)
+        response = self.client.get("/api/official-report-cards/", **self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["cards"], [])
+
+
+    def test_teacher_cannot_create_academic_periods_scales_or_official_cards(self):
+        self.client.force_authenticate(user=self.teacher)
+        period = self.client.post(
+            "/api/academic-periods/",
+            {
+                "name": "Teacher-created term",
+                "academic_year": str(self.year.pk),
+                "starts_on": "2026-08-01",
+                "ends_on": "2026-12-20",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(period.status_code, 403)
+        scale = self.client.post(
+            "/api/grading-scales/",
+            {
+                "name": "Teacher-created scale",
+                "bands": [
+                    {"grade": "F", "minimum_percent": 0, "maximum_percent": 50},
+                    {"grade": "A", "minimum_percent": 50, "maximum_percent": 100},
+                ],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(scale.status_code, 403)
+        cards = self.client.post(
+            "/api/official-report-cards/",
+            {
+                "school_class": str(self.school_class.pk),
+                "academic_period": "00000000-0000-0000-0000-000000000000",
+                "grading_scale": "00000000-0000-0000-0000-000000000000",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(cards.status_code, 403)
