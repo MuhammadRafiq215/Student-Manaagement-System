@@ -43,12 +43,12 @@ class StudentAdmin(SuperuserOnlyAdmin):
 from .models import (
     AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, AuditEvent,
     ClassEnrollment, ClassSubject, FeeInvoice, FeePayment, GradeEntry, Guardian,
-    SchoolClass, SchoolNotification, StaffProfile, StudentGuardian, Subject, TimetableSlot,
+    SchoolClass, SchoolNotification, SchoolAnnouncement, StaffProfile, StudentGuardian, Subject, TimetableSlot,
 )
 
 for model in (
     AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, AuditEvent,
     ClassEnrollment, ClassSubject, FeeInvoice, FeePayment, GradeEntry, Guardian,
-    SchoolClass, SchoolNotification, StaffProfile, StudentGuardian, Subject, TimetableSlot,
+    SchoolClass, SchoolNotification, SchoolAnnouncement, StaffProfile, StudentGuardian, Subject, TimetableSlot,
 ):
     admin.site.register(model, SuperuserOnlyAdmin)
