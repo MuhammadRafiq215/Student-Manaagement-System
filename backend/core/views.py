@@ -1045,8 +1045,7 @@ class ReportCardSummaryAPIView(APIView):
                     "section": student_by_id[student_id].section,
                 },
                 "subjects": [],
-                "_weighted_points": Decimal("0"),
-                "_total_weight": Decimal("0"),
+                "_subject_percentages": [],
                 "assessments_recorded": 0,
             })
             percentage = bucket["weighted_points"] / bucket["total_weight"]
@@ -1055,18 +1054,16 @@ class ReportCardSummaryAPIView(APIView):
                 "percentage": round(float(percentage), 2),
                 "assessments_recorded": bucket["assessment_count"],
             })
-            report["_weighted_points"] += bucket["weighted_points"]
-            report["_total_weight"] += bucket["total_weight"]
+            report["_subject_percentages"].append(percentage)
             report["assessments_recorded"] += bucket["assessment_count"]
 
         output = []
         for report in reports.values():
             report["subjects"].sort(key=lambda item: item["subject"].casefold())
             report["overall_percentage"] = round(
-                float(report["_weighted_points"] / report["_total_weight"]), 2
-            ) if report["_total_weight"] else None
-            report.pop("_weighted_points")
-            report.pop("_total_weight")
+                float(sum(report["_subject_percentages"], Decimal("0")) / len(report["_subject_percentages"])), 2
+            ) if report["_subject_percentages"] else None
+            report.pop("_subject_percentages")
             output.append(report)
 
         output.sort(key=lambda item: item["student"]["name"].casefold())
