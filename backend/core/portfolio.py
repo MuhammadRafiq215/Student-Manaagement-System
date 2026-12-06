@@ -87,7 +87,7 @@ def _student_for_read(request, membership, school_id, student_id):
     return None, Response({"detail": "You do not have permission to view this student's portfolio."}, status=403)
 
 
-def _portfolio_payload(student, school_id):
+def _portfolio_payload(student, school_id, *, include_private_notes=False):
     entries = []
     for row in StudentPortfolioEntry.objects.filter(
         school_id=school_id, student=student
@@ -123,7 +123,7 @@ def _portfolio_payload(student, school_id):
         "created_at": row.created_at.isoformat(),
     } for row in StudentLearningReflection.objects.filter(
         school_id=school_id, student=student
-    )]
+    )] if include_private_notes else []
 
     goals = [{
         "id": str(row.pk), "title": row.title, "description": row.description,
@@ -132,7 +132,7 @@ def _portfolio_payload(student, school_id):
         "created_at": row.created_at.isoformat(),
     } for row in StudentLearningGoal.objects.filter(
         school_id=school_id, student=student
-    )]
+    )] if include_private_notes else []
 
     reports = [{
         "id": str(row.pk),
@@ -182,7 +182,10 @@ class StudentPortfolioAPIView(APIView):
         )
         if error:
             return error
-        return Response(_portfolio_payload(student, school_id))
+        return Response(_portfolio_payload(
+            student, school_id,
+            include_private_notes=membership.role == SchoolMembership.Role.STUDENT,
+        ))
 
     @transaction.atomic
     def post(self, request):
