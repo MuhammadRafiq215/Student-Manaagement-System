@@ -454,6 +454,21 @@ class AssignmentSubmission(SchoolRecord):
         ]
 
 
+class FamilyMessage(SchoolRecord):
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="family_messages")
+    sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="sent_family_messages")
+    recipient = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="received_family_messages")
+    message = models.TextField()
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["school", "student", "created_at"], name="family_message_thread_idx"),
+            models.Index(fields=["recipient", "read_at"], name="family_message_unread_idx"),
+        ]
+
+
 class AccountActionToken(models.Model):
     class Purpose(models.TextChoices):
         EMAIL_VERIFICATION = "email_verification", "Email verification"
