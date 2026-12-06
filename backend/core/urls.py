@@ -6,7 +6,7 @@ from .views import (
     AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
     GuardianViewSet, MySchoolsAPIView, SchoolClassViewSet,
-    SchoolNotificationViewSet, StaffProfileViewSet, StudentGuardianViewSet,
+    SchoolNotificationViewSet, StaffProfileViewSet, StudentGuardianViewSet, SchoolAnnouncementViewSet,
     StudentViewSet, SubjectViewSet, TimetableSlotViewSet,
 )
 
@@ -28,6 +28,7 @@ router.register("staff", StaffProfileViewSet, basename="staff-profile")
 router.register("fee-invoices", FeeInvoiceViewSet, basename="fee-invoice")
 router.register("fee-payments", FeePaymentViewSet, basename="fee-payment")
 router.register("notifications", SchoolNotificationViewSet, basename="school-notification")
+router.register("announcements", SchoolAnnouncementViewSet, basename="school-announcement")
 router.register("audit-events", AuditEventViewSet, basename="audit-event")
 
 urlpatterns = [
