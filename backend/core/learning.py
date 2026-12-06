@@ -1,6 +1,6 @@
 from decimal import Decimal, InvalidOperation
 
-from django.db import transaction
+from django.db import transaction, models
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -9,8 +9,8 @@ from rest_framework.views import APIView
 
 from .models import (
     AcademicPeriod, Assignment, AssignmentSubmission, AttendanceRecord,
-    AuditEvent, ClassEnrollment, ClassSubject, ReportCard, SchoolMembership,
-    Student,
+    AuditEvent, ClassEnrollment, ClassSubject, FamilyMessage, Guardian,
+    ReportCard, SchoolMembership, Student, StudentGuardian,
 )
 
 
@@ -133,6 +133,156 @@ class StudentPortalAPIView(APIView):
                 } if str(item.pk) in submissions else None),
             } for item in assignment_rows],
         })
+
+
+class FamilyMessageAPIView(APIView):
+    """Private, school-scoped messaging only between a linked guardian and assigned teacher."""
+    permission_classes = [IsAuthenticated]
+
+    def _contacts(self, request, membership, school_id):
+        contacts = []
+        if membership.role == SchoolMembership.Role.GUARDIAN:
+            links = StudentGuardian.objects.filter(
+                school_id=school_id, guardian__school_id=school_id,
+                guardian__user=request.user, receives_academic_updates=True,
+                student__status=Student.Status.ACTIVE,
+            ).select_related("student", "guardian")
+            for link in links:
+                enrollments = ClassEnrollment.objects.filter(
+                    school_id=school_id, student=link.student, is_active=True
+                ).values_list("school_class_id", flat=True)
+                assignments = ClassSubject.objects.filter(
+                    school_id=school_id, school_class_id__in=enrollments,
+                    teacher__isnull=False,
+                ).select_related("teacher", "subject")
+                teachers = {}
+                for row in assignments:
+                    teachers[str(row.teacher_id)] = {
+                        "id": str(row.teacher_id),
+                        "name": row.teacher.get_full_name() or row.teacher.get_username(),
+                        "role": "teacher",
+                        "subject": row.subject.name,
+                    }
+                contacts.append({
+                    "student_id": str(link.student_id),
+                    "student_name": f"{link.student.first_name} {link.student.last_name}",
+                    "counterparts": list(teachers.values()),
+                })
+        elif membership.role == SchoolMembership.Role.TEACHER:
+            assigned = ClassSubject.objects.filter(
+                school_id=school_id, teacher=request.user
+            ).values_list("school_class_id", flat=True)
+            enrollments = ClassEnrollment.objects.filter(
+                school_id=school_id, school_class_id__in=assigned,
+                is_active=True, student__status=Student.Status.ACTIVE,
+            ).select_related("student").distinct()
+            for enrollment in enrollments:
+                guardians = StudentGuardian.objects.filter(
+                    school_id=school_id, student=enrollment.student,
+                    receives_academic_updates=True, guardian__user__isnull=False,
+                ).select_related("guardian__user")
+                recipients = {}
+                for link in guardians:
+                    user = link.guardian.user
+                    recipients[str(user.pk)] = {
+                        "id": str(user.pk),
+                        "name": user.get_full_name() or user.get_username(),
+                        "role": "guardian",
+                    }
+                contacts.append({
+                    "student_id": str(enrollment.student_id),
+                    "student_name": f"{enrollment.student.first_name} {enrollment.student.last_name}",
+                    "counterparts": list(recipients.values()),
+                })
+        return contacts
+
+    def get(self, request):
+        membership, school_id = _school_role(request)
+        if membership is None or membership.role not in {SchoolMembership.Role.TEACHER, SchoolMembership.Role.GUARDIAN}:
+            return Response({"detail": "Private family messaging is available to linked guardians and assigned teachers."}, status=403)
+        contacts = self._contacts(request, membership, school_id)
+        allowed_student_ids = [row["student_id"] for row in contacts]
+        student_id = request.query_params.get("student_id")
+        if student_id and student_id not in allowed_student_ids:
+            return Response({"detail": "You do not have a messaging relationship for this student."}, status=403)
+        rows = FamilyMessage.objects.filter(
+            school_id=school_id,
+            student_id__in=allowed_student_ids,
+        ).filter(models.Q(sender=request.user) | models.Q(recipient=request.user)).select_related("sender", "recipient", "student")
+        if student_id:
+            rows = rows.filter(student_id=student_id)
+        FamilyMessage.objects.filter(
+            pk__in=rows.filter(recipient=request.user, read_at__isnull=True).values("pk")
+        ).update(read_at=timezone.now())
+        messages = [{
+            "id": str(row.pk),
+            "student_id": str(row.student_id),
+            "sender_id": str(row.sender_id),
+            "sender_name": row.sender.get_full_name() or row.sender.get_username(),
+            "recipient_id": str(row.recipient_id),
+            "recipient_name": row.recipient.get_full_name() or row.recipient.get_username(),
+            "message": row.message,
+            "created_at": row.created_at.isoformat(),
+            "read": row.read_at is not None or row.recipient_id == request.user.id,
+        } for row in rows.order_by("created_at")]
+        return Response({"contacts": contacts, "messages": messages})
+
+    @transaction.atomic
+    def post(self, request):
+        membership, school_id = _school_role(request)
+        if membership is None or membership.role not in {SchoolMembership.Role.TEACHER, SchoolMembership.Role.GUARDIAN}:
+            return Response({"detail": "Only linked guardians and assigned teachers can send private family messages."}, status=403)
+        student_id = request.data.get("student_id")
+        recipient_id = request.data.get("recipient_id")
+        message = str(request.data.get("message", "")).strip()
+        if not message or len(message) > 5000:
+            return Response({"message": "Enter a message of 1–5,000 characters."}, status=400)
+        student = Student.objects.filter(pk=student_id, school_id=school_id, status=Student.Status.ACTIVE).first()
+        if student is None:
+            return Response({"detail": "Student record not found."}, status=404)
+        enrolled_class_ids = ClassEnrollment.objects.filter(
+            school_id=school_id, student=student, is_active=True
+        ).values_list("school_class_id", flat=True)
+        assigned = ClassSubject.objects.filter(
+            school_id=school_id, school_class_id__in=enrolled_class_ids,
+            teacher_id=recipient_id if membership.role == SchoolMembership.Role.GUARDIAN else request.user.id,
+        ).exists()
+        if membership.role == SchoolMembership.Role.GUARDIAN:
+            linked = StudentGuardian.objects.filter(
+                school_id=school_id, student=student, guardian__user=request.user,
+                receives_academic_updates=True,
+            ).exists()
+            recipient_membership = SchoolMembership.objects.filter(
+                user_id=recipient_id, school_id=school_id, role=SchoolMembership.Role.TEACHER,
+                is_active=True, school__is_active=True,
+            ).exists()
+            allowed = linked and recipient_membership and assigned
+        else:
+            linked = StudentGuardian.objects.filter(
+                school_id=school_id, student=student, guardian__user_id=recipient_id,
+                receives_academic_updates=True,
+            ).exists()
+            recipient_membership = SchoolMembership.objects.filter(
+                user_id=recipient_id, school_id=school_id, role=SchoolMembership.Role.GUARDIAN,
+                is_active=True, school__is_active=True,
+            ).exists()
+            allowed = assigned and linked and recipient_membership
+        if not allowed:
+            return Response({"detail": "Messages are allowed only between this student's linked guardian and an assigned class teacher."}, status=403)
+        User = __import__("django.contrib.auth", fromlist=["get_user_model"]).get_user_model()
+        recipient = User.objects.filter(pk=recipient_id, is_active=True).first()
+        if recipient is None:
+            return Response({"detail": "Recipient account not found."}, status=404)
+        item = FamilyMessage.objects.create(
+            school_id=school_id, student=student, sender=request.user,
+            recipient=recipient, message=message,
+        )
+        AuditEvent.objects.create(
+            school_id=school_id, actor=request.user, action="family_message_sent",
+            object_type="FamilyMessage", object_id=str(item.pk),
+            details={"student_id": str(student.pk), "recipient_id": str(recipient.pk)},
+        )
+        return Response({"id": str(item.pk), "created_at": item.created_at.isoformat()}, status=201)
 
 
 class AssignmentListCreateAPIView(APIView):
