@@ -359,6 +359,126 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
   .northstar-school{text-align:left!important}
 }
 
+
+/* Northstar readability and accessible contrast patch */
+:root{
+  --text-color:#202d46;
+  --background-color:#f4f6fb;
+  --secondary-background-color:#ffffff;
+  --primary-color:#5368e8;
+}
+[data-testid="stMain"],
+[data-testid="stMain"] [data-testid="stMainBlockContainer"]{
+  color:#202d46!important;
+}
+[data-testid="stMain"] h1,
+[data-testid="stMain"] h2,
+[data-testid="stMain"] h3,
+[data-testid="stMain"] h4,
+[data-testid="stMain"] h5,
+[data-testid="stMain"] h6{
+  color:#1c2942!important;
+}
+[data-testid="stMain"] p,
+[data-testid="stMain"] li,
+[data-testid="stMain"] blockquote,
+[data-testid="stMain"] .stCaption,
+[data-testid="stMain"] [data-testid="stMarkdownContainer"]{
+  color:#34435d;
+}
+[data-testid="stMain"] label,
+[data-testid="stMain"] [data-testid="stWidgetLabel"],
+[data-testid="stMain"] [data-testid="stWidgetLabel"] p,
+[data-testid="stMain"] [data-testid="stCheckbox"] label,
+[data-testid="stMain"] [data-testid="stRadio"] label{
+  color:#293750!important;
+  opacity:1!important;
+}
+[data-testid="stMain"] input,
+[data-testid="stMain"] textarea,
+[data-testid="stMain"] [data-baseweb="select"] input,
+[data-testid="stMain"] [data-baseweb="select"] div,
+[data-testid="stMain"] [data-baseweb="input"] input{
+  color:#202d46!important;
+  -webkit-text-fill-color:#202d46!important;
+  background-color:#fff!important;
+}
+[data-testid="stMain"] input::placeholder,
+[data-testid="stMain"] textarea::placeholder{
+  color:#78859a!important;
+  -webkit-text-fill-color:#78859a!important;
+  opacity:1!important;
+}
+[data-testid="stMain"] [data-baseweb="select"] > div,
+[data-testid="stMain"] [data-baseweb="input"] > div{
+  background:#fff!important;
+  border-color:#cbd4e2!important;
+}
+[data-baseweb="popover"] [role="option"],
+[data-baseweb="popover"] [role="option"] *,
+[data-baseweb="menu"] *,
+[role="listbox"] *{
+  color:#263650!important;
+}
+[data-testid="stMain"] [data-testid="stMetric"],
+[data-testid="stMain"] [data-testid="stMetricLabel"],
+[data-testid="stMain"] [data-testid="stMetricValue"],
+[data-testid="stMain"] [data-testid="stMetricDelta"]{
+  color:#202d46!important;
+}
+[data-testid="stMain"] [data-testid="stExpander"],
+[data-testid="stMain"] [data-testid="stExpander"] summary,
+[data-testid="stMain"] [data-testid="stExpander"] summary span{
+  color:#293750!important;
+}
+[data-testid="stMain"] [data-testid="stAlert"]{
+  border:1px solid #d9e1ee!important;
+}
+[data-testid="stMain"] [data-testid="stAlert"] p,
+[data-testid="stMain"] [data-testid="stAlert"] span{
+  color:#263650!important;
+}
+[data-testid="stMain"] [data-testid="stDataFrame"],
+[data-testid="stMain"] [data-testid="stTable"]{
+  color:#263650!important;
+  background:#fff!important;
+  border-color:#dce3ee!important;
+}
+[data-testid="stMain"] .stTabs [data-baseweb="tab"]{
+  color:#46536b!important;
+}
+[data-testid="stMain"] .stTabs [data-baseweb="tab"][aria-selected="true"]{
+  color:#3549bd!important;
+}
+[data-testid="stMain"] .stButton > button,
+[data-testid="stMain"] .stDownloadButton > button,
+[data-testid="stMain"] .stFormSubmitButton > button{
+  color:#34435d!important;
+  border-color:#cbd4e2!important;
+}
+[data-testid="stMain"] .stButton > button[kind="primary"],
+[data-testid="stMain"] .stDownloadButton > button[kind="primary"],
+[data-testid="stMain"] .stFormSubmitButton > button[kind="primary"]{
+  color:#fff!important;
+}
+[data-testid="stMain"] a{color:#4058c9!important;text-decoration-thickness:1px;text-underline-offset:2px;}
+[data-testid="stMain"] a:hover{color:#293fae!important;}
+[data-testid="stMain"] :focus-visible,
+[data-testid="stSidebar"] :focus-visible{
+  outline:3px solid #f0a83a!important;
+  outline-offset:2px!important;
+}
+[data-testid="stSidebar"]{
+  color:#edf2ff!important;
+}
+[data-testid="stSidebar"] .stButton > button[kind="secondary"]{color:#e8efff!important;}
+[data-testid="stSidebar"] .stButton > button[kind="primary"]{color:#fff!important;}
+.small-muted,.hero-sub,.metric-note,.module-sub{color:#687791!important;}
+.kicker,.action-panel .action-kicker{color:#4e60c9!important;}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;}
+}
+
 </style>
 """, unsafe_allow_html=True)
 
