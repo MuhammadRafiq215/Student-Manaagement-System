@@ -195,6 +195,88 @@ class StudentLearningWorkflowTests(APITestCase):
         self.assertEqual(dashboard.data["assignments"][0]["submission"]["status"], "graded")
         self.assertEqual(dashboard.data["assignments"][0]["submission"]["feedback"], "Clear explanation.")
 
+    def test_rubric_scores_are_validated_saved_and_visible_to_student(self):
+        self.client.force_authenticate(user=self.teacher)
+        created = self.client.post("/api/assignments/", {
+            "class_subject": str(self.class_subject.pk), "title": "Rubric assessment",
+            "instructions": "Explain your reasoning.", "maximum_score": "20",
+            "status": "published",
+            "rubric": [
+                {"title": "Understanding", "maximum_points": "12"},
+                {"title": "Explanation", "maximum_points": "8"},
+            ],
+        }, format="json", **self.headers)
+        self.assertEqual(created.status_code, 201)
+        assignment_id = created.data["id"]
+        self.assertEqual(len(created.data["rubric"]), 2)
+
+        self.client.force_authenticate(user=self.student_user)
+        submitted = self.client.post(
+            f"/api/assignments/{assignment_id}/submissions/",
+            {"response_text": "A reasoned answer."}, format="json", **self.headers,
+        )
+        self.assertEqual(submitted.status_code, 201)
+        submission_id = submitted.data["id"]
+
+        self.client.force_authenticate(user=self.teacher)
+        invalid = self.client.post(
+            f"/api/assignments/{assignment_id}/submissions/{submission_id}/grade/",
+            {"rubric_scores": [{"criterion_id": created.data["rubric"][0]["id"], "score": "13"}]},
+            format="json", **self.headers,
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        graded = self.client.post(
+            f"/api/assignments/{assignment_id}/submissions/{submission_id}/grade/",
+            {"rubric_scores": [
+                {"criterion_id": created.data["rubric"][0]["id"], "score": "10", "feedback": "Good understanding."},
+                {"criterion_id": created.data["rubric"][1]["id"], "score": "7", "feedback": "Explain one more step."},
+            ], "feedback": "A strong response."},
+            format="json", **self.headers,
+        )
+        self.assertEqual(graded.status_code, 200)
+        self.assertEqual(graded.data["score"], "17")
+        self.assertEqual(len(graded.data["rubric_scores"]), 2)
+
+        self.client.force_authenticate(user=self.student_user)
+        dashboard = self.client.get("/api/student-portal/", **self.headers)
+        self.assertEqual(dashboard.status_code, 200)
+        result = dashboard.data["assignments"][0]["submission"]
+        self.assertEqual(result["score"], "17")
+        self.assertEqual(len(result["rubric_scores"]), 2)
+
+    def test_rubric_points_must_equal_assignment_maximum(self):
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.post("/api/assignments/", {
+            "class_subject": str(self.class_subject.pk), "title": "Invalid rubric",
+            "maximum_score": "20",
+            "rubric": [{"title": "Understanding", "maximum_points": "10"}],
+            "status": "draft",
+        }, format="json", **self.headers)
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Assignment.objects.filter(title="Invalid rubric").exists())
+
+    def test_late_submission_is_flagged_without_rejecting_work(self):
+        self.client.force_authenticate(user=self.teacher)
+        created = self.client.post("/api/assignments/", {
+            "class_subject": str(self.class_subject.pk), "title": "Late work",
+            "maximum_score": "10",
+            "due_at": (timezone.now() - timedelta(days=1)).isoformat(),
+            "status": "published",
+        }, format="json", **self.headers)
+        self.assertEqual(created.status_code, 201)
+        self.client.force_authenticate(user=self.student_user)
+        submitted = self.client.post(
+            f'/api/assignments/{created.data["id"]}/submissions/',
+            {"response_text": "Submitted after the deadline."},
+            format="json", **self.headers,
+        )
+        self.assertEqual(submitted.status_code, 201)
+        self.client.force_authenticate(user=self.teacher)
+        rows = self.client.get(f'/api/assignments/{created.data["id"]}/submissions/', **self.headers)
+        self.assertEqual(rows.status_code, 200)
+        self.assertTrue(rows.data[0]["is_late"])
+
     def test_student_cannot_access_another_students_account_data(self):
         other = Student.objects.create(
             school=self.school, admission_number="LRN-002",
