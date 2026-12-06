@@ -1074,6 +1074,56 @@ def family_portal_page():
                 with cols[3]:
                     metric_card("Late", str(attendance.get("late", 0)), "Recorded sessions", "◷")
 
+    if children:
+        panel_title("Attendance statements", "Download a concise attendance summary for each linked child.")
+        for child in children:
+            attendance = child.get("attendance") or {}
+            if not child.get("academic_updates_enabled") or not attendance.get("total_sessions"):
+                continue
+            child_name = f'{child.get("first_name", "")} {child.get("last_name", "")}'.strip() or "Learner"
+            from io import BytesIO
+            from reportlab.lib import colors
+            from reportlab.lib.pagesizes import A4
+            from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+            from reportlab.lib.units import mm
+            from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+            buffer = BytesIO()
+            doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=18*mm, leftMargin=18*mm, topMargin=18*mm, bottomMargin=18*mm)
+            styles = getSampleStyleSheet()
+            story = [
+                Paragraph("STUDENT ATTENDANCE STATEMENT", styles["Title"]),
+                Paragraph(html_escape(st.session_state.active_school.get("name", "School")), styles["Heading2"]),
+                Spacer(1, 8*mm),
+                Paragraph(f"Learner: {html_escape(child_name)}", styles["BodyText"]),
+                Paragraph(f"Grade: {html_escape(str(child.get('grade') or 'Not set'))} · Section: {html_escape(str(child.get('section') or '—'))}", styles["BodyText"]),
+                Spacer(1, 6*mm),
+            ]
+            rows = [
+                ["Attendance measure", "Recorded total"],
+                ["Attendance rate", f"{attendance.get('attendance_rate', 0):.1f}%"],
+                ["Present", str(attendance.get("present", 0))],
+                ["Absent", str(attendance.get("absent", 0))],
+                ["Late", str(attendance.get("late", 0))],
+                ["Total sessions", str(attendance.get("total_sessions", 0))],
+            ]
+            table = Table(rows, colWidths=[85*mm, 75*mm])
+            table.setStyle(TableStyle([
+                ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#26375a")),
+                ("TEXTCOLOR", (0,0), (-1,0), colors.white),
+                ("GRID", (0,0), (-1,-1), .5, colors.HexColor("#dce3ef")),
+                ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#f4f7fb")]),
+                ("PADDING", (0,0), (-1,-1), 8),
+            ]))
+            story.extend([table, Spacer(1, 8*mm), Paragraph("This statement reflects the attendance summary currently shared by the school. Contact the school office if a correction is required.", styles["BodyText"])])
+            doc.build(story)
+            st.download_button(
+                f"Download {child_name}'s attendance PDF",
+                data=buffer.getvalue(),
+                file_name=f"northstar-attendance-{child.get('admission_number', str(child.get('id', 'learner')))}.pdf",
+                mime="application/pdf",
+                key=f"family_attendance_pdf_{child.get('id')}",
+            )
+
     st.markdown("")
     panel_title("Published report cards", "Official results released by your school for children linked to this guardian account.")
     try:
