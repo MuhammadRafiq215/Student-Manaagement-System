@@ -2,13 +2,11 @@
 
 ## Selected stack
 
-Northstar uses **Streamlit for the current presentation layer** and **Django 5.2 LTS + Django REST Framework for the backend/API**, with PostgreSQL as the production database target.
-
-Django replaces the former Flask application with a mature ORM, migrations, authentication integration, an administration site and structured API permissions. Streamlit remains the deployed preview interface; it is not a replacement for backend authentication or persistence.
+Northstar uses **Streamlit for the presentation layer** and **Django 5.2 LTS + Django REST Framework for the backend/API**, with PostgreSQL as the production database target. Django replaces the former Flask application. Streamlit remains the product workspace; it is not a substitute for backend authentication or persistence.
 
 ## Repository boundaries
 
-- `streamlit_app.py`: interactive product preview using fictional data only.
+- `streamlit_app.py`: interactive product workspace. Preview mode uses fictional data only.
 - `backend/`: Django project, domain models, API, tenant access checks and backend tests.
 - `requirements.txt`: shared Python dependencies.
 - `PRODUCT_ROADMAP.md`: product capabilities and delivery phases.
@@ -17,13 +15,27 @@ Django replaces the former Flask application with a mature ORM, migrations, auth
 
 1. A `School` is a tenant boundary.
 2. A `SchoolMembership` links an authenticated Django user to a school and assigns a school-scoped role.
-3. Every student record belongs to exactly one school.
+3. Every school-owned record carries a school foreign key.
 4. API requests identify the intended school using `X-School-ID`; the backend verifies active membership before returning or creating tenant data.
-5. Only school owners and administrators can modify student records; other active members have read-only access.
-6. Student records cannot be hard-deleted through the API. Administrators should archive records using the `inactive` or `withdrawn` status so historical academic and administrative references are not silently destroyed.
-7. A client-supplied school ID is never trusted without a matching active membership.
+5. Student and financial records have role-specific access. Student/guardian roles cannot read the school-wide student directory; finance endpoints are owner/administrator only.
+6. Teachers may read academic records only for classes and subjects explicitly assigned to them. Attendance, assessment and grade creation must also reference the teacher's assigned class/subject and enrolled student.
+7. School-owned serializers reject linked objects from another school.
+8. Student records cannot be hard-deleted through the API. Archive records using `inactive` or `withdrawn` status.
+9. A client-supplied school ID is never trusted without a matching active membership.
 
-Apply this tenant-scoping rule to every future domain object: classes, sections, subjects, attendance, assessments, fees, invoices, guardians, messages, documents and reports. Deny cross-school access by default.
+Apply tenant scoping and relationship validation to every future domain object. Do not treat a matching tenant ID alone as proof that a user has a legitimate academic relationship with a record.
+
+## Academic relationship model
+
+- `AcademicYear` owns school classes.
+- `SchoolClass` represents a grade/section in an academic year.
+- `Subject` is a school subject catalogue entry.
+- `ClassSubject` assigns a subject to a class and optionally assigns a teacher.
+- `TimetableSlot` belongs to a class-subject assignment.
+- `ClassEnrollment` connects a student to a class.
+- `AttendanceRecord`, `Assessment` and `GradeEntry` build on these relationships.
+
+For teacher memberships, class, class-subject, timetable, enrolment, attendance, assessment and grade querysets are filtered through explicit assignments. Teacher writes to attendance require an assigned class and active student enrolment; assessment creation requires the assigned class-subject; grade entry requires the assigned subject and active enrolment. School owners and administrators retain school-wide management access.
 
 ## Local development
 
@@ -33,8 +45,8 @@ The backend uses SQLite locally by default. Set `DATABASE_URL` to a PostgreSQL c
 
 ## API authentication
 
-The API supports Django REST Framework token authentication and session authentication. Obtain a token from `POST /api/token/` with a Django user's username and password. Send it as `Authorization: Token <token>`. School-scoped resources also require `X-School-ID` for a school where the user has an active membership. The token-login endpoint is protected by a DRF scoped throttle of five attempts per minute per client IP. This relies on Django's configured cache backend. Set `CACHE_URL` to a Redis connection URL in production; Django's built-in Redis cache backend then shares throttle counters across application workers. Without `CACHE_URL`, local-memory cache is used for development and CI, and a runtime warning is emitted when `DEBUG` is false. Do not deploy multiple production workers without configuring Redis. This is a basic abuse-control measure, not a substitute for MFA, account lockout policy, monitoring, or token expiry/revocation.
+The API supports Django REST Framework token authentication and session authentication. Obtain a token from `POST /api/token/` with a Django user's username and password. Send it as `Authorization: Token <token>`. School-scoped resources require `X-School-ID` for a school where the user has an active membership. The token-login endpoint is protected by a DRF scoped throttle of five attempts per minute per client IP. Configure `CACHE_URL` with Redis in production so counters are shared across workers. Local-memory cache is for development and CI only. This basic abuse control does not replace MFA, token expiry/revocation or monitoring.
 
 ## Production-readiness boundary
 
-This is a foundation, not a production certification. The Streamlit preview is not yet integrated with the API. Before real data is used, implement all domain workflows, production identity lifecycle, secure secret management, PostgreSQL operations, backups and restore drills, audit trails, monitoring, privacy/retention controls, accessibility and an independent security review. Configure HTTPS at the hosting layer. Never rely on UI-only role selection for authorization.
+This is a foundation, not a production certification. The Streamlit preview and API still require complete institutional workflows, verified deployment integration, production identity controls, PostgreSQL operations, backups and restore drills, audit review, monitoring, privacy/retention controls, accessibility and an independent security review. Teacher scoping is now class/subject-aware for the listed academic endpoints, but other teacher-visible school resources still need a careful least-privilege review. Never rely on UI-only role selection for authorization. Do not enter real student data into the public preview.
