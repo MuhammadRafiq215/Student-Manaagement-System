@@ -17,9 +17,9 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import (AcademicPeriod, AcademicYear, Assessment, AttendanceRecord, AuditEvent, ClassEnrollment, ClassSubject, GradeEntry, GradingBand, GradingScale, ReportCard, ReportCardSubject, School, SchoolClass, SchoolMembership, Student, StudentGuardian)
+from .models import (OperationalRecord, AcademicPeriod, AcademicYear, Assessment, AttendanceRecord, AuditEvent, ClassEnrollment, ClassSubject, GradeEntry, GradingBand, GradingScale, ReportCard, ReportCardSubject, School, SchoolClass, SchoolMembership, Student, StudentGuardian)
 from .permissions import HasSchoolMembershipAndRole
-from .serializers import StudentSerializer
+from .serializers import StudentSerializer, OperationalRecordSerializer
 
 
 class HealthAPIView(APIView):
@@ -1548,3 +1548,49 @@ class AuditEventViewSet(viewsets.ReadOnlyModelViewSet):
         if not school_id:
             return AuditEvent.objects.none()
         return AuditEvent.objects.filter(school_id=school_id)
+
+
+class OperationalRecordViewSet(SchoolScopedViewSet):
+    """Role-restricted, school-scoped CRUD for campus service records."""
+    queryset = OperationalRecord.objects.all()
+    serializer_class = OperationalRecordSerializer
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        module = self.request.query_params.get("module")
+        record_type = self.request.query_params.get("record_type")
+        if module:
+            queryset = queryset.filter(module=module)
+        if record_type:
+            queryset = queryset.filter(record_type=record_type)
+        return queryset
+
+    def perform_create(self, serializer):
+        school = self.get_school()
+        instance = serializer.save(school=school, created_by=self.request.user)
+        AuditEvent.objects.create(
+            school=school, actor=self.request.user, action="created",
+            object_type="OperationalRecord", object_id=str(instance.pk),
+            details={"module": instance.module, "record_type": instance.record_type, "reference": instance.reference},
+        )
+
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        AuditEvent.objects.create(
+            school=instance.school, actor=self.request.user, action="updated",
+            object_type="OperationalRecord", object_id=str(instance.pk),
+            details={"module": instance.module, "record_type": instance.record_type, "reference": instance.reference},
+        )
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        instance.status = "archived"
+        instance.save(update_fields=["status", "updated_at"])
+        AuditEvent.objects.create(
+            school=instance.school, actor=request.user, action="archived",
+            object_type="OperationalRecord", object_id=str(instance.pk),
+            details={"module": instance.module, "reference": instance.reference},
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
