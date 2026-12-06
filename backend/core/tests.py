@@ -100,6 +100,80 @@ class TenantBoundaryTests(APITestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_library_loan_requires_available_catalogue_copy(self):
+        from .models import OperationalRecord
+        OperationalRecord.objects.create(
+            school=self.school, module="library", record_type="book",
+            reference="BIO-1", title="Biology", status="active",
+            payload={"source_fields": {"copies": "1"}},
+        )
+        first = self.client.post(
+            "/api/operations/",
+            {"module": "library", "record_type": "loan", "reference": "LOAN-1",
+             "title": "Biology loan", "status": "on_loan",
+             "payload": {"source_fields": {"book_reference": "BIO-1", "issued_on": "2026-12-01", "due_on": "2026-12-10"}}},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(first.status_code, 201, first.data)
+        second = self.client.post(
+            "/api/operations/",
+            {"module": "library", "record_type": "loan", "reference": "LOAN-2",
+             "title": "Second Biology loan", "status": "on_loan",
+             "payload": {"source_fields": {"book_reference": "BIO-1", "issued_on": "2026-12-02", "due_on": "2026-12-11"}}},
+            format="json, HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(second.status_code, 400)
+
+    def test_inventory_cannot_issue_more_than_available_stock(self):
+        from .models import OperationalRecord
+        OperationalRecord.objects.create(
+            school=self.school, module="inventory", record_type="movement",
+            reference="MOV-IN-1", title="Stock received", status="active",
+            payload={"source_fields": {"item_code": "PAPER-1", "movement_type": "received", "quantity": "5"}},
+        )
+        response = self.client.post(
+            "/api/operations/",
+            {"module": "inventory", "record_type": "movement", "reference": "MOV-OUT-1",
+             "title": "Stock issued", "status": "active",
+             "payload": {"source_fields": {"item_code": "PAPER-1", "movement_type": "issued", "quantity": "6"}}},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_transport_route_capacity_is_enforced(self):
+        from .models import OperationalRecord
+        OperationalRecord.objects.create(
+            school=self.school, module="transport", record_type="route",
+            reference="R-1", title="North route", status="active",
+            payload={"source_fields": {"capacity": "1"}},
+        )
+        first = self.client.post(
+            "/api/operations/",
+            {"module": "transport", "record_type": "allocation", "reference": "AL-1",
+             "title": "Student allocation one", "status": "active",
+             "payload": {"source_fields": {"route_code": "R-1", "student_id": "N-001"}}},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(first.status_code, 201, first.data)
+        second = self.client.post(
+            "/api/operations/",
+            {"module": "transport", "record_type": "allocation", "reference": "AL-2",
+             "title": "Student allocation two", "status": "active",
+             "payload": {"source_fields": {"route_code": "R-1", "student_id": "N-002"}}},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(second.status_code, 400)
+
+    def test_events_have_a_dedicated_module(self):
+        response = self.client.post(
+            "/api/operations/",
+            {"module": "events", "record_type": "event", "reference": "EVT-1",
+             "title": "Science fair", "status": "scheduled",
+             "payload": {"event_date": "2026-12-12", "kind": "school_event"}},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+
     def test_member_can_list_own_school_students(self):
         response = self.client.get("/api/students/", HTTP_X_SCHOOL_ID=str(self.school.id))
         self.assertEqual(response.status_code, 200)
