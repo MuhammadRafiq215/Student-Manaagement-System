@@ -468,6 +468,31 @@ class GuardianPortalAPIView(APIView):
                     "attendance_rate": round(attended / total * 100, 1) if total else None,
                 }
 
+            invoices = FeeInvoice.objects.filter(
+                school_id=school_id, student_id=student.pk,
+            ).exclude(status=FeeInvoice.Status.VOID).order_by("-due_date")
+            invoice_summaries = []
+            for invoice in invoices:
+                received = FeePayment.objects.filter(
+                    school_id=school_id, invoice=invoice,
+                ).aggregate(total=models.Sum("amount"))["total"] or 0
+                balance = max(invoice.amount_due - received, 0)
+                invoice_summaries.append({
+                    "id": str(invoice.pk),
+                    "invoice_number": invoice.invoice_number,
+                    "description": invoice.description,
+                    "amount_due": str(invoice.amount_due),
+                    "amount_paid": str(received),
+                    "balance": str(balance),
+                    "due_date": invoice.due_date.isoformat(),
+                    "status": invoice.status,
+                    "payments": list(FeePayment.objects.filter(
+                        school_id=school_id, invoice=invoice,
+                    ).order_by("paid_on").values(
+                        "amount", "paid_on", "method", "reference"
+                    )),
+                })
+
             children.append({
                 "id": str(student.pk),
                 "admission_number": student.admission_number,
@@ -478,7 +503,7 @@ class GuardianPortalAPIView(APIView):
                 "relationship": link.guardian.relationship,
                 "is_primary_contact": link.is_primary,
                 "academic_updates_enabled": link.receives_academic_updates,
-                "attendance": attendance_summary,
+                "attendance": attendance_summary,\n                "fee_invoices": invoice_summaries,
             })
 
         announcements = list(
