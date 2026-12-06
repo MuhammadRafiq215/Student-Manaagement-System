@@ -2408,6 +2408,25 @@ def communications_page():
         st.error("School announcements could not be loaded. Please retry when the API is available.")
         return
 
+    try:
+        notifications = api_records("/api/notifications/")
+    except requests.RequestException:
+        notifications = []
+        st.caption("Your notification feed is temporarily unavailable.")
+    panel_title("Your notification centre", "School updates and account notices addressed to you or shared with your school.")
+    if not notifications:
+        st.caption("You are all caught up. There are no notifications to display.")
+    else:
+        for notice in notifications[:12]:
+            with st.container(border=True):
+                left, right = st.columns([4, 1])
+                with left:
+                    st.markdown(f'**{html_escape(str(notice.get("title", "School notification")))}**')
+                    st.write(notice.get("message", ""))
+                    st.caption(f'{html_escape(str(notice.get("category") or "General"))} · {str(notice.get("created_at", ""))[:16]}')
+                with right:
+                    st.caption("Read" if notice.get("read_at") else "New")
+
     st.markdown("")
     st.caption(f"{len(records)} announcement(s) available in this school workspace")
     if not records:
