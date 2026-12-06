@@ -190,6 +190,11 @@ class SchoolScopedViewSet(viewsets.ModelViewSet):
         raise PermissionDenied("Teachers may only create records for their assigned classes and subjects.")
 
     def perform_update(self, serializer):
+        school = self.get_school()
+        if self.request.user.school_memberships.filter(
+            school=school, is_active=True, role=SchoolMembership.Role.TEACHER
+        ).exists():
+            self.validate_teacher_create(serializer)
         instance = serializer.save()
         AuditEvent.objects.create(
             school=instance.school, actor=self.request.user, action="updated",
@@ -210,15 +215,19 @@ class TeacherAssignmentScopedViewSet(SchoolScopedViewSet):
             role=SchoolMembership.Role.TEACHER,
         ).exists()
         if is_teacher and self.teacher_lookup:
-            return queryset.filter(**{self.teacher_lookup: self.request.user})
+            return queryset.filter(**{self.teacher_lookup: self.request.user}).distinct()
         return queryset
 
     def validate_teacher_create(self, serializer):
         values = serializer.validated_data
         user = self.request.user
         if isinstance(self, AttendanceRecordViewSet):
-            school_class = values.get("school_class")
-            student = values.get("student")
+            school_class = values.get(
+                "school_class", serializer.instance.school_class if serializer.instance else None
+            )
+            student = values.get(
+                "student", serializer.instance.student if serializer.instance else None
+            )
             assigned = school_class and school_class.class_subjects.filter(teacher=user).exists()
             enrolled = school_class and student and school_class.enrollments.filter(
                 student=student, is_active=True
@@ -226,12 +235,18 @@ class TeacherAssignmentScopedViewSet(SchoolScopedViewSet):
             if not (assigned and enrolled):
                 raise PermissionDenied("Attendance can only be recorded for an enrolled student in a class assigned to you.")
         elif isinstance(self, AssessmentViewSet):
-            class_subject = values.get("class_subject")
+            class_subject = values.get(
+                "class_subject", serializer.instance.class_subject if serializer.instance else None
+            )
             if not class_subject or class_subject.teacher_id != user.id:
                 raise PermissionDenied("Assessments can only be created for a subject assigned to you.")
         elif isinstance(self, GradeEntryViewSet):
-            assessment = values.get("assessment")
-            student = values.get("student")
+            assessment = values.get(
+                "assessment", serializer.instance.assessment if serializer.instance else None
+            )
+            student = values.get(
+                "student", serializer.instance.student if serializer.instance else None
+            )
             assigned = assessment and assessment.class_subject.teacher_id == user.id
             enrolled = assessment and student and assessment.class_subject.school_class.enrollments.filter(
                 student=student, is_active=True
