@@ -1494,10 +1494,10 @@ def report_cards_page():
                         st.warning("The account that submitted this report cannot approve its own report card. Sign in with a second authorised administrator.")
                     else:
                         if st.button("Approve report card", type="primary", key=f'northstar_approve_{card["id"]}'):
-                        try:
-                            api_request("POST", f'/api/official-report-cards/{card["id"]}/transition/', json={
-                                "action": "approve", "principal_comment": principal_comment,
-                            })
+                            try:
+                                api_request("POST", f'/api/official-report-cards/{card["id"]}/transition/', json={
+                                    "action": "approve", "principal_comment": principal_comment,
+                                })
                                 st.success("Report card approved.")
                                 st.rerun()
                             except requests.HTTPError as exc:
