@@ -111,7 +111,7 @@ class SecureSchoolSignupAPIView(APIView):
             validate_email(email)
         except ValidationError:
             errors["email"] = "Enter a valid email address."
-        elif User.objects.filter(email__iexact=email).exists():
+        if email and User.objects.filter(email__iexact=email).exists():
             errors["email"] = "That email address is already registered."
         if not school_name or len(school_name) > 180:
             errors["school_name"] = "Enter a school name of 180 characters or fewer."
