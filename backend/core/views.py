@@ -1,4 +1,5 @@
 from uuid import UUID, uuid4
+from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
@@ -700,7 +701,7 @@ class AttendanceRecordViewSet(SchoolScopedViewSet):
 
 
 class AssessmentViewSet(SchoolScopedViewSet):
-    queryset = Assessment.objects.select_related("class_subject").all()
+    queryset = Assessment.objects.select_related("class_subject", "class_subject__school_class").all()
     serializer_class = AssessmentSerializer
     write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
 
@@ -709,6 +710,315 @@ class GradeEntryViewSet(SchoolScopedViewSet):
     queryset = GradeEntry.objects.select_related("assessment", "student").all()
     serializer_class = GradeEntrySerializer
     write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+
+
+class BulkGradeEntryAPIView(APIView):
+    """Validate and save one complete assessment gradebook atomically."""
+
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    write_roles = {
+        SchoolMembership.Role.OWNER,
+        SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.TEACHER,
+    }
+
+    @transaction.atomic
+    def post(self, request):
+        school_id = request.headers.get("X-School-ID")
+        assessment_id = str(request.data.get("assessment", "")).strip()
+        records = request.data.get("records")
+
+        try:
+            UUID(assessment_id)
+        except (ValueError, TypeError, AttributeError):
+            return Response(
+                {"detail": "A valid assessment identifier is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not isinstance(records, list) or not records or len(records) > 500:
+            return Response(
+                {"detail": "Provide between 1 and 500 grade entries."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        assessment = Assessment.objects.select_related(
+            "class_subject", "class_subject__school_class"
+        ).filter(pk=assessment_id, school_id=school_id).first()
+        if assessment is None:
+            return Response(
+                {"detail": "The assessment does not belong to this school."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        membership = SchoolMembership.objects.get(
+            user=request.user, school_id=school_id, is_active=True
+        )
+        if (
+            membership.role == SchoolMembership.Role.TEACHER
+            and assessment.class_subject.teacher_id not in (None, request.user.id)
+        ):
+            return Response(
+                {"detail": "You are not assigned to this class subject."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        parsed = []
+        student_ids = []
+        for row in records:
+            if not isinstance(row, dict):
+                return Response(
+                    {"detail": "Each grade entry must be an object."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            student_id = str(row.get("student", "")).strip()
+            try:
+                UUID(student_id)
+            except (ValueError, TypeError, AttributeError):
+                return Response(
+                    {"detail": "Every grade entry needs a valid student identifier."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            try:
+                score = Decimal(str(row.get("score", "")))
+            except (InvalidOperation, TypeError, ValueError):
+                return Response(
+                    {"detail": "Scores must be valid numbers."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if not score.is_finite() or score < 0 or score > assessment.maximum_score:
+                return Response(
+                    {"detail": f"Scores must be between 0 and {assessment.maximum_score}."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            feedback = str(row.get("feedback", "") or "")
+            if len(feedback) > 500:
+                return Response(
+                    {"detail": "Feedback must be 500 characters or fewer."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            student_ids.append(student_id)
+            parsed.append((student_id, score, feedback))
+
+        if len(student_ids) != len(set(student_ids)):
+            return Response(
+                {"detail": "A student can appear only once in a gradebook submission."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        students = {
+            str(student.pk): student
+            for student in Student.objects.filter(
+                pk__in=student_ids, school_id=school_id,
+                status=Student.Status.ACTIVE,
+            )
+        }
+        if len(students) != len(student_ids):
+            return Response(
+                {"detail": "One or more students are inactive or do not belong to this school."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        school_class = assessment.class_subject.school_class
+        active_enrolments = ClassEnrollment.objects.filter(
+            school_id=school_id, school_class=school_class, is_active=True
+        )
+        has_enrolment_roster = active_enrolments.exists()
+        if has_enrolment_roster:
+            roster_ids = {
+                str(value) for value in active_enrolments.values_list("student_id", flat=True)
+            }
+        else:
+            grade_level = str(school_class.grade_level).replace("Grade", "").strip().casefold()
+            section = str(school_class.section).strip().casefold()
+            roster_ids = {
+                student_id for student_id, student in students.items()
+                if str(student.grade).replace("Grade", "").strip().casefold() == grade_level
+                and (
+                    not section
+                    or str(student.section).strip().casefold() == section
+                )
+            }
+
+        if not set(student_ids).issubset(roster_ids):
+            return Response(
+                {"detail": "Every learner must belong to the assessment's class roster."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        for student_id, score, feedback in parsed:
+            GradeEntry.objects.update_or_create(
+                school_id=school_id,
+                assessment=assessment,
+                student=students[student_id],
+                defaults={"score": score, "feedback": feedback},
+            )
+
+        AuditEvent.objects.create(
+            school_id=school_id,
+            actor=request.user,
+            action="gradebook_saved",
+            object_type="Assessment",
+            object_id=str(assessment.pk),
+            details={"record_count": len(parsed)},
+        )
+        return Response(
+            {"status": "saved", "saved_count": len(parsed)},
+            status=status.HTTP_200_OK,
+        )
+
+
+class ReportCardSummaryAPIView(APIView):
+    """Build permission-scoped progress summaries from recorded assessment results."""
+
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    read_roles = {
+        SchoolMembership.Role.OWNER,
+        SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.TEACHER,
+        SchoolMembership.Role.GUARDIAN,
+    }
+
+    def get(self, request):
+        school_id = request.headers.get("X-School-ID")
+        membership = SchoolMembership.objects.filter(
+            user=request.user, school_id=school_id, is_active=True,
+            school__is_active=True,
+        ).first()
+        if membership is None:
+            return Response({"detail": "Active school membership required."}, status=403)
+
+        year_id = request.query_params.get("academic_year")
+        years = AcademicYear.objects.filter(school_id=school_id)
+        if year_id:
+            academic_year = years.filter(pk=year_id).first()
+            if academic_year is None:
+                return Response({"detail": "Academic year not found in this school."}, status=404)
+        else:
+            academic_year = years.filter(is_current=True).first() or years.order_by("-starts_on").first()
+
+        if academic_year is None:
+            return Response({"academic_year": None, "reports": []})
+
+        student_queryset = Student.objects.filter(
+            school_id=school_id, status=Student.Status.ACTIVE
+        )
+        if membership.role == SchoolMembership.Role.GUARDIAN:
+            permitted_ids = StudentGuardian.objects.filter(
+                school_id=school_id,
+                guardian__school_id=school_id,
+                guardian__user=request.user,
+                receives_academic_updates=True,
+                student__school_id=school_id,
+            ).values_list("student_id", flat=True)
+            student_queryset = student_queryset.filter(pk__in=permitted_ids)
+        elif membership.role == SchoolMembership.Role.TEACHER:
+            assigned_class_ids = ClassSubject.objects.filter(
+                school_id=school_id, teacher=request.user,
+                school_class__academic_year=academic_year,
+                school_class__school_id=school_id,
+            ).values_list("school_class_id", flat=True)
+            enrolled_ids = ClassEnrollment.objects.filter(
+                school_id=school_id, school_class_id__in=assigned_class_ids,
+                is_active=True, student__school_id=school_id,
+            ).values_list("student_id", flat=True)
+            student_queryset = student_queryset.filter(
+                models.Q(pk__in=enrolled_ids)
+                | models.Q(grade__in=SchoolClass.objects.filter(
+                    pk__in=assigned_class_ids
+                ).values_list("grade_level", flat=True))
+            )
+        else:
+            requested_student = request.query_params.get("student")
+            if requested_student:
+                student_queryset = student_queryset.filter(pk=requested_student)
+
+        students = list(student_queryset.order_by("last_name", "first_name"))
+        student_by_id = {str(item.pk): item for item in students}
+        if not student_by_id:
+            return Response({
+                "academic_year": {"id": str(academic_year.pk), "name": academic_year.name},
+                "reports": [],
+            })
+
+        assessments = Assessment.objects.filter(
+            school_id=school_id,
+            class_subject__school_id=school_id,
+            class_subject__school_class__school_id=school_id,
+            class_subject__school_class__academic_year=academic_year,
+            assessment_date__gte=academic_year.starts_on,
+            assessment_date__lte=academic_year.ends_on,
+        ).select_related("class_subject__subject")
+        if membership.role == SchoolMembership.Role.TEACHER:
+            assessments = assessments.filter(class_subject__teacher=request.user)
+
+        entries = GradeEntry.objects.filter(
+            school_id=school_id,
+            assessment__in=assessments,
+            student_id__in=list(student_by_id.keys()),
+        ).select_related("assessment", "assessment__class_subject__subject", "student")
+
+        grouped = {}
+        for entry in entries:
+            maximum = entry.assessment.maximum_score
+            weight = entry.assessment.weight_percent
+            if maximum <= 0 or weight <= 0:
+                continue
+            key = (str(entry.student_id), str(entry.assessment.class_subject.subject_id))
+            bucket = grouped.setdefault(key, {
+                "subject": entry.assessment.class_subject.subject.name,
+                "weighted_points": Decimal("0"),
+                "total_weight": Decimal("0"),
+                "assessment_count": 0,
+            })
+            bucket["weighted_points"] += (entry.score / maximum * Decimal("100")) * weight
+            bucket["total_weight"] += weight
+            bucket["assessment_count"] += 1
+
+        reports = {}
+        for (student_id, _subject_id), bucket in grouped.items():
+            if bucket["total_weight"] <= 0:
+                continue
+            report = reports.setdefault(student_id, {
+                "student": {
+                    "id": student_id,
+                    "name": f"{student_by_id[student_id].first_name} {student_by_id[student_id].last_name}".strip(),
+                    "admission_number": student_by_id[student_id].admission_number,
+                    "grade": student_by_id[student_id].grade,
+                    "section": student_by_id[student_id].section,
+                },
+                "subjects": [],
+                "_weighted_points": Decimal("0"),
+                "_total_weight": Decimal("0"),
+                "assessments_recorded": 0,
+            })
+            percentage = bucket["weighted_points"] / bucket["total_weight"]
+            report["subjects"].append({
+                "subject": bucket["subject"],
+                "percentage": round(float(percentage), 2),
+                "assessments_recorded": bucket["assessment_count"],
+            })
+            report["_weighted_points"] += bucket["weighted_points"]
+            report["_total_weight"] += bucket["total_weight"]
+            report["assessments_recorded"] += bucket["assessment_count"]
+
+        output = []
+        for report in reports.values():
+            report["subjects"].sort(key=lambda item: item["subject"].casefold())
+            report["overall_percentage"] = round(
+                float(report["_weighted_points"] / report["_total_weight"]), 2
+            ) if report["_total_weight"] else None
+            report.pop("_weighted_points")
+            report.pop("_total_weight")
+            output.append(report)
+
+        output.sort(key=lambda item: item["student"]["name"].casefold())
+        return Response({
+            "academic_year": {"id": str(academic_year.pk), "name": academic_year.name},
+            "reports": output,
+            "report_type": "progress_summary",
+            "is_official_report_card": False,
+        })
 
 
 class StaffProfileViewSet(SchoolScopedViewSet):
