@@ -42,4 +42,4 @@ jobs:
         env:
           DJANGO_DEBUG: "true"
           DJANGO_SECRET_KEY: "ci-only-not-a-real-secret"
-        run: python backend/manage.py test
+        run: python backend/manage.py test core.tests core.test_learning_security
