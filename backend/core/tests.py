@@ -836,3 +836,71 @@ class AcademicProgressTests(APITestCase):
         response = self.client.get("/api/report-cards/", **self.headers)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["reports"], [])
+
+
+    def test_teacher_cannot_read_another_teachers_assessments_or_grades(self):
+        from .models import GradeEntry
+        other_teacher = User.objects.create_user(
+            username="separate-subject-teacher", password="test-password-123"
+        )
+        SchoolMembership.objects.create(
+            user=other_teacher, school=self.school, role="teacher"
+        )
+        other_subject = self.Subject.objects.create(
+            school=self.school, name="Physics", code="PHY"
+        )
+        other_assignment = self.ClassSubject.objects.create(
+            school=self.school, school_class=self.school_class,
+            subject=other_subject, teacher=other_teacher,
+        )
+        other_assessment = self.Assessment.objects.create(
+            school=self.school, title="Physics Test",
+            class_subject=other_assignment, assessment_date="2026-10-15",
+            maximum_score="20", weight_percent="100",
+        )
+        GradeEntry.objects.create(
+            school=self.school, assessment=other_assessment,
+            student=self.student, score="16",
+        )
+        self.client.force_authenticate(user=self.teacher)
+        assessment_rows = self.client.get("/api/assessments/", **self.headers)
+        grade_rows = self.client.get("/api/grades/", **self.headers)
+        class_subject_rows = self.client.get("/api/class-subjects/", **self.headers)
+        self.assertEqual(assessment_rows.data["count"], 1)
+        self.assertEqual(grade_rows.data["count"], 0)
+        self.assertEqual(class_subject_rows.data["count"], 1)
+        self.assertEqual(
+            class_subject_rows.data["results"][0]["id"],
+            str(self.assignment.pk),
+        )
+
+    def test_teacher_cannot_submit_marks_for_another_teachers_class(self):
+        other_teacher = User.objects.create_user(
+            username="unassigned-grade-teacher", password="test-password-123"
+        )
+        SchoolMembership.objects.create(
+            user=other_teacher, school=self.school, role="teacher"
+        )
+        other_subject = self.Subject.objects.create(
+            school=self.school, name="Chemistry", code="CHEM"
+        )
+        other_assignment = self.ClassSubject.objects.create(
+            school=self.school, school_class=self.school_class,
+            subject=other_subject, teacher=other_teacher,
+        )
+        other_assessment = self.Assessment.objects.create(
+            school=self.school, title="Chemistry Test",
+            class_subject=other_assignment, assessment_date="2026-10-20",
+            maximum_score="10", weight_percent="100",
+        )
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.post(
+            "/api/grades/bulk/",
+            {
+                "assessment": str(other_assessment.pk),
+                "records": [{"student": str(self.student.pk), "score": "8"}],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(self.GradeEntry.objects.filter(assessment=other_assessment).count(), 0)
