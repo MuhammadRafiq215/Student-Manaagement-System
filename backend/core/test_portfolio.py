@@ -206,6 +206,8 @@ class StudentPortfolioAPITests(APITestCase):
             f"/api/student-portfolio/?student_id={self.student.pk}", **self.headers
         )
         self.assertEqual(allowed.status_code, 200)
+        self.assertEqual(allowed.data["reflections"], [])
+        self.assertEqual(allowed.data["goals"], [])
         denied = self.client.post(
             "/api/student-portfolio/",
             {"kind": "reflection", "title": "Teacher edit", "body": "Not allowed."},
@@ -229,6 +231,8 @@ class StudentPortfolioAPITests(APITestCase):
             f"/api/student-portfolio/?student_id={self.student.pk}", **self.headers
         )
         self.assertEqual(allowed.status_code, 200)
+        self.assertEqual(allowed.data["reflections"], [])
+        self.assertEqual(allowed.data["goals"], [])
 
         self.link.receives_academic_updates = False
         self.link.save(update_fields=["receives_academic_updates", "updated_at"])
