@@ -31,7 +31,7 @@ These references inform feature coverage and workflow design. Northstar should k
 - [x] Token sign-in and initial school-owner registration with school membership creation
 - [x] Email-verified school-owner activation and single-use password recovery
 - [x] School-admin-issued, expiring student invitations with email-bound account linking
-- [ ] Further account lifecycle hardening: verification resend, account recovery support and production-grade abuse controls
+- [ ] Further account lifecycle hardening: stronger recovery support, account monitoring and production-grade abuse controls
 - [ ] RBAC for administrator, teacher, student and parent/guardian
 - [ ] Admissions, enrolment and student profiles
 - [ ] Classes, sections, subjects, academic years and timetables
@@ -70,4 +70,4 @@ A feature is not complete merely because it appears on screen. It needs validate
 
 ## Current limitations
 
-The Streamlit app offers a fictional public preview and a visible school sign-in / school-owner registration journey backed by the Django API. Preview records remain fictional and session-only. School registration now creates an inactive owner account and school membership, then activates the account only after a one-time email verification link is confirmed. Password recovery revokes existing API tokens. Student accounts are created only through school-admin-issued, expiring invitations sent to the email already stored on the student record. Email delivery must be configured in the deployment environment; otherwise registration and invitations remain unavailable. Student self-service now uses linked records and school membership checks. Do not use real student data until deployment, email delivery, monitoring and security controls have been independently reviewed. Do not use real student data until deployment, security and operational controls have been independently reviewed.
+The Streamlit app offers a fictional public preview and a visible school sign-in / school-owner registration journey backed by the Django API. Preview records remain fictional and session-only. School registration now creates an inactive owner account and school membership, then activates the account only after a one-time email verification link is confirmed. Password recovery revokes existing API tokens. Student accounts are created only through school-admin-issued, expiring invitations sent to the email already stored on the student record. Email delivery must be configured in the deployment environment; otherwise registration and invitations remain unavailable. Student self-service now uses linked records and school membership checks. Do not use real student data until deployment, email delivery, monitoring and security controls have been independently reviewed.
