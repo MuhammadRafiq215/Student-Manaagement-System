@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from django.utils import timezone
 from django.db import models
 
 from .models import Student
@@ -102,6 +103,8 @@ TimetableSlotSerializer = school_serializer(TimetableSlot)
 
 
 class SchoolAnnouncementSerializer(serializers.ModelSerializer):
+    message = serializers.CharField(max_length=10000)
+
     class Meta:
         model = SchoolAnnouncement
         fields = [
@@ -118,6 +121,9 @@ class SchoolAnnouncementSerializer(serializers.ModelSerializer):
         attrs = super().validate(attrs)
         expires_at = attrs.get("expires_at", self.instance.expires_at if self.instance else None)
         published_at = attrs.get("published_at", self.instance.published_at if self.instance else None)
+        status_value = attrs.get("status", self.instance.status if self.instance else "draft")
+        if expires_at and status_value == "published" and expires_at <= timezone.now():
+            raise serializers.ValidationError({"expires_at": "A published announcement must expire in the future."})
         if expires_at and published_at and expires_at <= published_at:
             raise serializers.ValidationError({"expires_at": "Expiry must be later than publication."})
         return attrs
