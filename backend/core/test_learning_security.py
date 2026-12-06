@@ -245,7 +245,7 @@ class StudentLearningWorkflowTests(APITestCase):
         dashboard = self.client.get("/api/student-portal/", **self.headers)
         self.assertEqual(dashboard.status_code, 200)
         result = dashboard.data["assignments"][0]["submission"]
-        self.assertEqual(result["score"], "17")
+        self.assertEqual(result["score"], "17.00")
         self.assertEqual(len(result["rubric_scores"]), 2)
 
     def test_rubric_points_must_equal_assignment_maximum(self):
