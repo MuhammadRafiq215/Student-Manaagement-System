@@ -563,6 +563,24 @@ def render_login():
                             st.success(result.json().get("detail", "If an active account matches that email, instructions will be sent."))
                         except requests.RequestException:
                             st.error("We could not process the request right now. Please try again shortly.")
+        st.markdown("#### Resend school-account verification")
+        with st.form("northstar_verification_resend"):
+            verify_email = st.text_input("Unverified account email", placeholder="you@school.edu")
+            resend = st.form_submit_button("Resend verification link", use_container_width=True)
+            if resend:
+                if not API_BASE or not verify_email.strip():
+                    st.error("Enter your account email and make sure the school service is connected.")
+                else:
+                    try:
+                        result = requests.post(
+                            f"{API_BASE}/api/account/verification/resend/",
+                            json={"email": verify_email.strip()},
+                            timeout=15,
+                        )
+                        result.raise_for_status()
+                        st.success(result.json().get("detail", "If an unverified account matches that email, a new verification link will be sent."))
+                    except requests.RequestException:
+                        st.error("We could not process the request right now. Please try again shortly.")
         st.markdown('</div>', unsafe_allow_html=True)
     st.caption("Your password is sent to the school identity service over HTTPS and is not stored in the Streamlit session.")
 def overview_page():
