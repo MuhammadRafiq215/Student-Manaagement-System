@@ -221,7 +221,10 @@ class StudentLearningWorkflowTests(APITestCase):
         self.client.force_authenticate(user=self.teacher)
         invalid = self.client.post(
             f"/api/assignments/{assignment_id}/submissions/{submission_id}/grade/",
-            {"rubric_scores": [{"criterion_id": created.data["rubric"][0]["id"], "score": "13"}]},
+            {"rubric_scores": [
+                {"criterion_id": created.data["rubric"][0]["id"], "score": "13"},
+                {"criterion_id": created.data["rubric"][1]["id"], "score": "7"},
+            ]},
             format="json", **self.headers,
         )
         self.assertEqual(invalid.status_code, 400)
