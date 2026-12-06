@@ -266,6 +266,7 @@ class BulkAttendanceAPITests(APITestCase):
         self.student = Student.objects.create(
             school=self.school, admission_number="A-001",
             first_name="Amina", last_name="Example",
+            grade="Grade 10", section="A",
         )
         self.client.force_authenticate(user=self.user)
 
@@ -318,6 +319,23 @@ class BulkAttendanceAPITests(APITestCase):
             {"student": student_id, "status": "present"},
             {"student": student_id, "status": "late"},
         ])
+        self.assertEqual(response.status_code, 400)
+
+    def test_student_outside_selected_class_roster_is_rejected(self):
+        from .models import AttendanceRecord
+        other_student = Student.objects.create(
+            school=self.school, admission_number="A-002",
+            first_name="Zara", last_name="Example",
+            grade="Grade 9", section="B",
+        )
+        response = self.submit_register([
+            {"student": str(other_student.pk), "status": "present"}
+        ])
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(AttendanceRecord.objects.count(), 0)
+
+    def test_malformed_identifiers_return_validation_errors(self):
+        response = self.submit_register([{"student": "not-a-uuid", "status": "present"}])
         self.assertEqual(response.status_code, 400)
 
     def test_register_cannot_move_existing_daily_attendance_to_another_class(self):
