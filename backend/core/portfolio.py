@@ -90,7 +90,10 @@ def _student_for_read(request, membership, school_id, student_id):
 def _portfolio_payload(student, school_id, *, include_private_notes=False):
     entries = []
     for row in StudentPortfolioEntry.objects.filter(
-        school_id=school_id, student=student
+        school_id=school_id, student=student,
+        submission__school_id=school_id,
+        submission__assignment__school_id=school_id,
+        submission__assignment__class_subject__school_id=school_id,
     ).select_related(
         "submission__assignment__class_subject__subject",
         "submission__assignment__class_subject__school_class",
@@ -208,10 +211,19 @@ class StudentPortfolioAPIView(APIView):
                 pk=request.data.get("submission_id"),
                 school_id=school_id,
                 student=student,
+                assignment__school_id=school_id,
+                assignment__class_subject__school_id=school_id,
                 status=AssignmentSubmission.Status.GRADED,
             ).select_related("assignment").first()
             if submission is None:
                 return Response({"detail": "Only your own graded written work can be added to the portfolio."}, status=400)
+            enrolled = ClassEnrollment.objects.filter(
+                school_id=school_id, student=student,
+                school_class_id=submission.assignment.class_subject.school_class_id,
+                is_active=True,
+            ).exists()
+            if not enrolled:
+                return Response({"detail": "The assignment must belong to one of your active class enrolments."}, status=400)
             caption = str(request.data.get("caption", "")).strip()
             if len(caption) > 500:
                 return Response({"caption": "Keep the caption under 500 characters."}, status=400)
