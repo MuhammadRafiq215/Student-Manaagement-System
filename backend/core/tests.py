@@ -39,6 +39,67 @@ class TenantBoundaryTests(APITestCase):
         )
         self.client.force_authenticate(user=self.user)
 
+
+    def test_school_admin_can_create_and_list_operational_records(self):
+        payload = {
+            "module": "library",
+            "record_type": "book",
+            "reference": "LIB-0001",
+            "title": "Introduction to Biology",
+            "status": "active",
+            "payload": {"author": "A. Example", "copies": "4"},
+        }
+        created = self.client.post(
+            "/api/operations/", payload, format="json",
+            HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        listed = self.client.get(
+            "/api/operations/?module=library&record_type=book",
+            HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(listed.status_code, 200)
+        self.assertEqual(listed.data["count"], 1)
+        self.assertEqual(listed.data["results"][0]["reference"], "LIB-0001")
+
+    def test_operational_records_are_isolated_by_school(self):
+        self.client.post(
+            "/api/operations/",
+            {"module": "transport", "record_type": "vehicle", "reference": "BUS-1",
+             "title": "School bus", "status": "active", "payload": {"capacity": "30"}},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        response = self.client.get(
+            "/api/operations/?module=transport",
+            HTTP_X_SCHOOL_ID=str(self.other_school.id),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)
+
+    def test_teacher_cannot_read_or_create_admin_operations_records(self):
+        SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="teacher")
+        denied_read = self.client.get(
+            "/api/operations/?module=library",
+            HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        denied_write = self.client.post(
+            "/api/operations/",
+            {"module": "library", "record_type": "book", "reference": "LIB-2",
+             "title": "Restricted", "payload": {}},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(denied_read.status_code, 403)
+        self.assertEqual(denied_write.status_code, 403)
+
+    def test_operational_record_type_must_match_workspace(self):
+        response = self.client.post(
+            "/api/operations/",
+            {"module": "library", "record_type": "vehicle", "reference": "BAD-1",
+             "title": "Invalid cross-module record", "payload": {}},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 400)
+
     def test_member_can_list_own_school_students(self):
         response = self.client.get("/api/students/", HTTP_X_SCHOOL_ID=str(self.school.id))
         self.assertEqual(response.status_code, 200)
