@@ -2125,7 +2125,6 @@ def communications_page():
     st.caption(f"{len(records)} announcement(s) available in this school workspace")
     if not records:
         st.info("There are no announcements available for your role yet.")
-        return
 
     audience_labels = {
         "all_school": "Everyone",
@@ -2152,6 +2151,59 @@ def communications_page():
             st.write(notice.get("message", ""))
             if notice.get("expires_at"):
                 st.caption(f"Available until {str(notice['expires_at'])[:10]}")
+
+
+    if role in {"teacher", "guardian"}:
+        st.markdown("")
+        panel_title("Private parent–teacher messages", "Only linked guardians and teachers assigned to the child's enrolled classes can message each other.")
+        try:
+            message_data = api_request("GET", "/api/family-messages/")
+            contacts = message_data.get("contacts", [])
+        except (requests.RequestException, RuntimeError) as exc:
+            contacts = []
+            st.warning(f"Private messages are temporarily unavailable: {exc}")
+        if not contacts:
+            st.info("No verified parent–teacher messaging relationships are available for this account yet.")
+        else:
+            student_options = {
+                f'{item.get("student_name", "Student")} · {item.get("student_id", "")[:8]}': item
+                for item in contacts
+            }
+            selected_student_label = st.selectbox("Student", list(student_options), key="family_message_student")
+            selected_contact = student_options[selected_student_label]
+            counterpart_options = {
+                f'{person.get("name", "School contact")} · {person.get("role", "").title()} · {person.get("id", "")[:8]}': person
+                for person in selected_contact.get("counterparts", [])
+            }
+            if not counterpart_options:
+                st.info("There is no eligible linked contact for this student yet.")
+            else:
+                try:
+                    thread = api_request("GET", f'/api/family-messages/?student_id={selected_contact["student_id"]}')
+                    for message in thread.get("messages", []):
+                        sender = "You" if str(message.get("sender_id")) == str(st.session_state.get("api_user_id", "")) else message.get("sender_name", "School contact")
+                        st.markdown(f'**{html_escape(sender)}** · {str(message.get("created_at", ""))[:16]}')
+                        st.write(message.get("message", ""))
+                        st.divider()
+                except (requests.RequestException, RuntimeError):
+                    st.caption("The message thread could not be loaded.")
+                with st.form("send_private_family_message"):
+                    recipient_label = st.selectbox("Send to", list(counterpart_options))
+                    body = st.text_area("Message", max_chars=5000, height=120)
+                    send_message = st.form_submit_button("Send private message", type="primary")
+                    if send_message:
+                        try:
+                            result = api_request("POST", "/api/family-messages/", json={
+                                "student_id": selected_contact["student_id"],
+                                "recipient_id": counterpart_options[recipient_label]["id"],
+                                "message": body,
+                            })
+                            st.success("Your message has been sent.")
+                            st.rerun()
+                        except requests.HTTPError as exc:
+                            st.error(f"The message was not sent. Check the verified family and teacher relationship. ({exc.response.status_code})")
+                        except (requests.RequestException, RuntimeError) as exc:
+                            st.error(str(exc))
 
 
 def community_hub_page():
