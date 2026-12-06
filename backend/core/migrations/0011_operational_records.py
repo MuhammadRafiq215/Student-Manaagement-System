@@ -35,10 +35,10 @@ class Migration(migrations.Migration):
         ),
         migrations.AddIndex(
             model_name="operationalrecord",
-            index=models.Index(fields=["school", "module", "record_type"], name="core_operat_school__e5313a_idx"),
+            index=models.Index(fields=["school", "module", "record_type"], name="core_operat_school__ceab5c_idx"),
         ),
         migrations.AddIndex(
             model_name="operationalrecord",
-            index=models.Index(fields=["school", "module", "status"], name="core_operat_school__4bb9c8_idx"),
+            index=models.Index(fields=["school", "module", "status"], name="core_operat_school__8bd38c_idx"),
         ),
     ]
