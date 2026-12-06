@@ -634,3 +634,47 @@ class SchoolAnnouncement(SchoolRecord):
 
     def __str__(self):
         return self.title
+
+
+class StudentPortfolioEntry(SchoolRecord):
+    """A student-curated highlight of one completed written assignment."""
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="portfolio_entries")
+    submission = models.ForeignKey(
+        AssignmentSubmission, on_delete=models.PROTECT, related_name="portfolio_entries"
+    )
+    caption = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["student", "submission"],
+                name="unique_student_portfolio_submission",
+            ),
+        ]
+
+
+class StudentLearningReflection(SchoolRecord):
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="learning_reflections")
+    title = models.CharField(max_length=120)
+    body = models.TextField(max_length=3000)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class StudentLearningGoal(SchoolRecord):
+    class Status(models.TextChoices):
+        ACTIVE = "active", "In progress"
+        COMPLETED = "completed", "Completed"
+
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="learning_goals")
+    title = models.CharField(max_length=120)
+    description = models.CharField(max_length=1000, blank=True)
+    target_date = models.DateField(null=True, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.ACTIVE)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["status", "target_date", "-created_at"]
