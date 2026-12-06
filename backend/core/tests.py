@@ -1013,6 +1013,28 @@ class AcademicProgressTests(APITestCase):
             format="json", **self.headers,
         )
         self.assertEqual(bad_period.status_code, 400)
+        valid_period = self.client.post(
+            "/api/academic-periods/",
+            {
+                "name": "Term 1",
+                "academic_year": str(self.year.pk),
+                "starts_on": "2026-08-01",
+                "ends_on": "2026-12-20",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(valid_period.status_code, 201)
+        overlapping_period = self.client.post(
+            "/api/academic-periods/",
+            {
+                "name": "Overlapping Term",
+                "academic_year": str(self.year.pk),
+                "starts_on": "2026-12-01",
+                "ends_on": "2027-02-01",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(overlapping_period.status_code, 409)
 
     def test_official_report_card_requires_two_person_approval_and_guardian_publication(self):
         from .models import ReportCard
