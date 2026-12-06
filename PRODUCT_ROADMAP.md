@@ -38,7 +38,8 @@ These references inform feature coverage and workflow design. Northstar should k
 ### Phase 3 — Administration and community
 - [ ] Fee plans, invoices, scholarships and payment reconciliation
 - [ ] Parent/guardian portal and student-family relationships
-- [ ] Announcements, calendar, messaging and notification preferences
+- [x] School announcements v1: persistent drafts, controlled publishing, audience targeting and audit history
+- [ ] Calendar, direct messaging and notification preferences
 - [x] Public Community Learning Hub with curated external learning, family/wellbeing and digital-safety resources
 - [ ] Library, transport, inventory and document management
 - [ ] Behavior, wellbeing and safeguarding workflows with strict access controls

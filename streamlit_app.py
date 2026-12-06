@@ -1010,20 +1010,103 @@ def finance_page():
             st.caption("No payment receipts have been recorded yet.")
 
 def communications_page():
-    heading("COMMUNITY • COMMUNICATIONS","Announcements & messaging","Draft school-wide updates and keep communication organised.")
-    with st.form("new_notice"):
-        title=st.text_input("Announcement title")
-        category=st.selectbox("Audience / category",["All school","Parents & guardians","Students","Teachers","Academics","Events"])
-        body=st.text_area("Message",height=100)
-        submit=st.form_submit_button("Publish to demo feed",type="primary")
-        if submit:
-            if title.strip() and body.strip():
-                st.session_state.demo_notices.insert(0,{"title":title.strip(),"body":body.strip(),"category":category,"date":"Just now"})
-                st.success("Announcement added to this demo session.")
-            else: st.error("Add a title and message.")
+    heading(
+        "COMMUNITY • SCHOOL COMMUNICATIONS",
+        "Announcements & messaging",
+        "Publish clear school updates and make sure each notice reaches the right audience.",
+    )
+    if not (API_BASE and st.session_state.api_token and st.session_state.active_school):
+        st.info("Sign in to a connected school workspace to access private, persistent announcements. Public preview does not expose school notices.")
+        return
+
+    role = st.session_state.active_school.get("role", "")
+    can_draft = role in {"owner", "admin", "teacher"}
+    can_publish = role in {"owner", "admin"}
+    if can_draft:
+        with st.expander("＋ Create a school announcement", expanded=False):
+            with st.form("persistent_school_announcement"):
+                title = st.text_input("Announcement title", max_chars=180)
+                category = st.selectbox(
+                    "Category",
+                    ["General", "Academics", "Examinations", "Events", "Operations", "Urgent"],
+                )
+                audience = st.selectbox(
+                    "Audience",
+                    ["all_school", "students", "parents_guardians", "teachers"],
+                    format_func=lambda value: {
+                        "all_school": "Everyone in the school",
+                        "students": "Students",
+                        "parents_guardians": "Parents and guardians",
+                        "teachers": "Teachers",
+                    }[value],
+                )
+                message = st.text_area("Message", height=150, max_chars=10000)
+                publish_now = st.checkbox("Publish immediately", value=False, disabled=not can_publish)
+                save = st.form_submit_button(
+                    "Publish announcement" if publish_now else "Save draft",
+                    type="primary",
+                )
+                if save:
+                    if not title.strip() or not message.strip():
+                        st.error("Add both a title and a message before saving.")
+                    else:
+                        payload = {
+                            "title": title.strip(),
+                            "message": message.strip(),
+                            "category": category,
+                            "audience": audience,
+                            "status": "published" if publish_now and can_publish else "draft",
+                        }
+                        try:
+                            api_request("POST", "/api/announcements/", json=payload)
+                            st.success(
+                                "Announcement published to the selected audience."
+                                if payload["status"] == "published"
+                                else "Draft saved securely to this school's database."
+                            )
+                            st.rerun()
+                        except requests.HTTPError as exc:
+                            st.error(f"Could not save announcement ({exc.response.status_code}). Check your school permissions and try again.")
+                        except (requests.RequestException, RuntimeError):
+                            st.error("The announcements service is temporarily unavailable. Your message has not been confirmed as saved.")
+
+    try:
+        records = api_records("/api/announcements/")
+    except requests.RequestException:
+        st.error("School announcements could not be loaded. Please retry when the API is available.")
+        return
+
     st.markdown("")
-    for notice in st.session_state.demo_notices:
-        st.markdown(f'<div class="panel" style="margin-bottom:10px"><span class="tag tag-violet">{notice["category"]}</span><h3 style="margin:.6rem 0 .25rem">{notice["title"]}</h3><div style="color:#748198">{notice["body"]}</div><div class="small-muted" style="margin-top:.7rem">{notice["date"]}</div></div>',unsafe_allow_html=True)
+    st.caption(f"{len(records)} announcement(s) available in this school workspace")
+    if not records:
+        st.info("There are no announcements available for your role yet.")
+        return
+
+    audience_labels = {
+        "all_school": "Everyone",
+        "students": "Students",
+        "parents_guardians": "Parents & guardians",
+        "teachers": "Teachers",
+    }
+    for notice in records:
+        state = notice.get("status", "published")
+        if state == "draft" and role not in {"owner", "admin", "teacher"}:
+            continue
+        with st.container(border=True):
+            left, right = st.columns([4, 1])
+            with left:
+                st.markdown(f"**{html_escape(str(notice.get('title', 'Untitled announcement')))}**")
+                st.caption(
+                    f"{html_escape(str(notice.get('category') or 'General'))} · "
+                    f"For {audience_labels.get(notice.get('audience'), 'school members')} · "
+                    f"{state.replace('_', ' ').title()}"
+                )
+            with right:
+                if notice.get("published_at"):
+                    st.caption(str(notice["published_at"])[:10])
+            st.write(notice.get("message", ""))
+            if notice.get("expires_at"):
+                st.caption(f"Available until {str(notice['expires_at'])[:10]}")
 
 
 def community_hub_page():

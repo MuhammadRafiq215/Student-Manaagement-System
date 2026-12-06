@@ -333,3 +333,38 @@ class AuditEvent(SchoolRecord):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class SchoolAnnouncement(SchoolRecord):
+    class Audience(models.TextChoices):
+        ALL_SCHOOL = "all_school", "Everyone in the school"
+        PARENTS_GUARDIANS = "parents_guardians", "Parents and guardians"
+        STUDENTS = "students", "Students"
+        TEACHERS = "teachers", "Teachers"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+        ARCHIVED = "archived", "Archived"
+
+    title = models.CharField(max_length=180)
+    message = models.TextField()
+    category = models.CharField(max_length=40, blank=True)
+    audience = models.CharField(max_length=24, choices=Audience.choices, default=Audience.ALL_SCHOOL)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    published_at = models.DateTimeField(null=True, blank=True)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="created_school_announcements",
+    )
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="published_school_announcements",
+    )
+
+    class Meta:
+        ordering = ["-published_at", "-created_at"]
+
+    def __str__(self):
+        return self.title

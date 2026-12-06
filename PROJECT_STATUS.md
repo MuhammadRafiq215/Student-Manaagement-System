@@ -15,6 +15,7 @@
 - Initial Django migration and tenant-boundary API tests.
 - GitHub Actions workflow for Python compilation, Django checks, migration consistency and backend tests.
 - Public Community Learning Hub available without sign-in, with searchable links to curated learning, family/wellbeing and digital-safety resources.
+- School announcements v1: persistent school-scoped drafts and published notices, audience-specific feeds, role-checked publishing and audit events.
 - Legacy Flask source files, Flask dependencies and the tracked SQLite database removed from the current branch.
 
 ## Not yet complete
