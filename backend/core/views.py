@@ -453,7 +453,7 @@ class GuardianPortalAPIView(APIView):
                 counts = {
                     row["status"]: row["total"]
                     for row in AttendanceRecord.objects.filter(
-                        school_id=school_id, student_id=student.pk
+                        school_id=school_id, student_id=student.pk, school_class__school_id=school_id
                     ).values("status").annotate(total=models.Count("id"))
                 }
                 total = sum(counts.values())
