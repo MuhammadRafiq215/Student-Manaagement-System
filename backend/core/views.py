@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import AttendanceRecord, AuditEvent, ClassEnrollment, School, SchoolClass, SchoolMembership, SchoolAnnouncement, Student
+from .models import AttendanceRecord, AuditEvent, ClassEnrollment, School, SchoolClass, SchoolMembership, Student
 from .permissions import HasSchoolMembershipAndRole
 from .serializers import StudentSerializer
 
