@@ -1123,6 +1123,11 @@ class AcademicPeriodAPIView(APIView):
             return Response({"detail": "The period must fall within its academic year."}, status=400)
         if AcademicPeriod.objects.filter(school_id=school_id, academic_year=year, name__iexact=name).exists():
             return Response({"detail": "A period with this name already exists in the academic year."}, status=409)
+        if AcademicPeriod.objects.filter(
+            school_id=school_id, academic_year=year,
+            starts_on__lte=ends_on, ends_on__gte=starts_on,
+        ).exists():
+            return Response({"detail": "Reporting periods in the same academic year cannot overlap."}, status=409)
         if is_current:
             AcademicPeriod.objects.filter(school_id=school_id, academic_year=year, is_current=True).update(is_current=False)
         period = AcademicPeriod.objects.create(
@@ -1227,11 +1232,11 @@ class OfficialReportCardAPIView(APIView):
     }
     write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
 
-    def _card_payload(self, card, user=None):
+    def _card_payload(self, card, user=None, role=None):
         return {
             "id": str(card.pk),
             "status": card.status,
-            "can_approve": bool(user and card.submitted_by_id != user.pk),
+            "can_approve": bool(user and role in {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN} and card.status == ReportCard.Status.SUBMITTED and card.submitted_by_id != user.pk),
             "student": {
                 "id": str(card.student_id),
                 "name": f"{card.student.first_name} {card.student.last_name}".strip(),
@@ -1285,7 +1290,7 @@ class OfficialReportCardAPIView(APIView):
                 student__school_id=school_id,
             ).values_list("student_id", flat=True)
             cards = cards.filter(student_id__in=linked_students, status=ReportCard.Status.PUBLISHED)
-        return Response({"cards": [self._card_payload(card, request.user) for card in cards]})
+        return Response({"cards": [self._card_payload(card, request.user, membership.role) for card in cards]})
 
     @transaction.atomic
     def post(self, request):
@@ -1305,6 +1310,11 @@ class OfficialReportCardAPIView(APIView):
         bands = sorted(scale.bands.all(), key=lambda band: band.minimum_percent)
         if not bands or bands[0].minimum_percent != Decimal("0.00") or bands[-1].maximum_percent != Decimal("100.00"):
             return Response({"detail": "The selected grading scale is incomplete."}, status=400)
+        if any(
+            bands[index - 1].maximum_percent != bands[index].minimum_percent
+            for index in range(1, len(bands))
+        ):
+            return Response({"detail": "The selected grading scale contains gaps or overlapping bands."}, status=400)
         assignments = list(ClassSubject.objects.filter(
             school_id=school_id, school_class=school_class, subject__school_id=school_id,
         ).select_related("subject"))
@@ -1467,7 +1477,11 @@ class ReportCardSubjectCommentAPIView(APIView):
 
     def patch(self, request, report_card_id, subject_row_id):
         school_id = request.headers.get("X-School-ID")
-        card = ReportCard.objects.filter(pk=report_card_id, school_id=school_id).first()
+        card = ReportCard.objects.filter(
+            pk=report_card_id, school_id=school_id,
+            student__school_id=school_id, school_class__school_id=school_id,
+            academic_period__school_id=school_id, grading_scale__school_id=school_id,
+        ).first()
         row = ReportCardSubject.objects.filter(
             pk=subject_row_id, report_card=card, school_id=school_id,
             class_subject__school_id=school_id,
