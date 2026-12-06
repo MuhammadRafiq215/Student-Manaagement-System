@@ -246,12 +246,16 @@ class SchoolAnnouncementViewSet(SchoolScopedViewSet):
         ).values_list("role", flat=True).first()
         if role in {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}:
             return queryset
+        published = queryset.filter(
+            status=SchoolAnnouncement.Status.PUBLISHED,
+            published_at__lte=timezone.now(),
+        ).filter(models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now()))
         if role == SchoolMembership.Role.TEACHER:
-            return queryset.filter(
-                models.Q(status=SchoolAnnouncement.Status.PUBLISHED,
-                         audience__in=[SchoolAnnouncement.Audience.ALL_SCHOOL,
-                                       SchoolAnnouncement.Audience.TEACHERS])
-                | models.Q(status=SchoolAnnouncement.Status.DRAFT, created_by=self.request.user)
+            return published.filter(
+                audience__in=[SchoolAnnouncement.Audience.ALL_SCHOOL,
+                              SchoolAnnouncement.Audience.TEACHERS]
+            ) | queryset.filter(
+                status=SchoolAnnouncement.Status.DRAFT, created_by=self.request.user
             )
         audience = (
             SchoolAnnouncement.Audience.STUDENTS
