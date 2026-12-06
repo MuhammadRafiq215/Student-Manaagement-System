@@ -3215,8 +3215,8 @@ def main():
                 role = st.session_state.active_school.get("role", "visitor")
                 available_pages = role_workspace(role)
         else:
-            st.markdown('<div class="preview-banner"><span class="preview-dot"></span><span><b>Explore Northstar</b><small>Interactive product preview</small></span></div>', unsafe_allow_html=True)
-            st.caption("Sample records only · changes are not saved.")
+            st.markdown('<div class="preview-banner"><span class="preview-dot"></span><span><b>Welcome to your school community</b><small>Explore the tools that bring learning, people and school life together.</small></span></div>', unsafe_allow_html=True)
+            st.caption("Explore the school workspaces and see how each team can work together.")
         st.divider()
         current = sidebar_navigation(available_pages)
         st.divider()
