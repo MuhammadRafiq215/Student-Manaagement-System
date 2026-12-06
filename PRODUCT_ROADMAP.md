@@ -28,7 +28,8 @@ These references inform feature coverage and workflow design. Northstar should k
 - [ ] Automated tests and continuous integration
 
 ### Phase 2 — Core school operations
-- [ ] Secure authentication and account lifecycle
+- [x] Token sign-in and initial school-owner registration with school membership creation
+- [ ] Full account lifecycle hardening: email verification, recovery, invitations and production-grade abuse controls
 - [ ] RBAC for administrator, teacher, student and parent/guardian
 - [ ] Admissions, enrolment and student profiles
 - [ ] Classes, sections, subjects, academic years and timetables
@@ -39,7 +40,8 @@ These references inform feature coverage and workflow design. Northstar should k
 ### Phase 3 — Administration and community
 - [ ] Fee plans, invoices, scholarships and payment reconciliation
 - [x] Family Portal v1: audited guardian-account linking, linked-child visibility, attendance summaries and family announcements
-- [ ] Extended guardian portal: grades, billing statements, document access and secure messaging
+- [x] Extended guardian portal v2: published official report cards, subject results, teacher/principal comments and PDF downloads
+- [ ] Further guardian portal: billing statements, document access and secure messaging
 - [x] School announcements v1: persistent drafts, controlled publishing, audience targeting and audit history
 - [ ] Calendar, direct messaging and notification preferences
 - [x] Public Community Learning Hub with curated external learning, family/wellbeing and digital-safety resources
@@ -53,6 +55,7 @@ These references inform feature coverage and workflow design. Northstar should k
 - [ ] Database migrations, backups, restore drills and retention policies
 - [ ] Accessibility, localization and mobile-responsive review
 - [ ] Security review, performance testing and deployment monitoring
+- [ ] Verified student-account linking and student self-service portal (blocked until a safe, school-attested student identity-linking workflow exists)
 - [ ] REST API and installable PWA/mobile-friendly experience
 
 ## Definition of done
@@ -61,4 +64,4 @@ A feature is not complete merely because it appears on screen. It needs validate
 
 ## Current limitations
 
-The current Streamlit app is a demo prototype. Its role selector is not access control, sample data is fictional, and session edits are not persisted. Do not use it with real student data until the production controls above are implemented.
+The Streamlit app offers a fictional public preview and a visible school sign-in / school-owner registration journey backed by the Django API. Preview records remain fictional and session-only. School registration currently creates the first owner account and school membership; email verification, password recovery, invitations and production-grade abuse controls remain outstanding. A student self-service portal is intentionally withheld until each student can be securely linked to a verified school record. Do not use real student data until deployment, security and operational controls have been independently reviewed.
