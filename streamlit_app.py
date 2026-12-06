@@ -2678,7 +2678,7 @@ def sidebar_navigation(available_pages):
         ("Account & access", ["Sign in / Create school"]),
         ("Workspace", ["Overview"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
-        ("Academic centre", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards"]),
+        ("Academic centre", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
         ("School operations", ["Fees & Finance", "Library", "Transport", "Events & Calendar"]),
         ("Family & community", ["Family Portal", "Communications", "Community Learning Hub"]),
         ("Insights & administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
