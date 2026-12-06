@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
-    AcademicYearViewSet, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView,
+    AcademicYearViewSet, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView, BulkGradeEntryAPIView, ReportCardSummaryAPIView,
     AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
     GuardianViewSet, GuardianAccountLinkAPIView, GuardianPortalAPIView, MySchoolsAPIView, SchoolClassViewSet,
@@ -36,5 +36,7 @@ urlpatterns = [
     path("guardian-portal/", GuardianPortalAPIView.as_view(), name="guardian-portal"),
     path("guardians/<uuid:guardian_id>/link-account/", GuardianAccountLinkAPIView.as_view(), name="guardian-link-account"),
     path("attendance/bulk/", BulkAttendanceAPIView.as_view(), name="attendance-bulk"),
+    path("grades/bulk/", BulkGradeEntryAPIView.as_view(), name="grades-bulk"),
+    path("report-cards/", ReportCardSummaryAPIView.as_view(), name="report-card-summaries"),
     path("", include(router.urls)),
 ]
