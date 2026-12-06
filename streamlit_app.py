@@ -1048,6 +1048,188 @@ def attendance_page():
         with col:
             metric_card(label,str(count),"Current register",icon)
 
+def gradebook_page():
+    heading(
+        "TEACHING & LEARNING • ASSESSMENT",
+        "Exams & gradebook",
+        "Create assessments, enter class results in one validated register and review saved marks.",
+    )
+    if not (API_BASE and st.session_state.api_token and st.session_state.active_school):
+        st.info("The gradebook requires a connected school account. Preview mode does not create or store academic results.")
+        return
+
+    role = st.session_state.active_school.get("role", "")
+    can_write = role in {"owner", "admin", "teacher"}
+    try:
+        assessments = api_records("/api/assessments/")
+        assignments = api_records("/api/class-subjects/")
+        classes = api_records("/api/classes/")
+        subjects = api_records("/api/subjects/")
+        students = api_records("/api/students/")
+        enrollments = api_records("/api/enrollments/")
+        grades = api_records("/api/grades/")
+    except requests.RequestException as exc:
+        st.error(f"Academic records could not be loaded: {exc}")
+        return
+
+    class_lookup = {str(item.get("id")): item for item in classes}
+    subject_lookup = {str(item.get("id")): item for item in subjects}
+    assignment_lookup = {str(item.get("id")): item for item in assignments}
+    assignment_labels = {}
+    for item in assignments:
+        school_class = class_lookup.get(str(item.get("school_class")), {})
+        subject = subject_lookup.get(str(item.get("subject")), {})
+        label = f'{school_class.get("name", "Class")} · {subject.get("name", "Subject")}'
+        assignment_labels[label] = item
+
+    a, b, c = st.columns(3)
+    with a: metric_card("Assessments", str(len(assessments)), "Saved in this school", "✎")
+    with b: metric_card("Grade entries", str(len(grades)), "Recorded marks", "▤")
+    with c: metric_card("Class subjects", str(len(assignments)), "Available assignments", "📚")
+
+    if can_write and assignment_labels:
+        with st.expander("＋ Create an assessment", expanded=not assessments):
+            with st.form("northstar_create_assessment"):
+                title = st.text_input("Assessment title", placeholder="Unit 1 · Mathematics")
+                assignment_label = st.selectbox("Class and subject", list(assignment_labels))
+                left, right = st.columns(2)
+                assessment_date = left.date_input("Assessment date", value=date.today())
+                maximum_score = right.number_input("Maximum score", min_value=0.5, max_value=10000.0, value=100.0, step=1.0)
+                weight = st.slider("Weight in subject progress", min_value=0, max_value=100, value=100, step=5)
+                create = st.form_submit_button("Create assessment", type="primary")
+                if create:
+                    if not title.strip():
+                        st.error("Enter an assessment title.")
+                    else:
+                        try:
+                            api_request("POST", "/api/assessments/", json={
+                                "title": title.strip(),
+                                "class_subject": str(assignment_labels[assignment_label]["id"]),
+                                "assessment_date": assessment_date.isoformat(),
+                                "maximum_score": f"{maximum_score:.2f}",
+                                "weight_percent": f"{weight:.2f}",
+                            })
+                            st.success("Assessment created. You can now enter the class results below.")
+                            st.rerun()
+                        except requests.HTTPError as exc:
+                            st.error(f"Assessment was not created. Check the selected class subject and permissions. ({exc.response.status_code})")
+                        except requests.RequestException as exc:
+                            st.error(f"Academic service error: {exc}")
+    elif can_write:
+        st.info("Create a class, subject and class-subject assignment before adding assessments.")
+
+    if not assessments:
+        st.info("No assessments have been created for this school yet.")
+        return
+
+    assessment_labels = {}
+    for item in assessments:
+        assignment = assignment_lookup.get(str(item.get("class_subject")), {})
+        school_class = class_lookup.get(str(assignment.get("school_class")), {})
+        subject = subject_lookup.get(str(assignment.get("subject")), {})
+        label = f'{item.get("title", "Assessment")} · {school_class.get("name", "Class")} · {subject.get("name", "Subject")} · {item.get("assessment_date", "")}'
+        assessment_labels[label] = item
+
+    selected_label = st.selectbox("Assessment workspace", list(assessment_labels), key="northstar_gradebook_assessment")
+    selected = assessment_labels[selected_label]
+    assignment = assignment_lookup.get(str(selected.get("class_subject")), {})
+    school_class = class_lookup.get(str(assignment.get("school_class")), {})
+    subject = subject_lookup.get(str(assignment.get("subject")), {})
+    st.caption(
+        f'{school_class.get("name", "Class")} · {subject.get("name", "Subject")} · '
+        f'Maximum score: {selected.get("maximum_score", "—")} · '
+        f'Weight: {selected.get("weight_percent", "—")}%'
+    )
+
+    class_id = str(assignment.get("school_class", ""))
+    class_enrollments = [
+        item for item in enrollments
+        if str(item.get("school_class")) == class_id and item.get("is_active", True)
+    ]
+    if class_enrollments:
+        roster_ids = {str(item.get("student")) for item in class_enrollments}
+        roster = [item for item in students if str(item.get("id")) in roster_ids and item.get("status") == "active"]
+    else:
+        grade_level = str(school_class.get("grade_level", "")).replace("Grade", "").strip().casefold()
+        section = str(school_class.get("section", "")).strip().casefold()
+        roster = [
+            item for item in students
+            if item.get("status") == "active"
+            and str(item.get("grade", "")).replace("Grade", "").strip().casefold() == grade_level
+            and (not section or str(item.get("section", "")).strip().casefold() == section)
+        ]
+
+    existing = {
+        str(item.get("student")): item
+        for item in grades if str(item.get("assessment")) == str(selected.get("id"))
+    }
+    if not roster:
+        st.warning("There are no active students in this class roster. Check class enrolments or grade and section values.")
+        return
+
+    rows = []
+    for student in roster:
+        student_id = str(student.get("id"))
+        grade_entry = existing.get(student_id, {})
+        rows.append({
+            "Student": f'{student.get("first_name", "")} {student.get("last_name", "")}'.strip(),
+            "Admission number": student.get("admission_number", ""),
+            "Score": float(grade_entry["score"]) if grade_entry.get("score") not in (None, "") else None,
+            "Feedback": grade_entry.get("feedback", ""),
+            "student_id": student_id,
+        })
+
+    if can_write:
+        st.markdown("#### Enter or update marks")
+        st.caption("Leave a score blank to leave that learner ungraded. Saving replaces only the submitted learners' entries.")
+        edited = st.data_editor(
+            pd.DataFrame(rows),
+            hide_index=True,
+            use_container_width=True,
+            num_rows="fixed",
+            column_order=["Student", "Admission number", "Score", "Feedback"],
+            disabled=["Student", "Admission number", "student_id"],
+            column_config={
+                "Score": st.column_config.NumberColumn(
+                    "Score", min_value=0.0,
+                    max_value=float(selected.get("maximum_score") or 100),
+                    step=0.5, format="%.2f",
+                ),
+                "Feedback": st.column_config.TextColumn("Feedback", max_chars=500),
+                "student_id": None,
+            },
+            key=f'northstar_gradebook_editor_{selected["id"]}',
+        )
+        if st.button("Save gradebook", type="primary", key=f'northstar_save_gradebook_{selected["id"]}'):
+            payload = []
+            for index, row in edited.iterrows():
+                score = row.get("Score")
+                if pd.isna(score):
+                    continue
+                payload.append({
+                    "student": str(rows[index]["student_id"]),
+                    "score": f"{float(score):.2f}",
+                    "feedback": str(row.get("Feedback") or "")[:500],
+                })
+            if not payload:
+                st.error("Enter at least one score before saving.")
+            else:
+                try:
+                    result = api_request("POST", "/api/grades/bulk/", json={
+                        "assessment": str(selected["id"]),
+                        "records": payload,
+                    })
+                    st.success(f'Saved {result.get("saved_count", len(payload))} grade entries.')
+                    st.rerun()
+                except requests.HTTPError as exc:
+                    st.error(f"Gradebook was not saved. Check scores and class membership. ({exc.response.status_code})")
+                except requests.RequestException as exc:
+                    st.error(f"Academic service error: {exc}")
+    else:
+        st.info("This account can review academic results but cannot change marks.")
+        st.dataframe(pd.DataFrame(rows).drop(columns=["student_id"]), use_container_width=True, hide_index=True)
+
+
 def finance_page():
     heading("FINANCE • ACCOUNTS RECEIVABLE", "Fees & finance",
             "Create fee invoices, record payments received by the school and reconcile each learner's outstanding balance.")
