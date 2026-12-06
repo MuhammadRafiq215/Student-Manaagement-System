@@ -2181,7 +2181,7 @@ def communications_page():
                 try:
                     thread = api_request("GET", f'/api/family-messages/?student_id={selected_contact["student_id"]}')
                     for message in thread.get("messages", []):
-                        sender = "You" if str(message.get("sender_id")) == str(st.session_state.get("api_user_id", "")) else message.get("sender_name", "School contact")
+                        sender = message.get("sender_name", "School contact")
                         st.markdown(f'**{html_escape(sender)}** · {str(message.get("created_at", ""))[:16]}')
                         st.write(message.get("message", ""))
                         st.divider()
