@@ -143,17 +143,23 @@ class EmailVerificationAPIView(APIView):
     authentication_classes = []
 
     def get(self, request, token):
+        if _valid_token(token, AccountActionToken.Purpose.EMAIL_VERIFICATION) is None:
+            return _page("Verification link unavailable", "This link is invalid, expired or has already been used.")
+        form = '<form method="post"><button type="submit">Verify my email address</button></form>'
+        return _page("Confirm your email", "Select the button below to activate your Northstar school-owner account.", form=form)
+
+    @transaction.atomic
+    def post(self, request, token):
         record = _valid_token(token, AccountActionToken.Purpose.EMAIL_VERIFICATION)
         if record is None or record.user_id is None:
             return _page("Verification link unavailable", "This link is invalid, expired or has already been used.")
-        with transaction.atomic():
-            record = AccountActionToken.objects.select_for_update().select_related("user").get(pk=record.pk)
-            if record.consumed_at or record.expires_at <= timezone.now():
-                return _page("Verification link unavailable", "This link is invalid, expired or has already been used.")
-            record.user.is_active = True
-            record.user.save(update_fields=["is_active"])
-            record.consumed_at = timezone.now()
-            record.save(update_fields=["consumed_at"])
+        record = AccountActionToken.objects.select_for_update().select_related("user").get(pk=record.pk)
+        if record.consumed_at or record.expires_at <= timezone.now():
+            return _page("Verification link unavailable", "This link is invalid, expired or has already been used.")
+        record.user.is_active = True
+        record.user.save(update_fields=["is_active"])
+        record.consumed_at = timezone.now()
+        record.save(update_fields=["consumed_at"])
         return _page("Email verified", "Your Northstar account is now active. You can return to the school sign-in page.", success=True)
 
 
