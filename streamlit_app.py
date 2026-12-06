@@ -3122,7 +3122,7 @@ def sidebar_navigation(available_pages):
         ("Home", ["Overview"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
         ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
-        ("School operations", ["Fees & Finance", "Library", "Transport", "Events & Calendar"]),
+        ("School operations", ["Fees & Finance", "Library", "Transport", "Inventory", "Procurement", "Visitor Management", "Events & Calendar"]),
         ("Family & community", ["Family Portal", "Communications", "Community Learning Hub"]),
         ("Administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
     ]
