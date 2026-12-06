@@ -10,6 +10,7 @@
 - Django 5.2 LTS + Django REST Framework backend foundation.
 - School and school-membership models, tenant-scoped student records and per-school admission-number uniqueness.
 - Authenticated school listing and student API endpoints.
+- API-backed school operations for admissions, academic years, classes, subjects, timetable, enrollments, attendance, assessments, grades, finance and audit records.
 - Membership verification using `X-School-ID`; student writes restricted to school owners and administrators.
 - Initial Django migration and tenant-boundary API tests.
 - GitHub Actions workflow for Python compilation, Django checks, migration consistency and backend tests.
@@ -20,7 +21,8 @@
 - Streamlit includes Django token sign-in and school registration, school membership selection, and API-backed workflows for the domain features that are implemented. Public preview records remain fictional and session-only.
 - Streamlit now displays a database-aware readiness indicator so configuration, API availability and database connectivity are not confused.
 - The Render API deployment is configured with Neon PostgreSQL; live end-to-end verification of database-backed workflows is still required.
-- Admissions, classes, timetable, attendance registers, assessments, gradebook, fees, guardian portal, communications, audit logs and reporting remain future work.
+- Attendance register now saves a whole class register through one atomic API request, validates the school/class/student scope, records the marking user and writes an audit event. The Streamlit screen reports failure without leaving a partially saved register.
+- Full assessment/gradebook workflows, guardian self-service, richer communications and comprehensive reporting remain future work.
 - The new CI workflow has been added; its first successful run still needs confirmation.
 - Streamlit Community Cloud redeployment and live behavior have not yet been independently verified.
 

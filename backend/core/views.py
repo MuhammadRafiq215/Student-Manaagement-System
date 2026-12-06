@@ -1,10 +1,11 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, connection, transaction
 from django.utils.text import slugify
+from django.utils.dateparse import parse_date
 from rest_framework import status, viewsets
 from django.db import models
 from rest_framework.authtoken.models import Token
@@ -14,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import School, SchoolMembership, Student
+from .models import AttendanceRecord, AuditEvent, ClassEnrollment, School, SchoolClass, SchoolMembership, Student
 from .permissions import HasSchoolMembershipAndRole
 from .serializers import StudentSerializer
 
@@ -265,6 +266,165 @@ class TimetableSlotViewSet(SchoolScopedViewSet):
 class ClassEnrollmentViewSet(SchoolScopedViewSet):
     queryset = ClassEnrollment.objects.select_related("student", "school_class").all()
     serializer_class = ClassEnrollmentSerializer
+
+
+class BulkAttendanceAPIView(APIView):
+    """Save a complete class register as one validated database transaction."""
+
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    write_roles = {
+        SchoolMembership.Role.OWNER,
+        SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.TEACHER,
+    }
+
+    def post(self, request):
+        school_id = request.headers.get("X-School-ID")
+        class_id = request.data.get("school_class")
+        attendance_date = parse_date(str(request.data.get("attendance_date", "")))
+        records = request.data.get("records")
+
+        if not class_id or attendance_date is None:
+            return Response(
+                {"detail": "A valid school_class and attendance_date are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not isinstance(records, list) or not records or len(records) > 500:
+            return Response(
+                {"detail": "Provide between 1 and 500 attendance records."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            UUID(str(class_id))
+        except (ValueError, TypeError, AttributeError):
+            return Response(
+                {"detail": "The selected class identifier is invalid."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        school_class = SchoolClass.objects.filter(
+            pk=class_id, school_id=school_id
+        ).first()
+        if school_class is None:
+            return Response(
+                {"detail": "The selected class does not belong to this school."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        student_ids = []
+        allowed_statuses = set(AttendanceRecord.Status.values)
+        for row in records:
+            if not isinstance(row, dict):
+                return Response(
+                    {"detail": "Each attendance record must be an object."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            student_id = str(row.get("student", "")).strip()
+            attendance_status = row.get("status")
+            if not student_id or attendance_status not in allowed_statuses:
+                return Response(
+                    {"detail": "Each record needs a valid student and attendance status."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            try:
+                UUID(student_id)
+            except (ValueError, TypeError, AttributeError):
+                return Response(
+                    {"detail": "A student identifier is invalid."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            student_ids.append(student_id)
+
+        if len(student_ids) != len(set(student_ids)):
+            return Response(
+                {"detail": "A student can appear only once in a register."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        students = {
+            str(student.pk): student
+            for student in Student.objects.filter(
+                pk__in=student_ids,
+                school_id=school_id,
+                status=Student.Status.ACTIVE,
+            )
+        }
+        if len(students) != len(student_ids):
+            return Response(
+                {"detail": "One or more students are inactive or do not belong to this school."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        enrolled_student_ids = set(
+            ClassEnrollment.objects.filter(
+                school_id=school_id, school_class=school_class, is_active=True
+            ).values_list("student_id", flat=True)
+        )
+        if enrolled_student_ids:
+            roster_student_ids = {str(student_id) for student_id in enrolled_student_ids}
+        else:
+            normalized_grade = str(school_class.grade_level).replace("Grade", "").strip().casefold()
+            normalized_section = str(school_class.section).strip().casefold()
+            roster_student_ids = {
+                str(student.pk)
+                for student in students.values()
+                if str(student.grade).replace("Grade", "").strip().casefold() == normalized_grade
+                and (
+                    not normalized_section
+                    or str(student.section).strip().casefold() == normalized_section
+                )
+            }
+
+        if not set(student_ids).issubset(roster_student_ids):
+            return Response(
+                {"detail": "Every learner must be actively enrolled in this class or match its grade and section."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        conflicting_class = AttendanceRecord.objects.filter(
+            school_id=school_id,
+            student_id__in=student_ids,
+            attendance_date=attendance_date,
+        ).exclude(school_class=school_class).exists()
+        if conflicting_class:
+            return Response(
+                {"detail": "At least one student already has attendance recorded in another class for this date."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        with transaction.atomic():
+            for row in records:
+                student = students[str(row["student"])]
+                AttendanceRecord.objects.update_or_create(
+                    school_id=school_id,
+                    student=student,
+                    attendance_date=attendance_date,
+                    defaults={
+                        "school_class": school_class,
+                        "status": row["status"],
+                        "note": str(row.get("note", ""))[:240],
+                        "marked_by": request.user,
+                    },
+                )
+
+            AuditEvent.objects.create(
+                school_id=school_id,
+                actor=request.user,
+                action="attendance_register_saved",
+                object_type="AttendanceRecord",
+                object_id=attendance_date.isoformat(),
+                details={
+                    "school_class": str(school_class.pk),
+                    "attendance_date": attendance_date.isoformat(),
+                    "record_count": len(records),
+                },
+            )
+
+        return Response(
+            {"status": "saved", "saved_count": len(records)},
+            status=status.HTTP_200_OK,
+        )
 
 
 class AttendanceRecordViewSet(SchoolScopedViewSet):

@@ -806,29 +806,25 @@ def attendance_page():
                 save = st.form_submit_button("Save attendance register", type="primary", disabled=not can_mark)
 
             if save:
-                saved_count = 0
-                failures = []
-                for student_id, chosen in selections.items():
-                    payload = {
-                        "student": student_id,
-                        "school_class": str(selected_class.get("id")),
-                        "attendance_date": register_date.isoformat(),
-                        "status": status_values[status_labels.index(chosen)],
-                    }
-                    previous = existing.get(student_id)
-                    try:
-                        if previous:
-                            api_request("PATCH", f'/api/attendance/{previous["id"]}/', json=payload)
-                        else:
-                            api_request("POST", "/api/attendance/", json=payload)
-                        saved_count += 1
-                    except requests.RequestException as exc:
-                        failures.append(f"{student_id}: {exc}")
-                if saved_count:
-                    st.success(f"Saved attendance for {saved_count} learner(s).")
-                if failures:
-                    st.error(f"{len(failures)} record(s) could not be saved. Check permissions and whether another register already exists.")
-                st.rerun()
+                payload = {
+                    "school_class": str(selected_class.get("id")),
+                    "attendance_date": register_date.isoformat(),
+                    "records": [
+                        {
+                            "student": student_id,
+                            "status": status_values[status_labels.index(chosen)],
+                        }
+                        for student_id, chosen in selections.items()
+                    ],
+                }
+                try:
+                    result = api_request("POST", "/api/attendance/bulk/", json=payload)
+                    st.success(
+                        f'Saved the complete register: {result.get("saved_count", 0)} learner(s).'
+                    )
+                    st.rerun()
+                except (requests.RequestException, RuntimeError) as exc:
+                    st.error(f"The register was not saved. No partial attendance changes were applied. Details: {exc}")
 
             counts = [list(selections.values()).count(label) for label in status_labels]
             cols = st.columns(4)
