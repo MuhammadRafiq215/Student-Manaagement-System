@@ -7,6 +7,20 @@ from .models import School, SchoolMembership, Student
 User = get_user_model()
 
 
+class ServiceHealthTests(APITestCase):
+    def test_liveness_endpoint_is_public(self):
+        response = self.client.get("/health/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "ok")
+        self.assertEqual(response.data["service"], "northstar-api")
+
+    def test_readiness_endpoint_confirms_database_connection(self):
+        response = self.client.get("/ready/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["status"], "ok")
+        self.assertEqual(response.data["database"], "ok")
+
+
 class TenantBoundaryTests(APITestCase):
     def setUp(self):
         cache.clear()
