@@ -1860,9 +1860,8 @@ def main():
         current = st.session_state.active_page
     if current == "Overview" and role in {"teacher", "guardian", "student"}:
         pages[current] = lambda: portal_overview_page(role)
-    st.markdown(f'<div class="topline"><span>Northstar  /  {current}</span><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div>', unsafe_allow_html=True)
     school_label = html_escape(st.session_state.active_school.get("name", "School workspace")) if st.session_state.active_school else "Product preview · fictional records"
-    st.markdown(f'<div class="northstar-masthead"><div><div class="northstar-wordmark"><span>✦</span>NORTHSTAR</div><div class="northstar-tagline">A connected workspace for the whole school</div></div><div class="northstar-school">{school_label}<br><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div></div><div class="topline"><span>Workspace  /  {current}</span><span>School operations</span></div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="topline"><span>WORKSPACE / {current}</span><span>{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div><div class="northstar-masthead"><div><div class="northstar-wordmark"><span>✦</span>NORTHSTAR</div><div class="northstar-tagline">A connected workspace for the whole school</div></div><div class="northstar-school">{school_label}<br><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div></div>', unsafe_allow_html=True)
     try:
         pages[current]()
     except requests.HTTPError as exc:
