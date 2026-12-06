@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from html import escape as html_escape
 from datetime import date, datetime, timedelta
+from uuid import uuid4
 
 import pandas as pd
 import plotly.express as px
