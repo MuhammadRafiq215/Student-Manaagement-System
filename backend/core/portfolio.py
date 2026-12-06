@@ -1,5 +1,3 @@
-from datetime import date
-from decimal import Decimal
 from uuid import UUID
 
 from django.db import IntegrityError, transaction
@@ -101,6 +99,7 @@ def _portfolio_payload(student, school_id):
         assignment = submission.assignment
         entries.append({
             "id": str(row.pk),
+            "submission_id": str(submission.pk),
             "caption": row.caption,
             "created_at": row.created_at.isoformat(),
             "assignment": assignment.title,
@@ -214,9 +213,10 @@ class StudentPortfolioAPIView(APIView):
             if len(caption) > 500:
                 return Response({"caption": "Keep the caption under 500 characters."}, status=400)
             try:
-                item = StudentPortfolioEntry.objects.create(
-                    school_id=school_id, student=student, submission=submission, caption=caption
-                )
+                with transaction.atomic():
+                    item = StudentPortfolioEntry.objects.create(
+                        school_id=school_id, student=student, submission=submission, caption=caption
+                    )
             except IntegrityError:
                 return Response({"detail": "This assignment is already featured in your portfolio."}, status=409)
             action, object_type, object_id = "portfolio_work_featured", "StudentPortfolioEntry", item.pk
