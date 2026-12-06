@@ -1490,19 +1490,20 @@ def report_cards_page():
                         key=f'northstar_principal_comment_{card["id"]}',
                         placeholder="Record the review decision and any required context…",
                     )
-                    if card.get("submitted_by") == st.session_state.api_user:
+                    if not card.get("can_approve", True):
                         st.warning("The account that submitted this report cannot approve its own report card. Sign in with a second authorised administrator.")
-                    if st.button("Approve report card", type="primary", key=f'northstar_approve_{card["id"]}'):
+                    else:
+                        if st.button("Approve report card", type="primary", key=f'northstar_approve_{card["id"]}'):
                         try:
                             api_request("POST", f'/api/official-report-cards/{card["id"]}/transition/', json={
                                 "action": "approve", "principal_comment": principal_comment,
                             })
-                            st.success("Report card approved.")
-                            st.rerun()
-                        except requests.HTTPError as exc:
-                            st.error(exc.response.json().get("detail", "Approval was not accepted."))
-                        except requests.RequestException as exc:
-                            st.error(f"Approval failed: {exc}")
+                                st.success("Report card approved.")
+                                st.rerun()
+                            except requests.HTTPError as exc:
+                                st.error(exc.response.json().get("detail", "Approval was not accepted."))
+                            except requests.RequestException as exc:
+                                st.error(f"Approval failed: {exc}")
                 elif card["status"] == "approved":
                     if st.button("Publish to eligible families", type="primary", key=f'northstar_publish_{card["id"]}'):
                         try:
