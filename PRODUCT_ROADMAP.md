@@ -62,7 +62,8 @@ These references inform feature coverage and workflow design. Northstar should k
 - [x] Student learning dashboard with linked attendance, published report cards and active class enrolments
 - [x] Assignments, written submissions, teacher grading and feedback
 - [x] Assignment rubrics with criterion-level scores and feedback; late submissions visibly flagged
-- [x] Student Learning Portfolio v1: student-curated graded work, rubric feedback, learning reflections, goals, published report-card highlights and a chronological timeline\n- [ ] Secure private file attachments with provider-backed storage and access controls
+- [x] Student Learning Portfolio v1: student-curated graded work, rubric feedback, learning reflections, goals, published report-card highlights and a chronological timeline
+- [ ] Secure private file attachments with provider-backed storage and access controls
 - [ ] REST API and installable PWA/mobile-friendly experience
 
 ## Definition of done
