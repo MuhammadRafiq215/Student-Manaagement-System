@@ -54,6 +54,8 @@ MODULES = [
     ("Attendance","✓","Daily registers","teal"),
     ("Exams & Gradebook","✏️","Assessment & results","pink"),
     ("Report Cards","📄","Learner progress summaries","blue"),
+    ("Learning Space","✦","Student learning dashboard","violet"),
+    ("Assignments & Homework","✎","Tasks, submissions & feedback","teal"),
     ("Fees & Finance","💳","Billing & collections","amber"),
     ("Library","📖","Books & circulation","blue"),
     ("Transport","🚌","Routes & vehicles","teal"),
@@ -474,7 +476,7 @@ def render_login():
                 st.markdown(f'<div class="panel" style="min-height:112px;margin-bottom:10px"><b>{title}</b><div class="small-muted" style="margin-top:7px">{desc}</div></div>', unsafe_allow_html=True)
     with right:
         st.markdown('<div class="panel" style="padding:1.25rem">', unsafe_allow_html=True)
-        sign_in_tab, sign_up_tab = st.tabs(["Sign in", "Create a school"])
+        sign_in_tab, sign_up_tab, forgot_tab = st.tabs(["Sign in", "Create a school", "Forgot password"])
         with sign_in_tab:
             st.markdown("### Sign in to your workspace")
             with st.form("northstar_login"):
@@ -532,21 +534,53 @@ def render_login():
                                 errors = response.json()
                                 messages = [str(message) for value in errors.values() for message in (value if isinstance(value, list) else [value])]
                                 st.error("Please review the registration details: " + " ".join(messages))
+                            elif response.status_code == 202:
+                                st.success(response.json().get("detail", "Check your email to verify your address and activate the school-owner account."))
                             else:
                                 response.raise_for_status()
-                                data = response.json()
-                                st.session_state.api_token = data["token"]
-                                st.session_state.api_user = data["username"]
-                                schools_response = requests.get(f"{API_BASE}/api/schools/", headers={"Authorization": f"Token {st.session_state.api_token}"}, timeout=15)
-                                schools_response.raise_for_status()
-                                st.session_state.api_schools = schools_response.json()
-                                st.session_state.active_school = st.session_state.api_schools[0]
-                                st.success("Your school workspace has been created.")
-                                st.rerun()
+                                st.error("The registration service returned an unexpected response.")
                         except requests.RequestException:
-                            st.error("We could not complete registration. Please try again shortly.")
-                        except (KeyError, ValueError, IndexError):
+                            st.error("We could not complete registration. Check that email delivery is configured for this school service, then try again.")
+                        except (KeyError, ValueError):
                             st.error("The account service returned an unexpected registration response.")
+        with forgot_tab:
+            st.markdown("### Reset your password")
+            st.caption("Enter the email address associated with your Northstar account. If it matches an active account, a one-time reset link will be sent.")
+            with st.form("northstar_password_reset_request"):
+                reset_email = st.text_input("Account email address", placeholder="you@school.edu")
+                request_reset = st.form_submit_button("Send password reset link", type="primary", use_container_width=True)
+                if request_reset:
+                    if not API_BASE or not reset_email.strip():
+                        st.error("Enter your account email and make sure the school service is connected.")
+                    else:
+                        try:
+                            result = requests.post(
+                                f"{API_BASE}/api/account/password-reset/request/",
+                                json={"email": reset_email.strip()},
+                                timeout=15,
+                            )
+                            result.raise_for_status()
+                            st.success(result.json().get("detail", "If an active account matches that email, instructions will be sent."))
+                        except requests.RequestException:
+                            st.error("We could not process the request right now. Please try again shortly.")
+            st.markdown("#### Resend school-account verification")
+            with st.form("northstar_verification_resend"):
+                verify_email = st.text_input("Unverified account email", placeholder="you@school.edu")
+                resend = st.form_submit_button("Resend verification link", use_container_width=True)
+                if resend:
+                    if not API_BASE or not verify_email.strip():
+                        st.error("Enter your account email and make sure the school service is connected.")
+                    else:
+                        try:
+                            result = requests.post(
+                                f"{API_BASE}/api/account/verification/resend/",
+                                json={"email": verify_email.strip()},
+                                timeout=15,
+                            )
+                            result.raise_for_status()
+                            st.success(result.json().get("detail", "If an unverified account matches that email, a new verification link will be sent."))
+                        except requests.RequestException:
+                            st.error("We could not process the request right now. Please try again shortly.")
         st.markdown('</div>', unsafe_allow_html=True)
     st.caption("Your password is sent to the school identity service over HTTPS and is not stored in the Streamlit session.")
 def overview_page():
@@ -627,6 +661,27 @@ def students_page():
         visible=[c for c in ["id","name","admission_number","grade","section","email","status","attendance","average"] if c in filtered.columns]
         st.dataframe(filtered[visible],use_container_width=True,hide_index=True)
     st.download_button("Download filtered CSV",filtered.to_csv(index=False).encode("utf-8"),"northstar-students.csv","text/csv")
+    if live and not df.empty and "record_id" in df.columns:
+        with st.expander("✉ Invite a student to create a secure Northstar account", expanded=False):
+            invite_rows = df[df["record_id"].notna()].copy()
+            invite_options = {
+                f'{row.get("first_name", "")} {row.get("last_name", "")} · {row.get("admission_number", "")}': str(row["record_id"])
+                for _, row in invite_rows.iterrows()
+            }
+            if invite_options:
+                chosen_student = st.selectbox("Student record", list(invite_options), key="student_invite_choice")
+                st.caption("The invitation is sent only to the email already recorded on the selected student profile. The student creates their own username and password through a one-time link.")
+                if st.button("Send student invitation", type="primary", key="send_student_invitation"):
+                    try:
+                        result = api_request("POST", f'/api/students/{invite_options[chosen_student]}/invite/', json={})
+                        st.success(result.get("detail", "Invitation sent."))
+                    except requests.HTTPError as exc:
+                        st.error(f"Invitation was not sent. Check the student's email and school email configuration. ({exc.response.status_code})")
+                    except (requests.RequestException, RuntimeError) as exc:
+                        st.error(str(exc))
+            else:
+                st.info("No student records are available to invite.")
+
     with st.expander("＋ Register a student",expanded=False):
         with st.form("register_student"):
             a,b,c=st.columns(3)
@@ -2088,7 +2143,6 @@ def communications_page():
     st.caption(f"{len(records)} announcement(s) available in this school workspace")
     if not records:
         st.info("There are no announcements available for your role yet.")
-        return
 
     audience_labels = {
         "all_school": "Everyone",
@@ -2115,6 +2169,59 @@ def communications_page():
             st.write(notice.get("message", ""))
             if notice.get("expires_at"):
                 st.caption(f"Available until {str(notice['expires_at'])[:10]}")
+
+
+    if role in {"teacher", "guardian"}:
+        st.markdown("")
+        panel_title("Private parent–teacher messages", "Only linked guardians and teachers assigned to the child's enrolled classes can message each other.")
+        try:
+            message_data = api_request("GET", "/api/family-messages/")
+            contacts = message_data.get("contacts", [])
+        except (requests.RequestException, RuntimeError) as exc:
+            contacts = []
+            st.warning(f"Private messages are temporarily unavailable: {exc}")
+        if not contacts:
+            st.info("No verified parent–teacher messaging relationships are available for this account yet.")
+        else:
+            student_options = {
+                f'{item.get("student_name", "Student")} · {item.get("student_id", "")[:8]}': item
+                for item in contacts
+            }
+            selected_student_label = st.selectbox("Student", list(student_options), key="family_message_student")
+            selected_contact = student_options[selected_student_label]
+            counterpart_options = {
+                f'{person.get("name", "School contact")} · {person.get("role", "").title()} · {person.get("id", "")[:8]}': person
+                for person in selected_contact.get("counterparts", [])
+            }
+            if not counterpart_options:
+                st.info("There is no eligible linked contact for this student yet.")
+            else:
+                try:
+                    thread = api_request("GET", f'/api/family-messages/?student_id={selected_contact["student_id"]}')
+                    for message in thread.get("messages", []):
+                        sender = message.get("sender_name", "School contact")
+                        st.markdown(f'**{html_escape(sender)}** · {str(message.get("created_at", ""))[:16]}')
+                        st.write(message.get("message", ""))
+                        st.divider()
+                except (requests.RequestException, RuntimeError):
+                    st.caption("The message thread could not be loaded.")
+                with st.form("send_private_family_message"):
+                    recipient_label = st.selectbox("Send to", list(counterpart_options))
+                    body = st.text_area("Message", max_chars=5000, height=120)
+                    send_message = st.form_submit_button("Send private message", type="primary")
+                    if send_message:
+                        try:
+                            result = api_request("POST", "/api/family-messages/", json={
+                                "student_id": selected_contact["student_id"],
+                                "recipient_id": counterpart_options[recipient_label]["id"],
+                                "message": body,
+                            })
+                            st.success("Your message has been sent.")
+                            st.rerun()
+                        except requests.HTTPError as exc:
+                            st.error(f"The message was not sent. Check the verified family and teacher relationship. ({exc.response.status_code})")
+                        except (requests.RequestException, RuntimeError) as exc:
+                            st.error(str(exc))
 
 
 def community_hub_page():
@@ -2308,6 +2415,195 @@ def generic_module(name):
                 st.rerun()
 
 
+
+def student_learning_page():
+    heading("STUDENT EXPERIENCE • LEARNING SPACE", "Your learning, all in one place",
+            "A private view of your enrolled classes, attendance, published results and homework.")
+    try:
+        data = api_request("GET", "/api/student-portal/")
+    except (requests.RequestException, RuntimeError) as exc:
+        st.error(f"Your student workspace could not be loaded: {exc}")
+        return
+    student = data.get("student", {})
+    attendance = data.get("attendance", {})
+    classes = data.get("classes", [])
+    assignments = data.get("assignments", [])
+    reports = data.get("report_cards", [])
+    st.markdown(f'**{html_escape(student.get("name", "Student"))}** · {html_escape(student.get("admission_number", ""))} · {html_escape(student.get("grade", ""))} {html_escape(student.get("section", ""))}')
+    cols = st.columns(4)
+    with cols[0]: metric_card("My classes", str(len(classes)), "Active enrolments", "▦")
+    with cols[1]: metric_card("Attendance", f'{attendance.get("attendance_rate"):.1f}%' if attendance.get("attendance_rate") is not None else "—", "Present or late", "◷")
+    with cols[2]: metric_card("Assignments", str(len(assignments)), "Published learning tasks", "✎")
+    with cols[3]: metric_card("Report cards", str(len(reports)), "Official published results", "▤")
+    st.markdown("")
+    left, right = st.columns([1, 1], gap="large")
+    with left:
+        panel_title("My classes")
+        if classes:
+            for item in classes:
+                st.markdown(f'<div class="module-card module-violet" style="margin-bottom:9px"><b>{html_escape(item.get("name", "Class"))}</b><div class="small-muted">Active enrolment</div></div>', unsafe_allow_html=True)
+        else:
+            st.info("Your school has not added an active class enrolment yet.")
+        panel_title("Recent attendance")
+        recent = attendance.get("recent", [])
+        if recent:
+            st.dataframe(pd.DataFrame([{"Date": row.get("date"), "Status": str(row.get("status", "")).title()} for row in recent]), use_container_width=True, hide_index=True)
+        else:
+            st.caption("No attendance entries have been recorded yet.")
+    with right:
+        panel_title("Upcoming and recent homework")
+        if assignments:
+            for item in assignments[:6]:
+                submission = item.get("submission") or {}
+                st.markdown(f'**{html_escape(item.get("title", "Assignment"))}** · {html_escape(item.get("subject", ""))}')
+                st.caption(f'{item.get("class_name", "")} · Due: {item.get("due_at") or "Not specified"} · Submission: {submission.get("status", "Not submitted")}')
+                if submission.get("feedback"):
+                    st.info(f'Teacher feedback: {submission["feedback"]}')
+        else:
+            st.info("Your teachers have not published any assignments yet.")
+    st.markdown("")
+    panel_title("Published report cards")
+    if reports:
+        for report in reports:
+            with st.expander(f'{report.get("period", "Academic period")} · {report.get("class_name", "Class")}', expanded=False):
+                a, b = st.columns(2)
+                with a: metric_card("Overall percentage", f'{report.get("overall_percentage") or "—"}%', "Official published result", "↗")
+                with b: metric_card("Overall grade", report.get("overall_grade") or "—", "School grading scale", "A")
+                subjects = report.get("subjects", [])
+                if subjects:
+                    st.dataframe(pd.DataFrame([{"Subject": x.get("subject"), "Percentage": x.get("percentage"), "Grade": x.get("grade"), "Teacher feedback": x.get("teacher_comment")} for x in subjects]), use_container_width=True, hide_index=True)
+                if report.get("teacher_comment"): st.write("Teacher:", report["teacher_comment"])
+                if report.get("principal_comment"): st.write("Principal:", report["principal_comment"])
+    else:
+        st.info("Your official report cards will appear here after the school publishes them.")
+
+
+def assignments_page():
+    role = st.session_state.active_school.get("role", "") if st.session_state.active_school else ""
+    heading("ACADEMIC CENTRE • HOMEWORK", "Assignments & homework",
+            "Publish learning tasks, collect student work and return meaningful teacher feedback.")
+    if role == "student":
+        try:
+            assignments = api_records("/api/assignments/")
+        except (requests.RequestException, RuntimeError) as exc:
+            st.error(f"Assignments could not be loaded: {exc}")
+            return
+        if not assignments:
+            st.info("No published assignments are available for your enrolled classes.")
+            return
+        for item in assignments:
+            submission = item.get("submission") or {}
+            with st.expander(f'{item.get("title", "Assignment")} · {item.get("subject", "")}', expanded=False):
+                st.caption(f'{item.get("class_name", "")} · Due: {item.get("due_at") or "Not specified"} · Maximum score: {item.get("maximum_score", "100")}')
+                st.write(item.get("instructions") or "No additional instructions.")
+                if submission:
+                    st.markdown(f'**Submission status:** {submission.get("status", "submitted").title()}')
+                    if submission.get("score") is not None:
+                        st.metric("Your score", f'{submission["score"]} / {item.get("maximum_score", "100")}')
+                    if submission.get("feedback"):
+                        st.info(f'Teacher feedback: {submission["feedback"]}')
+                if item.get("status") == "published" and submission.get("status") != "graded":
+                    with st.form(f'student_submission_{item["id"]}'):
+                        response_text = st.text_area("Your written response", value=submission.get("response_text", ""), height=180, max_chars=20000)
+                        submit_work = st.form_submit_button("Submit work", type="primary")
+                        if submit_work:
+                            try:
+                                result = api_request("POST", f'/api/assignments/{item["id"]}/submissions/', json={"response_text": response_text})
+                                st.success("Your work has been submitted.")
+                                st.rerun()
+                            except requests.HTTPError as exc:
+                                st.error(f"Submission was not accepted. ({exc.response.status_code})")
+                            except (requests.RequestException, RuntimeError) as exc:
+                                st.error(str(exc))
+        st.caption("This first release supports written responses. File attachments and richer rubric-based marking are planned separately.")
+        return
+
+    if role not in {"owner", "admin", "teacher"}:
+        st.warning("Your account does not have assignment-management access.")
+        return
+    try:
+        class_subjects = api_records("/api/class-subjects/")
+        classes = {str(row["id"]): row.get("name", "Class") for row in api_records("/api/classes/")}
+        subjects = {str(row["id"]): row.get("name", "Subject") for row in api_records("/api/subjects/")}
+        assignments = api_records("/api/assignments/")
+    except (requests.RequestException, RuntimeError) as exc:
+        st.error(f"Academic setup could not be loaded: {exc}")
+        return
+    subject_options = {}
+    for row in class_subjects:
+        class_id = str(row.get("school_class", ""))
+        subject_id = str(row.get("subject", ""))
+        label = f'{classes.get(class_id, class_id[:8])} · {subjects.get(subject_id, subject_id[:8])}'
+        subject_options[label] = str(row["id"])
+    if role in {"owner", "admin", "teacher"}:
+        with st.expander("＋ Create an assignment", expanded=not assignments):
+            if not subject_options:
+                st.info("Create a class and assign subjects before creating homework.")
+            else:
+                with st.form("create_assignment"):
+                    chosen_subject = st.selectbox("Class and subject", list(subject_options))
+                    title = st.text_input("Assignment title")
+                    instructions = st.text_area("Instructions", height=110)
+                    maximum = st.number_input("Maximum score", min_value=1.0, max_value=100000.0, value=100.0, step=1.0)
+                    due = st.date_input("Due date", value=date.today() + timedelta(days=7))
+                    publish = st.checkbox("Publish immediately", value=True)
+                    create = st.form_submit_button("Create assignment", type="primary")
+                    if create:
+                        try:
+                            result = api_request("POST", "/api/assignments/", json={
+                                "class_subject": subject_options[chosen_subject],
+                                "title": title, "instructions": instructions,
+                                "maximum_score": str(maximum),
+                                "due_at": datetime.combine(due, datetime.max.time()).isoformat(),
+                                "status": "published" if publish else "draft",
+                            })
+                            st.success("Assignment created.")
+                            st.rerun()
+                        except requests.HTTPError as exc:
+                            st.error(f"The assignment could not be created. Check that you teach the selected subject. ({exc.response.status_code})")
+                        except (requests.RequestException, RuntimeError) as exc:
+                            st.error(str(exc))
+    panel_title("Assignments in this school workspace")
+    if not assignments:
+        st.info("No assignments have been created yet.")
+    for item in assignments:
+        with st.expander(f'{item.get("title", "Assignment")} · {item.get("class_name", "")} · {item.get("subject", "")}', expanded=False):
+            st.caption(f'Status: {item.get("status", "draft")} · Due: {item.get("due_at") or "Not specified"} · Maximum: {item.get("maximum_score")}')
+            st.write(item.get("instructions") or "No additional instructions.")
+            if item.get("status") == "draft":
+                if st.button("Publish assignment", key=f'publish_assignment_{item["id"]}'):
+                    try:
+                        api_request("PATCH", f'/api/assignments/{item["id"]}/', json={"status": "published"})
+                        st.success("Assignment published.")
+                        st.rerun()
+                    except (requests.RequestException, RuntimeError) as exc:
+                        st.error(str(exc))
+            try:
+                submissions = api_records(f'/api/assignments/{item["id"]}/submissions/')
+            except (requests.RequestException, RuntimeError):
+                submissions = []
+            st.markdown(f'**Submissions received: {len(submissions)}**')
+            for submission in submissions:
+                with st.container(border=True):
+                    st.write(submission.get("response_text", ""))
+                    if submission.get("score") is not None:
+                        st.metric("Score", f'{submission["score"]} / {item.get("maximum_score")}')
+                    with st.form(f'grade_submission_{submission["id"]}'):
+                        score = st.number_input("Score", min_value=0.0, max_value=float(item.get("maximum_score") or 100), value=float(submission.get("score") or 0), step=1.0, key=f'score_{submission["id"]}')
+                        feedback = st.text_area("Teacher feedback", value=submission.get("feedback", ""), key=f'feedback_{submission["id"]}')
+                        grade = st.form_submit_button("Save feedback and grade", type="primary")
+                        if grade:
+                            try:
+                                api_request("POST", f'/api/assignments/{item["id"]}/submissions/{submission["id"]}/grade/', json={"score": str(score), "feedback": feedback})
+                                st.success("Feedback and grade saved.")
+                                st.rerun()
+                            except requests.HTTPError as exc:
+                                st.error(f"The grade was not saved. ({exc.response.status_code})")
+                            except (requests.RequestException, RuntimeError) as exc:
+                                st.error(str(exc))
+
+
+
 def set_active_page(page_name):
     st.session_state.active_page = page_name
 
@@ -2315,13 +2611,13 @@ def set_active_page(page_name):
 def role_workspace(role):
     """Keep the interface focused on each membership role; API permissions remain authoritative."""
     all_pages = [item[0] for item in MODULES]
-    school_admin_pages = [page for page in all_pages if page != "Family Portal"]
+    school_admin_pages = [page for page in all_pages if page not in {"Family Portal", "Learning Space"}]
     access = {
         "owner": school_admin_pages,
         "admin": school_admin_pages,
-        "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
+        "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
         "guardian": ["Overview", "Family Portal", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
-        "student": ["Overview", "Communications", "Community Learning Hub", "Events & Calendar"],
+        "student": ["Overview", "Learning Space", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
     }
     return access.get(role, ["Overview"])
 
@@ -2333,6 +2629,9 @@ def portal_overview_page(role):
         "student": ("Your learning space", "A focused home for school life, communication and learning."),
     }
     title, subtitle = role_titles.get(role, ("Your Northstar workspace", "Welcome to your school community."))
+    if role == "student":
+        student_learning_page()
+        return
     heading("NORTHSTAR • PERSONAL WORKSPACE", title, subtitle)
     if role == "teacher":
         try:
@@ -2379,7 +2678,7 @@ def sidebar_navigation(available_pages):
         ("Account & access", ["Sign in / Create school"]),
         ("Workspace", ["Overview"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
-        ("Academic centre", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards"]),
+        ("Academic centre", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
         ("School operations", ["Fees & Finance", "Library", "Transport", "Events & Calendar"]),
         ("Family & community", ["Family Portal", "Communications", "Community Learning Hub"]),
         ("Insights & administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
@@ -2427,6 +2726,8 @@ def main():
         "Attendance": attendance_page,
         "Exams & Gradebook": gradebook_page,
         "Report Cards": report_cards_page,
+        "Learning Space": student_learning_page,
+        "Assignments & Homework": assignments_page,
         "Fees & Finance": finance_page,
         "Library": lambda: generic_module("Library"),
         "Transport": lambda: generic_module("Transport"),
