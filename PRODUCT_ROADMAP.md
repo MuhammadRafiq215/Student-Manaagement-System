@@ -1,59 +1,53 @@
 # Product roadmap — Northstar School OS
 
-This roadmap uses common workflows documented by established school platforms as reference points. It is an original product plan, not a copy of another vendor's interface or code.
-
 ## Product principles
 
-1. One canonical student profile should connect admissions, academics, attendance, billing, communication and reporting.
-2. Every workspace should be role-specific: school leadership, administrators, teachers, students and parents/guardians.
-3. Put high-priority tasks and exceptions first; keep routine records searchable and exportable.
-4. Use consistent page structure, accessible contrast, clear status labels, useful empty states and responsive layouts.
-5. Protect student information by default: least-privilege permissions, audit trails, secure sessions and minimal data exposure.
+1. One canonical student profile connects admissions, academics, attendance, billing, communication and reporting.
+2. Role-specific workspaces serve school leadership, administrators, teachers, students and parents/guardians.
+3. High-priority tasks and exceptions come first; records remain searchable and exportable.
+4. Use accessible contrast, clear status labels, useful empty states and responsive layouts.
+5. Protect student information through least-privilege permissions, audit trails and minimal data exposure.
 
-## Reference patterns
+## Delivery plan
 
-- **OpenEduCat:** broad school operations across admissions, SIS, attendance, gradebook, exams, timetable, fees, library, transport and parent communication.
-- **Toddle:** connected teaching and learning workflows, including curriculum planning, assessments, portfolios, report cards, family communication, behavior/wellbeing and analytics.
-- **PowerSchool:** student and family portals centered on schedules, attendance, grades, assignment details, bulletins and teacher communication.
+### Platform foundation
+- [x] Streamlit workspace with fictional preview records and role-focused navigation
+- [x] Django 5.2 LTS + DRF backend and token authentication
+- [x] Multi-school membership and tenant-scoped API foundation
+- [x] Student record archival instead of permanent API deletion
+- [x] Login throttling with Redis cache support
+- [x] School signup and owner membership creation
+- [x] Admissions, guardians, staff, academic years and school-class models/API
+- [x] Subjects, class-subject teacher assignments, timetable slots and enrolments
+- [x] Attendance, assessments, grade entries, fees, notifications and audit-event API foundations
+- [x] Teacher academic querysets and writes restricted to assigned classes/subjects
+- [ ] Student account-to-profile and verified guardian account relationship workflow
+- [ ] Authenticated invitation, membership lifecycle and token revocation
+- [ ] Streamlit integration against a verified deployed API
 
-These references inform feature coverage and workflow design. Northstar should keep its own information architecture, visual identity and implementation.
+### Core school operations
+- [ ] Complete admissions-to-enrolment workflow
+- [ ] Timetable conflict validation for rooms, classes and teachers
+- [ ] Attendance register workflow with absence follow-up
+- [ ] Assignments, assessment scheduling, gradebook and report cards
+- [ ] Student and guardian portals backed by verified identity relationships
 
-## Delivery phases
-
-### Phase 1 — Product foundation
-- [x] Streamlit showcase shell and role-preview navigation
-- [x] Dashboard, student directory, attendance and academic overview
-- [x] Fictional demo records, filters and CSV export
-- [ ] Modular page files and shared service/data-access layer
-- [ ] Automated tests and continuous integration
-
-### Phase 2 — Core school operations
-- [ ] Secure authentication and account lifecycle
-- [ ] RBAC for administrator, teacher, student and parent/guardian
-- [ ] Admissions, enrolment and student profiles
-- [ ] Classes, sections, subjects, academic years and timetables
-- [ ] Attendance registers and absence notifications
-- [ ] Assignments, assessments, gradebook and report cards
-
-### Phase 3 — Administration and community
+### Administration and community
 - [ ] Fee plans, invoices, scholarships and payment reconciliation
-- [ ] Parent/guardian portal and student-family relationships
 - [ ] Announcements, calendar, messaging and notification preferences
 - [ ] Library, transport, inventory and document management
-- [ ] Behavior, wellbeing and safeguarding workflows with strict access controls
+- [ ] Audit history, retention controls and configurable reports
 
-### Phase 4 — Intelligence and production readiness
-- [ ] Leadership analytics and configurable reports
-- [ ] Data import/export, validation and audit history
-- [ ] Database migrations, backups, restore drills and retention policies
+### Production readiness
+- [ ] PostgreSQL operations, backups and restore drills
+- [ ] Token expiry/revocation, MFA, monitoring and independent security review
 - [ ] Accessibility, localization and mobile-responsive review
-- [ ] Security review, performance testing and deployment monitoring
-- [ ] REST API and installable PWA/mobile-friendly experience
+- [ ] Performance testing and deployment monitoring
 
 ## Definition of done
 
-A feature is not complete merely because it appears on screen. It needs validated inputs, permission checks, useful error and empty states, persistence where appropriate, tests, documentation and an audit trail where sensitive records are changed.
+A feature is complete only when it has validated inputs, server-side permission checks, useful error/empty states, persistence where appropriate, tests, documentation and an audit trail for sensitive changes.
 
 ## Current limitations
 
-The current Streamlit app is a demo prototype. Its role selector is not access control, sample data is fictional, and session edits are not persisted. Do not use it with real student data until the production controls above are implemented.
+The Streamlit preview still includes fictional/session-only data and its role navigation is not authentication. The API's live deployment and Streamlit integration are not verified. Teacher access is assignment-scoped for class, class-subject, timetable, enrolment, attendance, assessment and grade endpoints; broader teacher-visible endpoints still require review. Guardian/student self-service identity linking is not complete. Do not use real student information until production controls and independent security review are complete.
