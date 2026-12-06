@@ -497,6 +497,19 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 [data-testid="stSidebar"] .stTextInput input{min-height:2.55rem;font-size:.82rem;background:#f7f8fc;border-color:#e4e9f2}
 [data-testid="stSidebar"] .sidebar-section{margin:.85rem .25rem .28rem}
 [data-testid="stSidebar"] .stButton>button{min-height:2.42rem;padding:.42rem .65rem;font-size:.81rem}
+
+/* High-contrast school identity and navigation */
+[data-testid="stSidebar"] .preview-banner{display:flex!important;align-items:center!important;gap:.8rem!important;padding:1rem!important;margin:.7rem 0 1rem!important;border-radius:14px!important;background:linear-gradient(115deg,#344b83 0%,#405a9a 52%,#176f78 100%)!important;border:1px solid rgba(220,235,255,.28)!important;box-shadow:0 8px 22px rgba(9,24,55,.2)!important;color:#fff!important}
+[data-testid="stSidebar"] .preview-banner *{color:#fff!important;opacity:1!important}
+[data-testid="stSidebar"] .preview-banner b{display:block!important;font-size:.88rem!important;font-weight:800!important;line-height:1.35!important}
+[data-testid="stSidebar"] .preview-banner small{display:block!important;margin-top:.22rem!important;font-size:.73rem!important;line-height:1.45!important;color:#e4edff!important}
+[data-testid="stSidebar"] .preview-dot{width:.65rem!important;height:.65rem!important;flex:0 0 .65rem!important;border-radius:50%!important;background:#79e0c7!important;box-shadow:0 0 0 5px rgba(121,224,199,.16)!important}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"],[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p{color:#d2dcef!important;font-size:.74rem!important}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input{background:#eaf0fb!important;color:#243653!important;border:1px solid #cbd7ec!important;border-radius:11px!important;min-height:2.75rem!important;font-weight:600!important}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder{color:#64738f!important;opacity:1!important}
+[data-testid="stSidebar"] [data-testid="stTextInput"] label{color:#dce6fa!important}
+.northstar-masthead{background:linear-gradient(110deg,#eaf0ff 0%,#f1edff 48%,#e4f7f2 100%)!important;border:1px solid #d9e3f2!important}
+.northstar-tagline{color:#52627e!important;font-weight:600!important}.northstar-school{color:#34445f!important}.role-pill{background:#e1eaff!important;color:#3d54b5!important}
 </style>
 """, unsafe_allow_html=True)
 
@@ -2528,7 +2541,7 @@ def generic_module(name):
         "Facilities": "Track rooms, campus assets, maintenance requests and safety inspections.",
         "Settings": "Manage the school's identity, academic calendar, user access and preferences.",
     }.get(name, "Manage your school's operational workspace."))
-    st.markdown('<div class="preview-banner"><span class="preview-dot"></span><span><b>Workspace design preview</b><small>Illustrative records · not connected to a live operational database yet</small></span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="preview-banner"><span class="preview-dot"></span><span><b>School operations</b><small>Tools for the people and places that make learning possible.</small></span></div>', unsafe_allow_html=True)
 
     if name == "Library":
         books = [
@@ -3217,8 +3230,7 @@ def main():
                 st.session_state.active_page = "Overview"
                 st.rerun()
         else:
-            st.caption("Preview actions are temporary and do not write to a school database.")
-            st.caption("Sign in when your institution's Django service is connected.")
+            st.caption("Explore the school workspaces and see how each team can work together.")
 
     if st.session_state.api_token:
         role = st.session_state.active_school.get("role", role)
@@ -3230,8 +3242,8 @@ def main():
         current = st.session_state.active_page
     if current == "Overview" and role in {"teacher", "guardian", "student"}:
         pages[current] = lambda: portal_overview_page(role)
-    school_label = html_escape(st.session_state.active_school.get("name", "School workspace")) if st.session_state.active_school else "Product preview · fictional records"
-    st.markdown(f'<div class="topline"><span>WORKSPACE / {current}</span><span>{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div><div class="northstar-masthead"><div><div class="northstar-wordmark"><span>✦</span>NORTHSTAR</div><div class="northstar-tagline">A connected workspace for the whole school</div></div><div class="northstar-school">{school_label}<br><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div></div>', unsafe_allow_html=True)
+    school_label = html_escape(st.session_state.active_school.get("name", "School workspace")) if st.session_state.active_school else "Your school, connected"
+    st.markdown(f'<div class="topline"><span>WORKSPACE / {current}</span><span>{role.replace("_"," ").title() if role != "visitor" else "School community"}</span></div><div class="northstar-masthead"><div><div class="northstar-wordmark"><span>✦</span>NORTHSTAR</div><div class="northstar-tagline">A connected workspace for the whole school</div></div><div class="northstar-school">{school_label}<br><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div></div>', unsafe_allow_html=True)
     try:
         pages[current]()
     except requests.HTTPError as exc:
