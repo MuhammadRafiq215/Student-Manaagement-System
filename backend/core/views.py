@@ -6,16 +6,17 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError, connection, transaction
 from django.utils.text import slugify
 from django.utils.dateparse import parse_date
+from django.utils import timezone
 from rest_framework import status, viewsets
 from django.db import models
 from rest_framework.authtoken.models import Token
-from rest_framework.exceptions import MethodNotAllowed
+from rest_framework.exceptions import MethodNotAllowed, ValidationError as DRFValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import AttendanceRecord, AuditEvent, ClassEnrollment, School, SchoolClass, SchoolMembership, Student
+from .models import AttendanceRecord, AuditEvent, ClassEnrollment, School, SchoolClass, SchoolMembership, SchoolAnnouncement, Student
 from .permissions import HasSchoolMembershipAndRole
 from .serializers import StudentSerializer
 
@@ -172,7 +173,7 @@ from .models import (
     AcademicYear, AdmissionApplication, Assessment, AttendanceRecord,
     AuditEvent, ClassEnrollment, ClassSubject, FeeInvoice, FeePayment,
     GradeEntry, Guardian, SchoolClass, SchoolNotification, StaffProfile,
-    StudentGuardian, Subject, TimetableSlot,
+    StudentGuardian, Subject, TimetableSlot, SchoolAnnouncement,
 )
 from .serializers import (
     AcademicYearSerializer, AdmissionApplicationSerializer, AssessmentSerializer,
@@ -180,7 +181,7 @@ from .serializers import (
     ClassSubjectSerializer, FeeInvoiceSerializer, FeePaymentSerializer,
     GradeEntrySerializer, GuardianSerializer, SchoolClassSerializer,
     SchoolNotificationSerializer, StaffProfileSerializer, StudentGuardianSerializer,
-    SubjectSerializer, TimetableSlotSerializer,
+    SubjectSerializer, TimetableSlotSerializer, SchoolAnnouncementSerializer,
 )
 
 
@@ -221,6 +222,94 @@ class SchoolScopedViewSet(viewsets.ModelViewSet):
             school=instance.school, actor=self.request.user, action="updated",
             object_type=instance.__class__.__name__, object_id=str(instance.pk),
         )
+
+
+class SchoolAnnouncementViewSet(SchoolScopedViewSet):
+    queryset = SchoolAnnouncement.objects.select_related("created_by", "published_by").all()
+    serializer_class = SchoolAnnouncementSerializer
+    read_roles = {
+        SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.TEACHER, SchoolMembership.Role.STUDENT,
+        SchoolMembership.Role.GUARDIAN,
+    }
+    write_roles = {
+        SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.TEACHER,
+    }
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        school_id = self.request.headers.get("X-School-ID")
+        role = SchoolMembership.objects.filter(
+            user=self.request.user, school_id=school_id,
+            is_active=True, school__is_active=True,
+        ).values_list("role", flat=True).first()
+        if role in {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}:
+            return queryset
+        if role == SchoolMembership.Role.TEACHER:
+            return queryset.filter(
+                models.Q(status=SchoolAnnouncement.Status.PUBLISHED,
+                         audience__in=[SchoolAnnouncement.Audience.ALL_SCHOOL,
+                                       SchoolAnnouncement.Audience.TEACHERS])
+                | models.Q(status=SchoolAnnouncement.Status.DRAFT, created_by=self.request.user)
+            )
+        audience = (
+            SchoolAnnouncement.Audience.STUDENTS
+            if role == SchoolMembership.Role.STUDENT
+            else SchoolAnnouncement.Audience.PARENTS_GUARDIANS
+        )
+        return queryset.filter(
+            status=SchoolAnnouncement.Status.PUBLISHED,
+            published_at__lte=timezone.now(),
+            audience__in=[SchoolAnnouncement.Audience.ALL_SCHOOL, audience],
+        ).filter(models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now()))
+
+    def perform_create(self, serializer):
+        school = self.get_school()
+        role = SchoolMembership.objects.get(
+            user=self.request.user, school=school, is_active=True
+        ).role
+        requested_status = serializer.validated_data.get("status", SchoolAnnouncement.Status.DRAFT)
+        if requested_status != SchoolAnnouncement.Status.DRAFT and role not in {
+            SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN
+        }:
+            raise DRFValidationError({"status": "Only school owners and administrators can publish announcements."})
+        extra = {"created_by": self.request.user}
+        if requested_status == SchoolAnnouncement.Status.PUBLISHED:
+            extra.update(published_by=self.request.user, published_at=timezone.now())
+        instance = serializer.save(school=school, **extra)
+        AuditEvent.objects.create(
+            school=school, actor=self.request.user, action="announcement_created",
+            object_type="SchoolAnnouncement", object_id=str(instance.pk),
+            details={"status": instance.status, "audience": instance.audience},
+        )
+
+    def perform_update(self, serializer):
+        instance = self.get_object()
+        role = SchoolMembership.objects.get(
+            user=self.request.user, school=instance.school, is_active=True
+        ).role
+        requested_status = serializer.validated_data.get("status", instance.status)
+        privileged = role in {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+        if instance.status != SchoolAnnouncement.Status.DRAFT and not privileged:
+            raise DRFValidationError("Only school owners and administrators can edit a published or archived announcement.")
+        if requested_status != SchoolAnnouncement.Status.DRAFT and not privileged:
+            raise DRFValidationError({"status": "Only school owners and administrators can publish or archive announcements."})
+        extra = {}
+        if requested_status == SchoolAnnouncement.Status.PUBLISHED and instance.published_at is None:
+            extra.update(published_at=timezone.now(), published_by=self.request.user)
+        updated = serializer.save(**extra)
+        action = "announcement_published" if requested_status == SchoolAnnouncement.Status.PUBLISHED else "announcement_updated"
+        if requested_status == SchoolAnnouncement.Status.ARCHIVED:
+            action = "announcement_archived"
+        AuditEvent.objects.create(
+            school=updated.school, actor=self.request.user, action=action,
+            object_type="SchoolAnnouncement", object_id=str(updated.pk),
+            details={"status": updated.status, "audience": updated.audience},
+        )
+
+    def perform_destroy(self, instance):
+        raise MethodNotAllowed("DELETE", detail="Announcements are archived to preserve their audit history.")
 
 
 class AdmissionApplicationViewSet(SchoolScopedViewSet):
