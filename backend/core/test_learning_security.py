@@ -198,3 +198,82 @@ class StudentLearningWorkflowTests(APITestCase):
         }, format="json", **self.headers)
         self.assertEqual(response.status_code, 403)
         self.assertFalse(Assignment.objects.filter(title="Not authorised").exists())
+
+
+class ParentTeacherMessagingTests(APITestCase):
+    def setUp(self):
+        self.school = School.objects.create(name="Messaging Academy", slug="messaging-academy")
+        self.teacher = User.objects.create_user(username="message-teacher", password="Teacher-Password-739!")
+        self.guardian_user = User.objects.create_user(username="message-parent", password="Parent-Password-739!")
+        self.other_guardian = User.objects.create_user(username="unrelated-parent", password="Parent-Password-739!")
+        SchoolMembership.objects.create(user=self.teacher, school=self.school, role=SchoolMembership.Role.TEACHER)
+        SchoolMembership.objects.create(user=self.guardian_user, school=self.school, role=SchoolMembership.Role.GUARDIAN)
+        SchoolMembership.objects.create(user=self.other_guardian, school=self.school, role=SchoolMembership.Role.GUARDIAN)
+        self.student = Student.objects.create(
+            school=self.school, admission_number="MSG-001",
+            first_name="Amina", last_name="Example",
+        )
+        guardian = __import__("core.models", fromlist=["Guardian"]).Guardian.objects.create(
+            school=self.school, full_name="Parent Example",
+            email="parent@example.test", user=self.guardian_user,
+        )
+        from .models import StudentGuardian
+        StudentGuardian.objects.create(
+            school=self.school, student=self.student, guardian=guardian,
+            receives_academic_updates=True,
+        )
+        year = AcademicYear.objects.create(
+            school=self.school, name="2026–27", starts_on=date(2026, 8, 1),
+            ends_on=date(2027, 6, 30), is_current=True,
+        )
+        school_class = SchoolClass.objects.create(
+            school=self.school, name="Grade 7 A", grade_level="7",
+            section="A", academic_year=year,
+        )
+        subject = Subject.objects.create(school=self.school, name="English")
+        ClassSubject.objects.create(
+            school=self.school, school_class=school_class,
+            subject=subject, teacher=self.teacher,
+        )
+        ClassEnrollment.objects.create(
+            school=self.school, student=self.student, school_class=school_class,
+            enrolled_on=date(2026, 8, 1), is_active=True,
+        )
+        self.headers = {"HTTP_X_SCHOOL_ID": str(self.school.pk)}
+
+    def test_teacher_and_linked_guardian_can_exchange_private_messages(self):
+        self.client.force_authenticate(user=self.teacher)
+        sent = self.client.post("/api/family-messages/", {
+            "student_id": str(self.student.pk),
+            "recipient_id": str(self.guardian_user.pk),
+            "message": "Please review the reading feedback.",
+        }, format="json", **self.headers)
+        self.assertEqual(sent.status_code, 201)
+
+        self.client.force_authenticate(user=self.guardian_user)
+        thread = self.client.get(
+            f"/api/family-messages/?student_id={self.student.pk}", **self.headers
+        )
+        self.assertEqual(thread.status_code, 200)
+        self.assertEqual(len(thread.data["messages"]), 1)
+        self.assertEqual(thread.data["messages"][0]["message"], "Please review the reading feedback.")
+
+        reply = self.client.post("/api/family-messages/", {
+            "student_id": str(self.student.pk),
+            "recipient_id": str(self.teacher.pk),
+            "message": "Thank you for the update.",
+        }, format="json", **self.headers)
+        self.assertEqual(reply.status_code, 201)
+
+    def test_unlinked_guardian_cannot_read_or_send_messages_for_student(self):
+        self.client.force_authenticate(user=self.other_guardian)
+        thread = self.client.get(
+            f"/api/family-messages/?student_id={self.student.pk}", **self.headers
+        )
+        self.assertEqual(thread.status_code, 403)
+        sent = self.client.post("/api/family-messages/", {
+            "student_id": str(self.student.pk),
+            "recipient_id": str(self.teacher.pk),
+            "message": "This should not be allowed.",
+        }, format="json", **self.headers)
+        self.assertEqual(sent.status_code, 403)
