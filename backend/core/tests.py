@@ -120,7 +120,7 @@ class TenantBoundaryTests(APITestCase):
             {"module": "library", "record_type": "loan", "reference": "LOAN-2",
              "title": "Second Biology loan", "status": "on_loan",
              "payload": {"source_fields": {"book_reference": "BIO-1", "issued_on": "2026-12-02", "due_on": "2026-12-11"}}},
-            format="json, HTTP_X_SCHOOL_ID=str(self.school.id),
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
         )
         self.assertEqual(second.status_code, 400)
 
