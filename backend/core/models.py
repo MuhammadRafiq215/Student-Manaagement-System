@@ -430,6 +430,35 @@ class Assignment(SchoolRecord):
         return self.title
 
 
+class AssignmentRubricCriterion(SchoolRecord):
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="rubric_criteria")
+    title = models.CharField(max_length=120)
+    description = models.CharField(max_length=500, blank=True)
+    maximum_points = models.DecimalField(max_digits=8, decimal_places=2)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["assignment", "position"], name="unique_assignment_rubric_position"),
+            models.CheckConstraint(condition=models.Q(maximum_points__gt=0), name="rubric_criterion_positive_points"),
+        ]
+
+
+class AssignmentCriterionScore(SchoolRecord):
+    submission = models.ForeignKey("AssignmentSubmission", on_delete=models.CASCADE, related_name="criterion_scores")
+    criterion = models.ForeignKey(AssignmentRubricCriterion, on_delete=models.PROTECT, related_name="scores")
+    score = models.DecimalField(max_digits=8, decimal_places=2)
+    feedback = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["criterion__position", "criterion__title"]
+        constraints = [
+            models.UniqueConstraint(fields=["submission", "criterion"], name="unique_submission_criterion_score"),
+            models.CheckConstraint(condition=models.Q(score__gte=0), name="criterion_score_nonnegative"),
+        ]
+
+
 class AssignmentSubmission(SchoolRecord):
     class Status(models.TextChoices):
         SUBMITTED = "submitted", "Submitted"

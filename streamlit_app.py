@@ -2616,12 +2616,24 @@ def assignments_page():
             with st.expander(f'{item.get("title", "Assignment")} · {item.get("subject", "")}', expanded=False):
                 st.caption(f'{item.get("class_name", "")} · Due: {item.get("due_at") or "Not specified"} · Maximum score: {item.get("maximum_score", "100")}')
                 st.write(item.get("instructions") or "No additional instructions.")
+                if item.get("rubric"):
+                    st.markdown("**How this work will be assessed**")
+                    for criterion in item["rubric"]:
+                        st.caption(f'{criterion["title"]} · {criterion["maximum_points"]} points')
+                        if criterion.get("description"):
+                            st.write(criterion["description"])
                 if submission:
                     st.markdown(f'**Submission status:** {submission.get("status", "submitted").title()}')
                     if submission.get("score") is not None:
                         st.metric("Your score", f'{submission["score"]} / {item.get("maximum_score", "100")}')
+                    if submission.get("is_late"):
+                        st.warning("This work was submitted after the due date.")
                     if submission.get("feedback"):
                         st.info(f'Teacher feedback: {submission["feedback"]}')
+                    for mark in submission.get("rubric_scores", []):
+                        st.caption(f'{mark.get("criterion_title")}: {mark.get("score")} / {mark.get("maximum_points")}')
+                        if mark.get("feedback"):
+                            st.write(mark["feedback"])
                 if item.get("status") == "published" and submission.get("status") != "graded":
                     with st.form(f'student_submission_{item["id"]}'):
                         response_text = st.text_area("Your written response", value=submission.get("response_text", ""), height=180, max_chars=20000)
@@ -2635,7 +2647,7 @@ def assignments_page():
                                 st.error(f"Submission was not accepted. ({exc.response.status_code})")
                             except (requests.RequestException, RuntimeError) as exc:
                                 st.error(str(exc))
-        st.caption("This first release supports written responses. File attachments and richer rubric-based marking are planned separately.")
+        st.caption("Assignments support written responses and criterion-by-criterion marking. Secure file attachments are a separate future milestone.")
         return
 
     if role not in {"owner", "admin", "teacher"}:
@@ -2665,22 +2677,38 @@ def assignments_page():
                     title = st.text_input("Assignment title")
                     instructions = st.text_area("Instructions", height=110)
                     maximum = st.number_input("Maximum score", min_value=1.0, max_value=100000.0, value=100.0, step=1.0)
+                    rubric_text = st.text_area(
+                        "Optional marking rubric",
+                        placeholder="Scientific understanding | 40\nEvidence and observations | 35\nClarity of explanation | 25",
+                        help="One criterion per line: criterion title | maximum points. Points must add up to the assignment maximum.",
+                        height=100,
+                    )
                     due = st.date_input("Due date", value=date.today() + timedelta(days=7))
                     publish = st.checkbox("Publish immediately", value=True)
                     create = st.form_submit_button("Create assignment", type="primary")
                     if create:
                         try:
+                            rubric = []
+                            for line in rubric_text.splitlines():
+                                if not line.strip():
+                                    continue
+                                if "|" not in line:
+                                    raise ValueError("Use the format: criterion title | maximum points.")
+                                criterion_title, points_text = line.rsplit("|", 1)
+                                rubric.append({"title": criterion_title.strip(), "maximum_points": points_text.strip()})
                             result = api_request("POST", "/api/assignments/", json={
                                 "class_subject": subject_options[chosen_subject],
                                 "title": title, "instructions": instructions,
-                                "maximum_score": str(maximum),
+                                "maximum_score": str(maximum), "rubric": rubric,
                                 "due_at": datetime.combine(due, datetime.max.time()).isoformat(),
                                 "status": "published" if publish else "draft",
                             })
                             st.success("Assignment created.")
                             st.rerun()
+                        except ValueError as exc:
+                            st.error(str(exc))
                         except requests.HTTPError as exc:
-                            st.error(f"The assignment could not be created. Check that you teach the selected subject. ({exc.response.status_code})")
+                            st.error(f"The assignment could not be created. Check the rubric total and your subject permissions. ({exc.response.status_code})")
                         except (requests.RequestException, RuntimeError) as exc:
                             st.error(str(exc))
     panel_title("Assignments in this school workspace")
@@ -2690,6 +2718,12 @@ def assignments_page():
         with st.expander(f'{item.get("title", "Assignment")} · {item.get("class_name", "")} · {item.get("subject", "")}', expanded=False):
             st.caption(f'Status: {item.get("status", "draft")} · Due: {item.get("due_at") or "Not specified"} · Maximum: {item.get("maximum_score")}')
             st.write(item.get("instructions") or "No additional instructions.")
+            if item.get("rubric"):
+                st.markdown("**Marking rubric**")
+                for criterion in item["rubric"]:
+                    st.caption(f'{criterion["title"]} — {criterion["maximum_points"]} points')
+                    if criterion.get("description"):
+                        st.write(criterion["description"])
             if item.get("status") == "draft":
                 if st.button("Publish assignment", key=f'publish_assignment_{item["id"]}'):
                     try:
@@ -2708,14 +2742,42 @@ def assignments_page():
                     st.write(submission.get("response_text", ""))
                     if submission.get("score") is not None:
                         st.metric("Score", f'{submission["score"]} / {item.get("maximum_score")}')
+                    if submission.get("is_late"):
+                        st.warning("Submitted after the due date.")
                     with st.form(f'grade_submission_{submission["id"]}'):
-                        score = st.number_input("Score", min_value=0.0, max_value=float(item.get("maximum_score") or 100), value=float(submission.get("score") or 0), step=1.0, key=f'score_{submission["id"]}')
-                        feedback = st.text_area("Teacher feedback", value=submission.get("feedback", ""), key=f'feedback_{submission["id"]}')
+                        rubric_scores = []
+                        if item.get("rubric"):
+                            saved_marks = {str(row.get("criterion_id")): row for row in submission.get("rubric_scores", [])}
+                            for criterion in item["rubric"]:
+                                saved = saved_marks.get(str(criterion["id"]), {})
+                                st.markdown(f'**{criterion["title"]}** · {criterion["maximum_points"]} points')
+                                criterion_score = st.number_input(
+                                    f'Score — {criterion["title"]}',
+                                    min_value=0.0, max_value=float(criterion["maximum_points"]),
+                                    value=min(float(saved.get("score") or 0), float(criterion["maximum_points"])),
+                                    step=0.5, key=f'rubric_{submission["id"]}_{criterion["id"]}',
+                                )
+                                criterion_feedback = st.text_input(
+                                    f'Feedback — {criterion["title"]}',
+                                    value=saved.get("feedback", ""),
+                                    key=f'rubric_feedback_{submission["id"]}_{criterion["id"]}',
+                                )
+                                rubric_scores.append({"criterion_id": criterion["id"], "score": str(criterion_score), "feedback": criterion_feedback})
+                            score = sum(float(row["score"]) for row in rubric_scores)
+                            st.metric("Calculated total", f'{score:g} / {item.get("maximum_score")}')
+                        else:
+                            score = st.number_input("Score", min_value=0.0, max_value=float(item.get("maximum_score") or 100), value=float(submission.get("score") or 0), step=1.0, key=f'score_{submission["id"]}')
+                        feedback = st.text_area("Overall teacher feedback", value=submission.get("feedback", ""), key=f'feedback_{submission["id"]}')
                         grade = st.form_submit_button("Save feedback and grade", type="primary")
                         if grade:
                             try:
-                                api_request("POST", f'/api/assignments/{item["id"]}/submissions/{submission["id"]}/grade/', json={"score": str(score), "feedback": feedback})
-                                st.success("Feedback and grade saved.")
+                                grade_payload = {"feedback": feedback}
+                                if rubric_scores:
+                                    grade_payload["rubric_scores"] = rubric_scores
+                                else:
+                                    grade_payload["score"] = str(score)
+                                api_request("POST", f'/api/assignments/{item["id"]}/submissions/{submission["id"]}/grade/', json=grade_payload)
+                                st.success("Rubric, grade and feedback saved.")
                                 st.rerun()
                             except requests.HTTPError as exc:
                                 st.error(f"The grade was not saved. ({exc.response.status_code})")

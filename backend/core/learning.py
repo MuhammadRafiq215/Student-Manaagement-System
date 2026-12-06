@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import (
-    AcademicPeriod, Assignment, AssignmentSubmission, AttendanceRecord,
+    AcademicPeriod, Assignment, AssignmentCriterionScore, AssignmentRubricCriterion, AssignmentSubmission, AttendanceRecord,
     AuditEvent, ClassEnrollment, ClassSubject, FamilyMessage, Guardian,
     ReportCard, SchoolMembership, Student, StudentGuardian,
 )
@@ -44,6 +44,10 @@ def _assignment_payload(item, *, include_submissions=False):
         "teacher_id": item.class_subject.teacher_id,
         "created_at": item.created_at.isoformat(),
     }
+    data["rubric"] = [{
+        "id": str(row.pk), "title": row.title, "description": row.description,
+        "maximum_points": str(row.maximum_points), "position": row.position,
+    } for row in item.rubric_criteria.all()]
     if include_submissions:
         data["submissions"] = [
             {
@@ -60,6 +64,23 @@ def _assignment_payload(item, *, include_submissions=False):
             for row in item.submissions.select_related("student").all()
         ]
     return data
+
+
+def _submission_payload(row, assignment):
+    return {
+        "id": str(row.pk), "student_id": str(row.student_id),
+        "student_name": f"{row.student.first_name} {row.student.last_name}",
+        "admission_number": row.student.admission_number,
+        "response_text": row.response_text, "submitted_at": row.submitted_at.isoformat(),
+        "status": row.status, "score": str(row.score) if row.score is not None else None,
+        "feedback": row.feedback,
+        "is_late": bool(assignment.due_at and row.submitted_at > assignment.due_at),
+        "rubric_scores": [{
+            "criterion_id": str(mark.criterion_id), "criterion_title": mark.criterion.title,
+            "score": str(mark.score), "maximum_points": str(mark.criterion.maximum_points),
+            "feedback": mark.feedback,
+        } for mark in row.criterion_scores.select_related("criterion").all()],
+    }
 
 
 def _assignment_queryset(school_id):
@@ -135,6 +156,12 @@ class StudentPortalAPIView(APIView):
                     "status": submissions[str(item.pk)].status,
                     "score": str(submissions[str(item.pk)].score) if submissions[str(item.pk)].score is not None else None,
                     "feedback": submissions[str(item.pk)].feedback,
+                    "is_late": bool(item.due_at and submissions[str(item.pk)].submitted_at > item.due_at),
+                    "rubric_scores": [{
+                        "criterion_id": str(mark.criterion_id), "criterion_title": mark.criterion.title,
+                        "score": str(mark.score), "maximum_points": str(mark.criterion.maximum_points),
+                        "feedback": mark.feedback,
+                    } for mark in submissions[str(item.pk)].criterion_scores.select_related("criterion").all()],
                 } if str(item.pk) in submissions else None),
             } for item in assignment_rows],
         })
@@ -345,6 +372,28 @@ class AssignmentListCreateAPIView(APIView):
             return Response({"due_at": "Enter a valid ISO 8601 date and time."}, status=400)
         if due_at is not None and timezone.is_naive(due_at):
             due_at = timezone.make_aware(due_at, timezone.get_current_timezone())
+        raw_rubric = request.data.get("rubric", [])
+        if not isinstance(raw_rubric, list) or len(raw_rubric) > 12:
+            return Response({"rubric": "Provide up to 12 rubric criteria."}, status=400)
+        rubric_rows = []
+        rubric_total = Decimal("0")
+        for position, criterion in enumerate(raw_rubric):
+            if not isinstance(criterion, dict):
+                return Response({"rubric": "Each rubric criterion must be an object."}, status=400)
+            criterion_title = str(criterion.get("title", "")).strip()
+            description = str(criterion.get("description", "")).strip()
+            if not criterion_title or len(criterion_title) > 120 or len(description) > 500:
+                return Response({"rubric": "Each criterion needs a title up to 120 characters and description up to 500 characters."}, status=400)
+            try:
+                points = Decimal(str(criterion.get("maximum_points")))
+                if points <= 0 or points.as_tuple().exponent < -2:
+                    raise InvalidOperation
+            except (InvalidOperation, ValueError, TypeError):
+                return Response({"rubric": f"Enter positive points (up to 2 decimal places) for {criterion_title}."}, status=400)
+            rubric_total += points
+            rubric_rows.append((criterion_title, description, points, position))
+        if rubric_rows and rubric_total != maximum_score:
+            return Response({"rubric": f"Rubric points must add up exactly to the assignment maximum score ({maximum_score})."}, status=400)
         status_value = request.data.get("status", Assignment.Status.DRAFT)
         if status_value not in {Assignment.Status.DRAFT, Assignment.Status.PUBLISHED}:
             return Response({"status": "New assignments must be draft or published."}, status=400)
@@ -354,6 +403,11 @@ class AssignmentListCreateAPIView(APIView):
             status=status_value, created_by=request.user,
             published_at=timezone.now() if status_value == Assignment.Status.PUBLISHED else None,
         )
+        for criterion_title, description, points, position in rubric_rows:
+            AssignmentRubricCriterion.objects.create(
+                school_id=school_id, assignment=item, title=criterion_title,
+                description=description, maximum_points=points, position=position,
+            )
         AuditEvent.objects.create(
             school_id=school_id, actor=request.user, action="assignment_created",
             object_type="Assignment", object_id=str(item.pk), details={"status": item.status},
@@ -415,14 +469,7 @@ class AssignmentSubmissionAPIView(APIView):
             rows = item.submissions.select_related("student")
         else:
             return Response({"detail": "You cannot view submissions for this assignment."}, status=403)
-        return Response([{
-            "id": str(row.pk), "student_id": str(row.student_id),
-            "student_name": f"{row.student.first_name} {row.student.last_name}",
-            "admission_number": row.student.admission_number,
-            "response_text": row.response_text, "submitted_at": row.submitted_at.isoformat(),
-            "status": row.status, "score": str(row.score) if row.score is not None else None,
-            "feedback": row.feedback,
-        } for row in rows.order_by("-submitted_at")])
+        return Response([_submission_payload(row, item) for row in rows.order_by("-submitted_at")])
 
     @transaction.atomic
     def post(self, request, assignment_id):
@@ -478,20 +525,58 @@ class AssignmentGradeAPIView(APIView):
         submission = AssignmentSubmission.objects.select_for_update().filter(pk=submission_id, assignment=item, school_id=school_id).first()
         if submission is None:
             return Response({"detail": "Submission not found."}, status=404)
-        try:
-            score = Decimal(str(request.data.get("score")))
-            if score < 0 or score > item.maximum_score:
-                raise InvalidOperation
-        except (InvalidOperation, ValueError):
-            return Response({"score": f"Enter a score between 0 and {item.maximum_score}."}, status=400)
+        criteria = list(item.rubric_criteria.all())
+        criterion_marks = []
+        if criteria:
+            raw_marks = request.data.get("rubric_scores")
+            if not isinstance(raw_marks, list) or len(raw_marks) != len(criteria):
+                return Response({"rubric_scores": "Provide a score for every rubric criterion."}, status=400)
+            submitted_by_id = {}
+            for mark in raw_marks:
+                if not isinstance(mark, dict):
+                    return Response({"rubric_scores": "Each rubric score must be an object."}, status=400)
+                criterion_id = str(mark.get("criterion_id", ""))
+                if criterion_id in submitted_by_id:
+                    return Response({"rubric_scores": "A rubric criterion may be scored only once."}, status=400)
+                submitted_by_id[criterion_id] = mark
+            if set(submitted_by_id) != {str(row.pk) for row in criteria}:
+                return Response({"rubric_scores": "Scores must match the criteria defined for this assignment."}, status=400)
+            score = Decimal("0")
+            for criterion in criteria:
+                mark = submitted_by_id[str(criterion.pk)]
+                try:
+                    points = Decimal(str(mark.get("score")))
+                    if points < 0 or points > criterion.maximum_points or points.as_tuple().exponent < -2:
+                        raise InvalidOperation
+                except (InvalidOperation, ValueError, TypeError):
+                    return Response({"rubric_scores": f"Enter a score between 0 and {criterion.maximum_points} for {criterion.title}."}, status=400)
+                criterion_feedback = str(mark.get("feedback", "")).strip()
+                if len(criterion_feedback) > 500:
+                    return Response({"rubric_scores": "Criterion feedback must be 500 characters or fewer."}, status=400)
+                score += points
+                criterion_marks.append((criterion, points, criterion_feedback))
+        else:
+            try:
+                score = Decimal(str(request.data.get("score")))
+                if score < 0 or score > item.maximum_score or score.as_tuple().exponent < -2:
+                    raise InvalidOperation
+            except (InvalidOperation, ValueError, TypeError):
+                return Response({"score": f"Enter a score between 0 and {item.maximum_score}."}, status=400)
         feedback = str(request.data.get("feedback", "")).strip()
         if len(feedback) > 5000:
             return Response({"feedback": "Feedback must be 5,000 characters or fewer."}, status=400)
+        if criterion_marks:
+            AssignmentCriterionScore.objects.filter(submission=submission).delete()
+            for criterion, points, criterion_feedback in criterion_marks:
+                AssignmentCriterionScore.objects.create(
+                    school_id=school_id, submission=submission, criterion=criterion,
+                    score=points, feedback=criterion_feedback,
+                )
         submission.score = score
         submission.feedback = feedback
         submission.status = AssignmentSubmission.Status.GRADED
         submission.graded_by = request.user
         submission.graded_at = timezone.now()
         submission.save()
-        AuditEvent.objects.create(school_id=school_id, actor=request.user, action="assignment_graded", object_type="AssignmentSubmission", object_id=str(submission.pk), details={"score": str(score), "assignment_id": str(item.pk)})
-        return Response({"id": str(submission.pk), "status": submission.status, "score": str(score), "feedback": feedback})
+        AuditEvent.objects.create(school_id=school_id, actor=request.user, action="assignment_graded", object_type="AssignmentSubmission", object_id=str(submission.pk), details={"score": str(score), "assignment_id": str(item.pk), "rubric_criteria": len(criterion_marks)})
+        return Response(_submission_payload(submission, item))
