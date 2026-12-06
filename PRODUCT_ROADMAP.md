@@ -61,7 +61,8 @@ These references inform feature coverage and workflow design. Northstar should k
 - [x] School-attested student account linking through one-time email invitations
 - [x] Student learning dashboard with linked attendance, published report cards and active class enrolments
 - [x] Assignments, written submissions, teacher grading and feedback
-- [ ] Student file uploads, rubrics, learning portfolios and richer progress history
+- [x] Assignment rubrics with criterion-level scores and feedback; late submissions visibly flagged
+- [ ] Secure student file uploads, learning portfolios and richer progress history
 - [ ] REST API and installable PWA/mobile-friendly experience
 
 ## Definition of done
