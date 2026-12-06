@@ -690,6 +690,7 @@ class OperationalRecord(SchoolRecord):
         INVENTORY = "inventory", "Inventory"
         PROCUREMENT = "procurement", "Procurement"
         VISITORS = "visitors", "Visitors"
+        EVENTS = "events", "Events"
 
     module = models.CharField(max_length=20, choices=Module.choices)
     record_type = models.CharField(max_length=40)
