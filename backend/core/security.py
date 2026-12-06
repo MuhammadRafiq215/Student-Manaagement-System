@@ -22,6 +22,10 @@ from .models import AccountActionToken, AuditEvent, School, SchoolMembership, St
 
 
 def _new_action_token(purpose, *, user=None, student=None, school=None, hours=24):
+    if user is not None:
+        AccountActionToken.objects.filter(user=user, purpose=purpose, consumed_at__isnull=True).delete()
+    if student is not None:
+        AccountActionToken.objects.filter(student=student, purpose=purpose, consumed_at__isnull=True).delete()
     raw = secrets.token_urlsafe(32)
     record = AccountActionToken.objects.create(
         purpose=purpose,
