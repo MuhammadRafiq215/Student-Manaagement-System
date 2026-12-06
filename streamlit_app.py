@@ -1124,6 +1124,70 @@ def family_portal_page():
                 key=f"family_attendance_pdf_{child.get('id')}",
             )
 
+    fee_children = [child for child in children if child.get("fee_invoices")]
+    panel_title("Fee statements & receipts", "View invoices and confirmed payments for children linked to your guardian account.")
+    if not fee_children:
+        st.info("There are no fee invoices available for your linked children.")
+    for child in fee_children:
+        child_name = f'{child.get("first_name", "")} {child.get("last_name", "")}'.strip() or "Learner"
+        invoices = child.get("fee_invoices", [])
+        with st.expander(f"{child_name} · {len(invoices)} invoice(s)", expanded=True):
+            fee_rows = [{
+                "Invoice": item.get("invoice_number", ""),
+                "Description": item.get("description", ""),
+                "Due date": item.get("due_date", ""),
+                "Amount (PKR)": float(item.get("amount_due", 0)),
+                "Paid (PKR)": float(item.get("amount_paid", 0)),
+                "Balance (PKR)": float(item.get("balance", 0)),
+                "Status": item.get("status", "").replace("_", " ").title(),
+            } for item in invoices]
+            st.dataframe(pd.DataFrame(fee_rows), use_container_width=True, hide_index=True)
+            for invoice in invoices:
+                if invoice.get("payments"):
+                    st.caption(f'Receipts · {invoice.get("invoice_number", "Invoice")}')
+                    receipt_rows = [{
+                        "Date": payment.get("paid_on", ""),
+                        "Amount (PKR)": float(payment.get("amount", 0)),
+                        "Method": str(payment.get("method", "")).replace("_", " ").title(),
+                        "Reference": payment.get("reference", ""),
+                    } for payment in invoice["payments"]]
+                    st.dataframe(pd.DataFrame(receipt_rows), use_container_width=True, hide_index=True)
+            from io import BytesIO
+            from reportlab.lib import colors
+            from reportlab.lib.pagesizes import A4
+            from reportlab.lib.styles import getSampleStyleSheet
+            from reportlab.lib.units import mm
+            from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+            buffer = BytesIO()
+            doc = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=15*mm, leftMargin=15*mm, topMargin=16*mm, bottomMargin=16*mm)
+            styles = getSampleStyleSheet()
+            rows = [["Invoice", "Due date", "Billed", "Paid", "Balance", "Status"]]
+            rows.extend([[str(item.get("invoice_number", "")), str(item.get("due_date", "")), f'{float(item.get("amount_due", 0)):,.2f}', f'{float(item.get("amount_paid", 0)):,.2f}', f'{float(item.get("balance", 0)):,.2f}', str(item.get("status", "")).replace("_", " ").title()] for item in invoices])
+            table = Table(rows, repeatRows=1)
+            table.setStyle(TableStyle([
+                ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#26375a")),
+                ("TEXTCOLOR", (0,0), (-1,0), colors.white),
+                ("GRID", (0,0), (-1,-1), .4, colors.HexColor("#dce3ef")),
+                ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#f4f7fb")]),
+                ("FONTSIZE", (0,0), (-1,-1), 8),
+                ("PADDING", (0,0), (-1,-1), 6),
+            ]))
+            doc.build([
+                Paragraph("FAMILY FEE STATEMENT", styles["Title"]),
+                Paragraph(html_escape(st.session_state.active_school.get("name", "School")), styles["Heading2"]),
+                Paragraph(f"Learner: {html_escape(child_name)}", styles["BodyText"]),
+                Spacer(1, 7*mm), table,
+                Spacer(1, 6*mm),
+                Paragraph("This statement reflects invoices and payments currently recorded by the school. It is not a payment confirmation from a bank or payment gateway.", styles["BodyText"]),
+            ])
+            st.download_button(
+                f"Download {child_name}'s fee statement · PDF",
+                data=buffer.getvalue(),
+                file_name=f'northstar-fees-{child.get("admission_number", child.get("id", "learner"))}.pdf',
+                mime="application/pdf",
+                key=f'family_fee_pdf_{child.get("id")}',
+            )
+
     st.markdown("")
     panel_title("Published report cards", "Official results released by your school for children linked to this guardian account.")
     try:
