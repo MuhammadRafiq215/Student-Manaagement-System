@@ -56,6 +56,7 @@ MODULES = [
     ("Library","📖","Books & circulation","blue"),
     ("Transport","🚌","Routes & vehicles","teal"),
     ("Communications","✉️","Messages & notices","violet"),
+    ("Community Learning Hub","🌱","Free learning & family resources","teal"),
     ("Events & Calendar","🎉","School life","pink"),
     ("Reports & Analytics","📊","Insights & exports","amber"),
     ("HR & Payroll","🧑‍💼","Staff operations","blue"),
@@ -1025,6 +1026,127 @@ def communications_page():
         st.markdown(f'<div class="panel" style="margin-bottom:10px"><span class="tag tag-violet">{notice["category"]}</span><h3 style="margin:.6rem 0 .25rem">{notice["title"]}</h3><div style="color:#748198">{notice["body"]}</div><div class="small-muted" style="margin-top:.7rem">{notice["date"]}</div></div>',unsafe_allow_html=True)
 
 
+def community_hub_page():
+    """Public directory of trusted learning, family and digital-wellbeing resources."""
+    heading(
+        "OPEN TO EVERYONE • LEARN, CONNECT & THRIVE",
+        "Community Learning Hub",
+        "A welcoming public space for learners, families and educators to discover free learning and practical wellbeing resources.",
+    )
+    st.markdown(
+        '<div class="next-step-panel"><div class="kicker">A COMMUNITY RESOURCE, NOT A SCHOOL RECORD</div>'
+        '<div class="module-title" style="font-size:1.08rem;margin-top:.35rem">Learning should be easier to reach.</div>'
+        '<p>Explore resources from established education and child-focused organisations. You can browse without signing in. Northstar does not collect personal information through this directory.</p></div>',
+        unsafe_allow_html=True,
+    )
+
+    resources = [
+        {
+            "title": "Khan Academy",
+            "category": "Learning",
+            "audience": "Learners · Families · Teachers",
+            "summary": "Free lessons and practice across mathematics, science, computing and other school subjects.",
+            "url": "https://www.khanacademy.org/",
+            "source": "Khan Academy",
+        },
+        {
+            "title": "LearnEnglish Teens",
+            "category": "Learning",
+            "audience": "Teen learners",
+            "summary": "Reading, writing, listening, grammar, vocabulary and exam-practice activities from the British Council.",
+            "url": "https://learnenglishteens.britishcouncil.org/",
+            "source": "British Council",
+        },
+        {
+            "title": "UNESCO Open Learning",
+            "category": "Learning",
+            "audience": "Learners · Educators · Public",
+            "summary": "Open courses covering education, sciences, culture, communication and information.",
+            "url": "https://openlearning.unesco.org/",
+            "source": "UNESCO",
+        },
+        {
+            "title": "UNICEF Agora",
+            "category": "Learning",
+            "audience": "Educators · Community members",
+            "summary": "A free learning hub with courses and learning pathways for people working to support children and communities.",
+            "url": "https://agora.unicef.org/",
+            "source": "UNICEF",
+        },
+        {
+            "title": "UNICEF Parenting",
+            "category": "Family & wellbeing",
+            "audience": "Parents · Caregivers",
+            "summary": "Practical, expert-informed information to support children's development, family relationships and wellbeing.",
+            "url": "https://www.unicef.org/parenting",
+            "source": "UNICEF",
+        },
+        {
+            "title": "UNICEF Digital Learning Resource Hub",
+            "category": "Family & wellbeing",
+            "audience": "Families · Educators · Education organisations",
+            "summary": "A curated collection of digital-learning tools and resources, including material relevant to diverse learning contexts.",
+            "url": "https://www.unicef.org/digitaleducation/digital-learning-resource-hub",
+            "source": "UNICEF",
+        },
+        {
+            "title": "Online Media Literacy Resources",
+            "category": "Digital safety",
+            "audience": "Learners · Families · Educators",
+            "summary": "Guidance and learning resources for navigating online information thoughtfully and building safer digital habits.",
+            "url": "https://www.gov.uk/guidance/online-media-literacy-resources",
+            "source": "GOV.UK",
+        },
+        {
+            "title": "Keeping Children Safe Online",
+            "category": "Digital safety",
+            "audience": "Parents · Caregivers · Educators",
+            "summary": "Practical guidance about privacy, safer technology use and supporting children in their online experiences.",
+            "url": "https://www.unicef.org/lac/en/parenting-lac/security-protection/digital-world-how-keep-your-child-safe-online",
+            "source": "UNICEF",
+        },
+    ]
+
+    categories = ["All topics", "Learning", "Family & wellbeing", "Digital safety"]
+    selected = st.selectbox("Explore by topic", categories, key="community_hub_topic")
+    search = st.text_input("Search resources", placeholder="Try English, family, digital safety…", key="community_hub_search")
+    visible = [
+        item for item in resources
+        if (selected == "All topics" or item["category"] == selected)
+        and (not search.strip() or search.casefold() in " ".join(item.values()).casefold())
+    ]
+    st.caption(f"{len(visible)} resources · External websites open in a new tab")
+    if not visible:
+        st.info("No resources match that search. Try a broader keyword or choose All topics.")
+    else:
+        for start in range(0, len(visible), 2):
+            cols = st.columns(2, gap="large")
+            for col, item in zip(cols, visible[start:start + 2]):
+                with col:
+                    title = html_escape(item["title"])
+                    category = html_escape(item["category"])
+                    audience = html_escape(item["audience"])
+                    summary = html_escape(item["summary"])
+                    source = html_escape(item["source"])
+                    url = item["url"]
+                    st.markdown(
+                        f'<div class="module-card module-teal" style="min-height:190px;margin-bottom:12px">'
+                        f'<span class="tag tag-teal">{category}</span>'
+                        f'<div class="module-title" style="margin-top:.65rem">{title}</div>'
+                        f'<div class="module-sub" style="min-height:48px">{summary}</div>'
+                        f'<div class="small-muted" style="margin:.55rem 0">For: {audience} · Source: {source}</div>'
+                        f'<a href="{url}" target="_blank" rel="noopener noreferrer" '
+                        f'style="font-weight:800;color:#5264d8;text-decoration:none">Explore resource ↗</a></div>',
+                        unsafe_allow_html=True,
+                    )
+    st.markdown("")
+    st.markdown(
+        '<div class="panel"><div class="kicker">A NOTE FOR FAMILIES & LEARNERS</div>'
+        '<p style="color:#71809a;line-height:1.75;margin:.45rem 0 0">Online resources are a starting point, not a substitute for personal support. If a learning, safety or wellbeing concern is affecting you, consider speaking with a trusted adult, teacher or qualified professional. Check each provider\'s age guidance, privacy terms and access requirements before creating an account.</p></div>',
+        unsafe_allow_html=True,
+    )
+
+
 def events_page():
     heading("SCHOOL LIFE • EVENTS & CALENDAR","Events & school calendar","Bring academic dates, activities and community events into one shared view.")
     events=pd.DataFrame([
@@ -1105,9 +1227,9 @@ def role_workspace(role):
     access = {
         "owner": all_pages,
         "admin": all_pages,
-        "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Communications", "Events & Calendar"],
-        "guardian": ["Overview", "Communications", "Events & Calendar"],
-        "student": ["Overview", "Communications", "Events & Calendar"],
+        "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Communications", "Community Learning Hub", "Events & Calendar"],
+        "guardian": ["Overview", "Communications", "Community Learning Hub", "Events & Calendar"],
+        "student": ["Overview", "Communications", "Community Learning Hub", "Events & Calendar"],
     }
     return access.get(role, ["Overview"])
 
@@ -1166,6 +1288,7 @@ def sidebar_navigation(available_pages):
         ("People & admissions", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
         ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook"]),
         ("School operations", ["Fees & Finance", "Library", "Transport", "Communications", "Events & Calendar"]),
+        ("Community & wellbeing", ["Community Learning Hub"]),
         ("Insights & administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
     ]
     st.session_state.setdefault("active_page", "Overview")
@@ -1205,6 +1328,7 @@ def main():
         "Library": lambda: generic_module("Library"),
         "Transport": lambda: generic_module("Transport"),
         "Communications": communications_page,
+        "Community Learning Hub": community_hub_page,
         "Events & Calendar": events_page,
         "Reports & Analytics": reports_page,
         "HR & Payroll": lambda: generic_module("HR & Payroll"),
