@@ -824,7 +824,8 @@ class BulkGradeEntryAPIView(APIView):
                 or score < 0
                 or score > assessment.maximum_score
                 or score != score.quantize(Decimal("0.01"))
-                or len(score.as_tuple().digits) - score.as_tuple().exponent > 8
+                or score.as_tuple().exponent < -2
+                or score.adjusted() > 5
             ):
                 return Response(
                     {"detail": f"Scores must be between 0 and {assessment.maximum_score} with at most two decimal places."},
