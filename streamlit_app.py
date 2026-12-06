@@ -1230,6 +1230,52 @@ def gradebook_page():
         st.dataframe(pd.DataFrame(rows).drop(columns=["student_id"]), use_container_width=True, hide_index=True)
 
 
+def report_cards_page():
+    heading("ACADEMIC PROGRESS • FAMILY & SCHOOL VIEW", "Report cards", "Review subject-by-subject progress calculated from recorded assessments.")
+    if not (API_BASE and st.session_state.api_token and st.session_state.active_school):
+        st.info("Sign in to a connected school account to view permission-scoped progress summaries. No sample results are shown.")
+        return
+    try:
+        payload = api_request("GET", "/api/report-cards/")
+    except requests.HTTPError as exc:
+        st.error(f"Progress summaries are not available for this account. ({exc.response.status_code})")
+        return
+    except requests.RequestException as exc:
+        st.error(f"Progress summaries could not be loaded: {exc}")
+        return
+    year = payload.get("academic_year")
+    reports = payload.get("reports", [])
+    if not year:
+        st.info("Create an academic year before preparing progress summaries.")
+        return
+    st.caption(f'Academic year: {year.get("name", "Current year")} · Calculated from saved assessment results')
+    st.info("These are live progress summaries, not approved or final school report cards. No letter grades or pass/fail labels are assigned without a school grading policy.")
+    if not reports:
+        st.info("No reportable grades are available yet. Add assessments and save marks in the Exams & Gradebook workspace.")
+        return
+    average = sum(float(item.get("overall_percentage") or 0) for item in reports) / len(reports)
+    total_entries = sum(int(item.get("assessments_recorded") or 0) for item in reports)
+    c1, c2, c3 = st.columns(3)
+    with c1: metric_card("Learners with results", str(len(reports)), "Visible to this account", "🎓")
+    with c2: metric_card("Average progress", f"{average:.1f}%", "Across visible learner summaries", "↗")
+    with c3: metric_card("Recorded results", str(total_entries), "Assessment entries", "▤")
+    labels = {f'{item["student"]["name"]} · {item["student"].get("admission_number", "")}': item for item in reports}
+    selected_label = st.selectbox("Learner", list(labels), key="northstar_report_card_student")
+    report_item = labels[selected_label]
+    student = report_item["student"]
+    st.markdown(f'### {html_escape(student["name"])}')
+    st.caption(f'{html_escape(str(student.get("grade", "")))} · Section {html_escape(str(student.get("section", "")))} · {html_escape(str(student.get("admission_number", "")))}')
+    st.metric("Overall progress", f'{float(report_item.get("overall_percentage") or 0):.1f}%')
+    subject_rows = [{"Subject": item.get("subject", ""), "Progress": f'{float(item.get("percentage") or 0):.1f}%', "Assessments recorded": item.get("assessments_recorded", 0)} for item in report_item.get("subjects", [])]
+    st.dataframe(pd.DataFrame(subject_rows), use_container_width=True, hide_index=True)
+    if subject_rows:
+        export = pd.DataFrame(subject_rows)
+        export.insert(0, "Learner", student["name"])
+        export.insert(1, "Academic year", year.get("name", ""))
+        export["Overall progress"] = f'{float(report_item.get("overall_percentage") or 0):.1f}%'
+        st.download_button("Download progress summary (CSV)", export.to_csv(index=False).encode("utf-8"), "northstar-progress-summary.csv", "text/csv")
+
+
 def finance_page():
     heading("FINANCE • ACCOUNTS RECEIVABLE", "Fees & finance",
             "Create fee invoices, record payments received by the school and reconcile each learner's outstanding balance.")
