@@ -678,3 +678,36 @@ class StudentLearningGoal(SchoolRecord):
 
     class Meta:
         ordering = ["status", "target_date", "-created_at"]
+
+
+class OperationalRecord(SchoolRecord):
+    """Extensible, audited school operations record for non-academic workflows."""
+    class Module(models.TextChoices):
+        LIBRARY = "library", "Library"
+        TRANSPORT = "transport", "Transport"
+        FACILITIES = "facilities", "Facilities"
+        HR = "hr", "Human resources"
+        INVENTORY = "inventory", "Inventory"
+        PROCUREMENT = "procurement", "Procurement"
+        VISITORS = "visitors", "Visitors"
+
+    module = models.CharField(max_length=20, choices=Module.choices)
+    record_type = models.CharField(max_length=40)
+    reference = models.CharField(max_length=60)
+    title = models.CharField(max_length=180)
+    status = models.CharField(max_length=24, default="active")
+    payload = models.JSONField(default=dict, blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="created_operational_records")
+
+    class Meta:
+        ordering = ["module", "record_type", "title"]
+        constraints = [
+            models.UniqueConstraint(fields=["school", "module", "reference"], name="unique_school_operation_reference"),
+        ]
+        indexes = [
+            models.Index(fields=["school", "module", "record_type"]),
+            models.Index(fields=["school", "module", "status"]),
+        ]
+
+    def __str__(self):
+        return f"{self.module} · {self.reference} · {self.title}"
