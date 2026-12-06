@@ -819,9 +819,15 @@ class BulkGradeEntryAPIView(APIView):
                     {"detail": "Scores must be valid numbers."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            if not score.is_finite() or score < 0 or score > assessment.maximum_score:
+            if (
+                not score.is_finite()
+                or score < 0
+                or score > assessment.maximum_score
+                or score != score.quantize(Decimal("0.01"))
+                or len(score.as_tuple().digits) - score.as_tuple().exponent > 8
+            ):
                 return Response(
-                    {"detail": f"Scores must be between 0 and {assessment.maximum_score}."},
+                    {"detail": f"Scores must be between 0 and {assessment.maximum_score} with at most two decimal places."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             feedback = str(row.get("feedback", "") or "")
