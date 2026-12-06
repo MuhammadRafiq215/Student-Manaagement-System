@@ -1184,7 +1184,7 @@ class GradingScaleAPIView(APIView):
                     or lower < 0 or upper > 100 or upper <= lower
                     or lower != lower.quantize(Decimal("0.01"))
                     or upper != upper.quantize(Decimal("0.01"))
-                    or (point is not None and (not point.is_finite() or point < 0 or point > 5))
+                    or (point is not None and (not point.is_finite() or point < 0 or point > 5 or point != point.quantize(Decimal("0.01"))))
                 ):
                     raise ValueError("Each band needs a unique grade, valid 0–100 boundaries and an optional grade point from 0 to 5.")
                 grades.add(grade.casefold())
@@ -1301,7 +1301,7 @@ class OfficialReportCardAPIView(APIView):
         scale = GradingScale.objects.filter(school_id=school_id, pk=scale_id).prefetch_related("bands").first()
         if not school_class or not period or period.academic_year_id != school_class.academic_year_id or not scale:
             return Response({"detail": "Select a class, academic period and grading scale belonging to the same school and academic year."}, status=400)
-        bands = list(scale.bands.all())
+        bands = sorted(scale.bands.all(), key=lambda band: band.minimum_percent)
         if not bands or bands[0].minimum_percent != Decimal("0.00") or bands[-1].maximum_percent != Decimal("100.00"):
             return Response({"detail": "The selected grading scale is incomplete."}, status=400)
         assignments = list(ClassSubject.objects.filter(
