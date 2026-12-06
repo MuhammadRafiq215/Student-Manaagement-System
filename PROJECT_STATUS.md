@@ -17,8 +17,9 @@
 
 ## Not yet complete
 
-- Streamlit is not yet connected to the Django API; the preview still uses session-only fictional records.
-- The backend has not yet been deployed or connected to a production PostgreSQL instance.
+- Streamlit includes Django token sign-in and school registration, school membership selection, and API-backed workflows for the domain features that are implemented. Public preview records remain fictional and session-only.
+- Streamlit now displays a database-aware readiness indicator so configuration, API availability and database connectivity are not confused.
+- The Render API deployment is configured with Neon PostgreSQL; live end-to-end verification of database-backed workflows is still required.
 - Admissions, classes, timetable, attendance registers, assessments, gradebook, fees, guardian portal, communications, audit logs and reporting remain future work.
 - The new CI workflow has been added; its first successful run still needs confirmation.
 - Streamlit Community Cloud redeployment and live behavior have not yet been independently verified.

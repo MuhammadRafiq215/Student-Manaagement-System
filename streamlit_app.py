@@ -17,8 +17,8 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Northstar is a fictional-data showcase unless a Django API URL and credentials
-# are configured. Only the student directory is currently persisted by the API.
+# Public visitors see fictional preview data; signed-in school workflows use
+# the Django API where the corresponding backend feature is implemented.
 API_BASE = os.environ.get("NORTHSTAR_API_URL", "").strip().rstrip("/")
 try:
     API_BASE = API_BASE or str(st.secrets.get("NORTHSTAR_API_URL", "")).strip().rstrip("/")
@@ -185,6 +185,24 @@ def api_records(path: str):
     if isinstance(payload, dict) and "results" in payload:
         return payload["results"]
     return payload if isinstance(payload, list) else []
+
+
+@st.cache_data(ttl=45, show_spinner=False)
+def api_readiness():
+    """Return a safe, short-lived status snapshot without exposing service details."""
+    if not API_BASE:
+        return {"configured": False, "ready": False}
+
+    try:
+        response = requests.get(f"{API_BASE}/ready/", timeout=8)
+        response.raise_for_status()
+        payload = response.json()
+        return {
+            "configured": True,
+            "ready": payload.get("status") == "ok" and payload.get("database") == "ok",
+        }
+    except (requests.RequestException, ValueError):
+        return {"configured": True, "ready": False}
 
 
 def heading(kicker: str, title: str, subtitle: str):
@@ -1132,6 +1150,7 @@ def sidebar_navigation(available_pages):
 
 
 def main():
+    service_health = api_readiness()
     role = st.session_state.active_school.get("role", "visitor") if st.session_state.active_school else "visitor"
     available_pages = role_workspace(role) if st.session_state.api_token else [item[0] for item in MODULES]
     pages = {
@@ -1158,6 +1177,16 @@ def main():
     with st.sidebar:
         st.markdown('<div class="sidebar-brand">✦ NORTHSTAR</div><div class="sidebar-sub">SCHOOL MANAGEMENT OS</div>', unsafe_allow_html=True)
         st.markdown("")
+        st.markdown('<div class="sidebar-section">SERVICE HEALTH</div>', unsafe_allow_html=True)
+        if not service_health["configured"]:
+            st.info("API URL not configured")
+        elif service_health["ready"]:
+            st.success("API and database ready")
+        else:
+            st.warning("API waking or database unavailable")
+            if st.button("Retry connection check", key="northstar_retry_health", use_container_width=True):
+                api_readiness.clear()
+                st.rerun()
         if st.session_state.api_token and st.session_state.active_school:
             school = st.session_state.active_school
             st.markdown(f'<div class="panel" style="background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);padding:.85rem"><div style="font-size:.68rem;color:#aebbd2;font-weight:800;letter-spacing:.1em">ACTIVE INSTITUTION</div><div style="font-weight:750;color:#fff;margin-top:.3rem">{school["name"]}</div><div style="font-size:.72rem;color:#b8c5dc;margin-top:.3rem">{st.session_state.api_user} · {role.replace("_"," ").title()}</div></div>', unsafe_allow_html=True)
@@ -1175,9 +1204,9 @@ def main():
         st.divider()
         if st.session_state.api_token:
             st.markdown('<div class="sidebar-section">Connected services</div>', unsafe_allow_html=True)
-            st.markdown("🟢  Django identity")
-            st.markdown("🟢  School membership")
-            st.markdown("🟢  Student records API")
+            st.markdown("🟢  Authenticated session")
+            st.markdown("🟢  Active school membership")
+            st.markdown("🟢  API and database ready" if service_health["ready"] else "🟠  API/database needs attention")
             if st.button("Sign out", key="northstar_signout", use_container_width=True):
                 st.session_state.api_token = ""
                 st.session_state.api_user = ""

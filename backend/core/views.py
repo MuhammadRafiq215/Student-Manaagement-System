@@ -3,7 +3,7 @@ from uuid import uuid4
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import DatabaseError, connection, transaction
 from django.utils.text import slugify
 from rest_framework import status, viewsets
 from django.db import models
@@ -20,11 +20,43 @@ from .serializers import StudentSerializer
 
 
 class HealthAPIView(APIView):
+    """Lightweight liveness check used by the hosting platform."""
+
     permission_classes = [AllowAny]
     authentication_classes = []
 
     def get(self, request):
         return Response({"status": "ok", "service": "northstar-api"})
+
+
+class ReadinessAPIView(APIView):
+    """Confirm the API process can also reach its configured database."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+        except DatabaseError:
+            return Response(
+                {
+                    "status": "error",
+                    "service": "northstar-api",
+                    "database": "unavailable",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        return Response(
+            {
+                "status": "ok",
+                "service": "northstar-api",
+                "database": "ok",
+            }
+        )
 
 
 class SchoolSignupAPIView(APIView):
