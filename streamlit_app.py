@@ -248,6 +248,115 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{backg
 .stButton>button[kind="primary"],.stDownloadButton>button[kind="primary"]{background:linear-gradient(105deg,#5368df,#6f63d9)!important;border:0!important;color:#fff!important;}
 @media(max-width:800px){[data-testid="stSidebar"]{width:100%!important;min-width:0!important}.northstar-masthead{align-items:flex-start!important;flex-direction:column!important}.northstar-school{text-align:left!important}.hero{padding:1.2rem!important}.hero-title{font-size:1.55rem!important}}
 
+
+/* Northstar colour-forward identity: restrained, accessible colour with clear hierarchy */
+:root{
+  --ns-navy:#182544;
+  --ns-indigo:#5368e8;
+  --ns-violet:#8759d9;
+  --ns-teal:#0e9f91;
+  --ns-coral:#e86d86;
+  --ns-amber:#d7962b;
+  --ns-sky:#3298ce;
+  --ns-canvas:#f3f6fc;
+}
+html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(83,104,232,.11),transparent 30%),
+    radial-gradient(ellipse at 94% 10%,rgba(14,159,145,.10),transparent 26%),
+    linear-gradient(135deg,#f4f7ff 0%,#f8f5ff 52%,#effaf7 100%)!important;
+}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div:first-child{
+  background:linear-gradient(165deg,#172440 0%,#202f55 54%,#283c68 100%)!important;
+  border-right:1px solid #33466e!important;
+}
+[data-testid="stSidebar"] *{color:#edf2ff!important}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{color:#b6c3dc!important}
+[data-testid="stSidebar"] .sidebar-brand{color:#fff!important}
+[data-testid="stSidebar"] .sidebar-sub{color:#a9b9d8!important}
+[data-testid="stSidebar"] .sidebar-section{color:#91a8d2!important}
+[data-testid="stSidebar"] hr{border-color:rgba(208,220,255,.18)!important}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]{
+  background:rgba(255,255,255,.055)!important;
+  border:1px solid rgba(220,231,255,.08)!important;
+  color:#e8efff!important;
+}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover{
+  background:rgba(255,255,255,.13)!important;
+  border-color:rgba(198,214,255,.28)!important;
+}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{
+  background:linear-gradient(100deg,#586fe9,#8660db)!important;
+  border:1px solid rgba(255,255,255,.18)!important;
+  border-left:3px solid #72e0ce!important;
+  color:#fff!important;
+  box-shadow:0 8px 20px rgba(9,17,44,.22)!important;
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input{
+  background:rgba(255,255,255,.10)!important;
+  border:1px solid rgba(220,231,255,.16)!important;
+  color:#fff!important;
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder{color:#b4c0d8!important}
+.northstar-masthead{
+  background:linear-gradient(105deg,#fff 0%,#eef1ff 48%,#f4edff 76%,#e9f9f5 100%)!important;
+  border:1px solid #e0e6f4!important;
+  box-shadow:0 9px 26px rgba(39,54,99,.055)!important;
+}
+.northstar-wordmark span{background:linear-gradient(135deg,#5368e8,#8759d9)!important}
+.hero{
+  background:linear-gradient(112deg,#fff 0%,#edf1ff 40%,#f5efff 72%,#e9faf6 100%)!important;
+  border:1px solid #e1e7f5!important;
+  box-shadow:0 12px 32px rgba(43,58,103,.065)!important;
+}
+.kicker{color:#5868d8!important}
+.metric{
+  border:1px solid #e4e9f4!important;
+  border-top:4px solid var(--ns-indigo)!important;
+  background:linear-gradient(145deg,#fff 0%,#f6f7ff 100%)!important;
+  box-shadow:0 8px 22px rgba(35,51,92,.055)!important;
+}
+[data-testid="stHorizontalBlock"]>[data-testid="column"]:nth-child(2) .metric{
+  border-top-color:var(--ns-violet)!important;
+  background:linear-gradient(145deg,#fff 0%,#f8f3ff 100%)!important;
+}
+[data-testid="stHorizontalBlock"]>[data-testid="column"]:nth-child(3) .metric{
+  border-top-color:var(--ns-teal)!important;
+  background:linear-gradient(145deg,#fff 0%,#effbf8 100%)!important;
+}
+[data-testid="stHorizontalBlock"]>[data-testid="column"]:nth-child(4) .metric{
+  border-top-color:var(--ns-amber)!important;
+  background:linear-gradient(145deg,#fff 0%,#fff8eb 100%)!important;
+}
+.module-card.module-blue{border-top:4px solid var(--ns-indigo)!important;background:linear-gradient(145deg,#fff,#eff2ff)!important}
+.module-card.module-violet{border-top:4px solid var(--ns-violet)!important;background:linear-gradient(145deg,#fff,#f6efff)!important}
+.module-card.module-teal{border-top:4px solid var(--ns-teal)!important;background:linear-gradient(145deg,#fff,#eaf9f5)!important}
+.module-card.module-pink{border-top:4px solid var(--ns-coral)!important;background:linear-gradient(145deg,#fff,#fff0f3)!important}
+.module-card.module-amber{border-top:4px solid var(--ns-amber)!important;background:linear-gradient(145deg,#fff,#fff7e8)!important}
+.action-panel{background:linear-gradient(145deg,#fff,#f1f4ff)!important;border-color:#e2e8f5!important}
+.next-step-panel{background:linear-gradient(110deg,#fff,#eef1ff 55%,#eaf9f5)!important;border-color:#dfe7f4!important}
+.stTabs [data-baseweb="tab"]{background:#edf0f8!important}
+.stTabs [aria-selected="true"]{background:linear-gradient(100deg,#e9edff,#f3eaff)!important;color:#4659d1!important;border-bottom:2px solid #586de5!important}
+.stButton>button[kind="primary"],.stDownloadButton>button[kind="primary"]{
+  background:linear-gradient(105deg,#5368e8,#8759d9)!important;
+  border:0!important;color:#fff!important;
+  box-shadow:0 6px 15px rgba(83,104,232,.18)!important;
+}
+[data-testid="stMain"] .stForm{
+  background:linear-gradient(145deg,#fff 0%,#f8f9ff 100%)!important;
+  border:1px solid #e1e7f3!important;
+  box-shadow:0 8px 22px rgba(35,51,92,.04)!important;
+}
+[data-testid="stMain"] .stExpander{
+  border:1px solid #e2e8f4!important;
+  background:linear-gradient(145deg,#fff,#fafbff)!important;
+}
+@media(max-width:800px){
+  [data-testid="stSidebar"]{width:100%!important;min-width:0!important}
+  .northstar-masthead{flex-direction:column!important;align-items:flex-start!important}
+  .northstar-school{text-align:left!important}
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -754,6 +863,62 @@ def family_portal_page():
                     metric_card("Absent", str(attendance.get("absent", 0)), "Recorded sessions", "!")
                 with cols[3]:
                     metric_card("Late", str(attendance.get("late", 0)), "Recorded sessions", "◷")
+
+    st.markdown("")
+    panel_title("Published report cards", "Official results released by your school for children linked to this guardian account.")
+    try:
+        report_payload = api_request("GET", "/api/official-report-cards/")
+        published_cards = [
+            card for card in report_payload.get("cards", [])
+            if card.get("status") == "published"
+            and any(str(child.get("id")) == str(card.get("student", {}).get("id")) for child in children)
+        ]
+    except requests.RequestException:
+        published_cards = []
+        st.warning("Official report cards are temporarily unavailable. Your attendance and announcements remain available.")
+
+    if not published_cards:
+        st.info("No published report cards are available for your linked children yet.")
+    else:
+        for card in published_cards:
+            student = card.get("student", {})
+            period = card.get("academic_period", {})
+            report_title = f'{student.get("name", "Learner")} · {period.get("name", "Reporting period")}'
+            with st.expander(report_title, expanded=False):
+                result_cols = st.columns(3)
+                with result_cols[0]:
+                    metric_card("Overall result", f'{card.get("overall_percentage") if card.get("overall_percentage") is not None else "—"}%', "Official published result", "↗")
+                with result_cols[1]:
+                    metric_card("Final grade", card.get("overall_grade") or "—", card.get("grading_scale", "School grading scale"), "A")
+                with result_cols[2]:
+                    metric_card("Subjects", str(len(card.get("subjects", []))), "Included in this report", "▤")
+                subject_rows = [{
+                    "Subject": item.get("subject", ""),
+                    "Percentage": f'{item.get("percentage") if item.get("percentage") is not None else "—"}%',
+                    "Grade": item.get("grade") or "—",
+                    "Assessments": item.get("assessments_recorded", 0),
+                    "Teacher feedback": item.get("teacher_comment") or "—",
+                } for item in card.get("subjects", [])]
+                if subject_rows:
+                    st.dataframe(pd.DataFrame(subject_rows), use_container_width=True, hide_index=True)
+                if card.get("teacher_comment"):
+                    st.markdown("**Teacher's comment**")
+                    st.write(card["teacher_comment"])
+                if card.get("principal_comment"):
+                    st.markdown("**Principal's comment**")
+                    st.write(card["principal_comment"])
+                pdf = _build_official_report_card_pdf(
+                    card,
+                    st.session_state.active_school.get("name", "School"),
+                )
+                st.download_button(
+                    "Download official report card · PDF",
+                    data=pdf,
+                    file_name=f'northstar-report-{student.get("admission_number", card.get("id", "learner"))}.pdf',
+                    mime="application/pdf",
+                    key=f'family_report_pdf_{card.get("id")}',
+                    use_container_width=True,
+                )
 
     st.markdown("")
     panel_title("School announcements", "Published updates intended for all school members or parents and guardians.")
@@ -2211,6 +2376,7 @@ def portal_overview_page(role):
 
 def sidebar_navigation(available_pages):
     groups = [
+        ("Account & access", ["Sign in / Create school"]),
         ("Workspace", ["Overview"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
         ("Academic centre", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards"]),
@@ -2218,7 +2384,10 @@ def sidebar_navigation(available_pages):
         ("Family & community", ["Family Portal", "Communications", "Community Learning Hub"]),
         ("Insights & administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
     ]
-    st.session_state.setdefault("active_page", "Overview")
+    st.session_state.setdefault(
+        "active_page",
+        "Sign in / Create school" if not st.session_state.api_token else "Overview",
+    )
     if st.session_state.active_page not in available_pages:
         st.session_state.active_page = "Overview"
     current = st.session_state.active_page
@@ -2240,8 +2409,13 @@ def sidebar_navigation(available_pages):
 def main():
     service_health = api_readiness()
     role = st.session_state.active_school.get("role", "visitor") if st.session_state.active_school else "visitor"
-    available_pages = role_workspace(role) if st.session_state.api_token else [item[0] for item in MODULES]
+    available_pages = (
+        role_workspace(role)
+        if st.session_state.api_token
+        else ["Sign in / Create school"] + [item[0] for item in MODULES]
+    )
     pages = {
+        "Sign in / Create school": render_login,
         "Overview": overview_page if role in {"owner", "admin", "visitor"} else lambda: portal_overview_page(role),
         "Admissions": admissions_page,
         "Students": students_page,

@@ -27,15 +27,18 @@
 
 ## Not yet complete
 
-- Streamlit includes Django token sign-in and school registration, school membership selection, and API-backed workflows for the domain features that are implemented. Public preview records remain fictional and session-only.
+- School access journey: public visitors now land on a dedicated sign-in / create-school page; sign-in uses the Django token endpoint, and school-owner registration creates a user, school, owner membership and token atomically. The school dashboard remains behind authenticated membership; public preview records remain fictional and session-only.
+- Family Portal v2: verified guardians can review published official report cards for linked children, inspect subject-level results and teacher/principal comments, and download the school's published report as a PDF. The API remains the authority for linked-child, publication and academic-update filtering.
+- Visual identity refresh: a colour-forward Northstar palette, indigo/violet/teal/coral/amber accents, gradient hero surfaces, distinct module treatments, higher-contrast active navigation and a responsive deep-indigo sidebar replace the previously muted all-white workspace treatment.
 - Streamlit now displays a database-aware readiness indicator so configuration, API availability and database connectivity are not confused.
 - The Render API deployment is configured with Neon PostgreSQL; live end-to-end verification of database-backed workflows is still required.
 - Attendance register now saves a whole class register through one atomic API request, validates the school/class/student scope, records the marking user and writes an audit event. The Streamlit screen reports failure without leaving a partially saved register.
-- Report-card v1 does not yet include student self-service accounts, attendance/behavior narrative sections, configurable weighted subject credits, multi-language report templates, school logos/signature images, or bulk ZIP delivery of PDFs.
+- Report-card v1 does not yet include student self-service accounts, attendance/behavior narrative sections, configurable weighted subject credits, multi-language report templates, school logos/signature images, or bulk ZIP delivery of PDFs. Student self-service remains intentionally unavailable until a school-attested student-to-user linking workflow is designed and tested.
 - Broader leadership intelligence across finance, staffing, transport, admissions and attendance remains future work.
 - Community Learning Hub links to external providers; Northstar does not claim to verify third-party availability, collect learner information through those links, or provide professional wellbeing support.
 - The new CI workflow has been added; its first successful run still needs confirmation.
 - Guardian account linking requires an administrator to verify the guardian's identity and email outside Northstar before confirming the link. The first release does not provide self-service invitations or email verification.
+- School-owner registration is rate-limited and password-validated, but email verification, password recovery, owner invitations and stronger production abuse controls remain future work. If public registration is enabled in production, configure a shared cache backend for reliable cross-worker throttling.
 - Streamlit Community Cloud redeployment and live behavior have not yet been independently verified.
 - Progress summaries remain live analytical views. Official report cards are separate frozen snapshots and become family-visible only after independent approval and publication.
 
