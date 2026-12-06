@@ -479,6 +479,14 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;}
 }
 
+
+.preview-banner{display:flex;align-items:center;gap:.75rem;padding:.85rem .9rem;margin:.65rem 0 .9rem;border:1px solid rgba(132,150,191,.24);border-radius:13px;background:linear-gradient(115deg,#f1f4ff,#f4efff 70%,#eaf9f5);color:#263654}
+.preview-banner b{display:block;font-size:.83rem;color:#263654}
+.preview-banner small{display:block;margin-top:.12rem;font-size:.7rem;color:#65738d}
+.preview-dot{width:.62rem;height:.62rem;flex:0 0 .62rem;border-radius:50%;background:#8a63e8;box-shadow:0 0 0 4px rgba(138,99,232,.13)}
+[data-testid="stSidebar"] .stTextInput input{min-height:2.55rem;font-size:.82rem;background:#f7f8fc;border-color:#e4e9f2}
+[data-testid="stSidebar"] .sidebar-section{margin:.85rem .25rem .28rem}
+[data-testid="stSidebar"] .stButton>button{min-height:2.42rem;padding:.42rem .65rem;font-size:.81rem}
 </style>
 """, unsafe_allow_html=True)
 
@@ -710,12 +718,12 @@ def overview_page():
     avg_att = float(frame["attendance"].mean()) if has_sample_metrics else None
     avg_score = float(frame["average"].mean()) if has_sample_metrics else None
     at_risk = int((frame["attendance"] < 85).sum()) if has_sample_metrics else None
-    heading("COMMAND CENTRE • SCHOOL OVERVIEW", "Good day. Here's your school at a glance.", "A live operational snapshot for leadership, with quick access to the work that matters.")
+    heading("SCHOOL LEADERSHIP • OVERVIEW", "A clearer view of your school.", live ? "Your school workspace, with the latest records available to your account." : "Explore Northstar with sample school records. Connect a school account to work with live information.")
     cols = st.columns(4)
-    with cols[0]: metric_card("Enrolled students", f"{total:,}", "Current selected-school directory", "♧")
-    with cols[1]: metric_card("Attendance average", f"{avg_att:.1f}%" if avg_att is not None else "Not connected", "Preview indicator" if not live else "Attendance reporting is next", "◷")
-    with cols[2]: metric_card("Academic average", f"{avg_score:.1f}%" if avg_score is not None else "Not connected", "Preview indicator" if not live else "Gradebook reporting is next", "✎")
-    with cols[3]: metric_card("Follow-up flags", str(at_risk) if at_risk is not None else "Not connected", "Preview indicator" if not live else "Student support reporting is next", "♡")
+    with cols[0]: metric_card("Enrolled students" if live else "Sample student records", f"{total:,}", "Live school directory" if live else "Fictional preview data", "♧")
+    with cols[1]: metric_card("Attendance", f"{avg_att:.1f}%" if live and avg_att is not None else "Connect data", "From recorded registers" if live and avg_att is not None else "Available with live attendance records", "◷")
+    with cols[2]: metric_card("Academic results", f"{avg_score:.1f}%" if live and avg_score is not None else "Connect data", "From published grade records" if live and avg_score is not None else "Available with published assessments", "✎")
+    with cols[3]: metric_card("Student follow-ups", str(at_risk) if live and at_risk is not None else "Connect data", "Based on attendance indicators" if live and at_risk is not None else "Available with live student records", "♡")
     st.markdown("")
     left, right = st.columns([1.35, 1], gap="large")
     with left:
@@ -2990,13 +2998,12 @@ def portal_overview_page(role):
 
 def sidebar_navigation(available_pages):
     groups = [
-        ("Account & access", ["Sign in / Create school"]),
-        ("Workspace", ["Overview"]),
+        ("Home", ["Overview"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
-        ("Academic centre", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
+        ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
         ("School operations", ["Fees & Finance", "Library", "Transport", "Events & Calendar"]),
         ("Family & community", ["Family Portal", "Communications", "Community Learning Hub"]),
-        ("Insights & administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
+        ("Administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
     ]
     st.session_state.setdefault(
         "active_page",
@@ -3005,7 +3012,7 @@ def sidebar_navigation(available_pages):
     if st.session_state.active_page not in available_pages:
         st.session_state.active_page = "Overview"
     current = st.session_state.active_page
-    query = st.text_input("⌕  Find a workspace", key="sidebar_module_search", placeholder="Search modules…")
+    query = st.text_input("Search", key="sidebar_module_search", placeholder="Find a workspace…", label_visibility="collapsed")
     for group_name, group_pages in groups:
         visible = [name for name in group_pages if name in available_pages]
         if query:
@@ -3021,7 +3028,6 @@ def sidebar_navigation(available_pages):
 
 
 def main():
-    service_health = api_readiness()
     role = st.session_state.active_school.get("role", "visitor") if st.session_state.active_school else "visitor"
     available_pages = (
         role_workspace(role)
@@ -3058,16 +3064,6 @@ def main():
     with st.sidebar:
         st.markdown('<div class="sidebar-brand">✦ NORTHSTAR</div><div class="sidebar-sub">SCHOOL MANAGEMENT OS</div>', unsafe_allow_html=True)
         st.markdown("")
-        st.markdown('<div class="sidebar-section">SERVICE HEALTH</div>', unsafe_allow_html=True)
-        if not service_health["configured"]:
-            st.info("API URL not configured")
-        elif service_health["ready"]:
-            st.success("API and database ready")
-        else:
-            st.warning("API waking or database unavailable")
-            if st.button("Retry connection check", key="northstar_retry_health", use_container_width=True):
-                api_readiness.clear()
-                st.rerun()
         if st.session_state.api_token and st.session_state.active_school:
             school = st.session_state.active_school
             st.markdown(f'<div class="panel" style="background:#f7f8fc;border-color:#e7ebf3;padding:.85rem"><div style="font-size:.66rem;color:#8490a5;font-weight:800;letter-spacing:.1em">ACTIVE INSTITUTION</div><div style="font-weight:750;color:#25334d;margin-top:.3rem">{school["name"]}</div><div style="font-size:.72rem;color:#77839a;margin-top:.3rem">{st.session_state.api_user} · {role.replace("_"," ").title()}</div></div>', unsafe_allow_html=True)
@@ -3078,8 +3074,8 @@ def main():
                 role = st.session_state.active_school.get("role", "visitor")
                 available_pages = role_workspace(role)
         else:
-            st.markdown('<span class="tag tag-amber">PUBLIC PRODUCT PREVIEW</span>', unsafe_allow_html=True)
-            st.caption("Explore the interface using fictional sample records.")
+            st.markdown('<div class="preview-banner"><span class="preview-dot"></span><span><b>Explore Northstar</b><small>Interactive product preview</small></span></div>', unsafe_allow_html=True)
+            st.caption("Sample records only · changes are not saved.")
         st.divider()
         current = sidebar_navigation(available_pages)
         st.divider()
