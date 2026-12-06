@@ -54,6 +54,7 @@ class Student(models.Model):
     first_name = models.CharField(max_length=100)
     last_name = models.CharField(max_length=100)
     email = models.EmailField(blank=True)
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="student_profile")
     grade = models.CharField(max_length=40, blank=True)
     section = models.CharField(max_length=40, blank=True)
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
@@ -401,6 +402,76 @@ class Assessment(SchoolRecord):
 
     class Meta:
         ordering = ["-assessment_date", "title"]
+
+
+class Assignment(SchoolRecord):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PUBLISHED = "published", "Published"
+        CLOSED = "closed", "Closed"
+
+    class_subject = models.ForeignKey(ClassSubject, on_delete=models.PROTECT, related_name="assignments")
+    title = models.CharField(max_length=180)
+    instructions = models.TextField(blank=True)
+    due_at = models.DateTimeField(null=True, blank=True)
+    maximum_score = models.DecimalField(max_digits=8, decimal_places=2, default=100)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="created_assignments")
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["due_at", "-created_at"]
+        constraints = [
+            models.CheckConstraint(condition=models.Q(maximum_score__gt=0), name="assignment_positive_max_score"),
+        ]
+
+    def __str__(self):
+        return self.title
+
+
+class AssignmentSubmission(SchoolRecord):
+    class Status(models.TextChoices):
+        SUBMITTED = "submitted", "Submitted"
+        GRADED = "graded", "Graded"
+        RETURNED = "returned", "Returned for revision"
+
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="submissions")
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="assignment_submissions")
+    response_text = models.TextField()
+    submitted_at = models.DateTimeField(default=timezone.now)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.SUBMITTED)
+    score = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    feedback = models.TextField(blank=True)
+    graded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="graded_assignment_submissions")
+    graded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-submitted_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["assignment", "student"], name="unique_assignment_submission_per_student"),
+            models.CheckConstraint(condition=models.Q(score__isnull=True) | models.Q(score__gte=0), name="assignment_submission_nonnegative_score"),
+        ]
+
+
+class AccountActionToken(models.Model):
+    class Purpose(models.TextChoices):
+        EMAIL_VERIFICATION = "email_verification", "Email verification"
+        PASSWORD_RESET = "password_reset", "Password reset"
+        STUDENT_INVITATION = "student_invitation", "Student invitation"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="account_action_tokens")
+    student = models.ForeignKey(Student, null=True, blank=True, on_delete=models.CASCADE, related_name="account_action_tokens")
+    school = models.ForeignKey(School, null=True, blank=True, on_delete=models.CASCADE, related_name="account_action_tokens")
+    purpose = models.CharField(max_length=24, choices=Purpose.choices)
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["purpose", "expires_at"], name="account_token_expiry_idx")]
 
 
 class GradeEntry(SchoolRecord):
