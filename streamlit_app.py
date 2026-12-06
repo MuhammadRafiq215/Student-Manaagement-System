@@ -47,6 +47,7 @@ MODULES = [
     ("Admissions","📝","Applications & enrolment","violet"),
     ("Students","🎓","Student information system","blue"),
     ("Parents & Guardians","👨‍👩‍👧","Family relationships","pink"),
+    ("Family Portal","🏡","Your linked children & school updates","teal"),
     ("Staff & Teachers","👩‍🏫","People & departments","teal"),
     ("Classes & Subjects","📚","Academic structure","amber"),
     ("Timetable","🗓️","Schedules & rooms","violet"),
@@ -576,6 +577,43 @@ def people_page(kind):
                 st.dataframe(pd.DataFrame(records),use_container_width=True,hide_index=True)
             else:
                 st.info("No records have been added to this school's workspace yet.")
+
+            if is_guardian and st.session_state.active_school.get("role") in {"owner", "admin"}:
+                linkable = [
+                    item for item in records
+                    if not item.get("user") and str(item.get("email", "")).strip()
+                ]
+                if linkable:
+                    options = {
+                        f'{item.get("full_name", "Guardian")} · {item.get("email", "")}': item
+                        for item in linkable
+                    }
+                    with st.expander("🔐 Link an existing guardian login"):
+                        st.caption("The guardian must already have a Northstar account using the exact email stored on this school record.")
+                        with st.form("northstar_guardian_account_link"):
+                            chosen_guardian = st.selectbox("Guardian record", list(options))
+                            confirmed = st.checkbox(
+                                "I have independently verified this guardian's identity and control of the recorded email using the school's approved process."
+                            )
+                            link_account = st.form_submit_button("Verify and link account", type="primary")
+                            if link_account:
+                                if not confirmed:
+                                    st.error("Confirm the school's identity-verification step before linking.")
+                                else:
+                                    try:
+                                        api_request(
+                                            "POST",
+                                            f'/api/guardians/{options[chosen_guardian]["id"]}/link-account/',
+                                            json={"confirm_identity": True},
+                                        )
+                                        st.success("Guardian account linked. The guardian can now sign in and access their permitted family portal.")
+                                        st.rerun()
+                                    except requests.HTTPError as exc:
+                                        st.error(f"Account was not linked: {exc.response.text[:300]}")
+                                    except requests.RequestException as exc:
+                                        st.error(f"Account-linking service is unavailable: {exc}")
+                else:
+                    st.caption("No unlinked guardian records with an email address are available.")
             return
         except requests.RequestException as exc:
             st.error(f"Could not load records: {exc}")
@@ -585,6 +623,79 @@ def people_page(kind):
         st.dataframe(pd.DataFrame([{"Guardian":"Samina Khan","Learner":"Aisha Khan","Relationship":"Mother","Portal":"Preview"},{"Guardian":"Imran Ahmed","Learner":"Hamza Ahmed","Relationship":"Father","Portal":"Preview"}]),use_container_width=True,hide_index=True)
     else:
         st.dataframe(pd.DataFrame(SEED_STAFF),use_container_width=True,hide_index=True)
+
+def family_portal_page():
+    heading(
+        "NORTHSTAR • FAMILY CONNECTION",
+        "Your Family Portal",
+        "A private view of the children linked to your guardian account and the updates your school has shared.",
+    )
+    if not (API_BASE and st.session_state.api_token and st.session_state.active_school):
+        st.info("Sign in through your school's connected Northstar account to access your private family information.")
+        return
+    if st.session_state.active_school.get("role") != "guardian":
+        st.warning("The Family Portal is available to guardian accounts only.")
+        return
+
+    try:
+        payload = api_request("GET", "/api/guardian-portal/")
+    except requests.HTTPError as exc:
+        if exc.response is not None and exc.response.status_code == 403:
+            st.info("Your account is not linked to a guardian record yet. Please contact your school's administration to complete identity verification and account linking.")
+        else:
+            st.error("Your family information could not be loaded. Please contact the school if this continues.")
+        return
+    except requests.RequestException:
+        st.error("The family service is temporarily unavailable. Please try again shortly.")
+        return
+
+    children = payload.get("children", [])
+    announcements = payload.get("announcements", [])
+    panel_title("Your linked children", "Only children connected to your verified guardian record appear here.")
+    if not children:
+        st.info("No active child records are currently linked to this account. Contact the school office if you believe this is incorrect.")
+    for child in children:
+        with st.container(border=True):
+            name = f'{child.get("first_name", "")} {child.get("last_name", "")}'.strip()
+            left, right = st.columns([3, 1])
+            with left:
+                st.markdown(f"**{html_escape(name)}**")
+                st.caption(
+                    f'{html_escape(str(child.get("grade") or "Grade not set"))} · '
+                    f'Section {html_escape(str(child.get("section") or "—"))} · '
+                    f'{html_escape(str(child.get("relationship") or "Guardian"))}'
+                )
+            with right:
+                st.caption("Primary contact" if child.get("is_primary_contact") else "Linked guardian")
+            attendance = child.get("attendance")
+            if not child.get("academic_updates_enabled"):
+                st.info("The school has not enabled academic updates for this guardian relationship.")
+            elif attendance is None or not attendance.get("total_sessions"):
+                st.caption("No attendance records are available yet.")
+            else:
+                cols = st.columns(4)
+                with cols[0]:
+                    metric_card("Attendance", f'{attendance.get("attendance_rate", 0):.1f}%', "Present or late", "✓")
+                with cols[1]:
+                    metric_card("Present", str(attendance.get("present", 0)), "Recorded sessions", "✓")
+                with cols[2]:
+                    metric_card("Absent", str(attendance.get("absent", 0)), "Recorded sessions", "!")
+                with cols[3]:
+                    metric_card("Late", str(attendance.get("late", 0)), "Recorded sessions", "◷")
+
+    st.markdown("")
+    panel_title("School announcements", "Published updates intended for all school members or parents and guardians.")
+    if not announcements:
+        st.info("There are no current family announcements.")
+    for notice in announcements:
+        with st.container(border=True):
+            st.markdown(f'**{html_escape(str(notice.get("title", "School update")))}**')
+            if notice.get("category"):
+                st.caption(html_escape(str(notice["category"])))
+            st.write(notice.get("message", ""))
+            if notice.get("published_at"):
+                st.caption(f'Published {str(notice["published_at"])[:10]}')
+
 
 def academics_page():
     heading("ACADEMICS • CURRICULUM & LEARNING", "Classes & subjects",
@@ -1307,11 +1418,12 @@ def set_active_page(page_name):
 def role_workspace(role):
     """Keep the interface focused on each membership role; API permissions remain authoritative."""
     all_pages = [item[0] for item in MODULES]
+    school_admin_pages = [page for page in all_pages if page != "Family Portal"]
     access = {
-        "owner": all_pages,
-        "admin": all_pages,
+        "owner": school_admin_pages,
+        "admin": school_admin_pages,
         "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Communications", "Community Learning Hub", "Events & Calendar"],
-        "guardian": ["Overview", "Communications", "Community Learning Hub", "Events & Calendar"],
+        "guardian": ["Overview", "Family Portal", "Communications", "Community Learning Hub", "Events & Calendar"],
         "student": ["Overview", "Communications", "Community Learning Hub", "Events & Calendar"],
     }
     return access.get(role, ["Overview"])
@@ -1402,6 +1514,7 @@ def main():
         "Admissions": admissions_page,
         "Students": students_page,
         "Parents & Guardians": lambda: people_page("Parents & Guardians"),
+        "Family Portal": family_portal_page,
         "Staff & Teachers": lambda: people_page("Staff & Teachers"),
         "Classes & Subjects": academics_page,
         "Timetable": timetable_page,
