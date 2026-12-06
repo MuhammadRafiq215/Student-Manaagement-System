@@ -29,7 +29,9 @@ These references inform feature coverage and workflow design. Northstar should k
 
 ### Phase 2 — Core school operations
 - [x] Token sign-in and initial school-owner registration with school membership creation
-- [ ] Full account lifecycle hardening: email verification, recovery, invitations and production-grade abuse controls
+- [x] Email-verified school-owner activation and single-use password recovery
+- [x] School-admin-issued, expiring student invitations with email-bound account linking
+- [ ] Further account lifecycle hardening: verification resend, account recovery support and production-grade abuse controls
 - [ ] RBAC for administrator, teacher, student and parent/guardian
 - [ ] Admissions, enrolment and student profiles
 - [ ] Classes, sections, subjects, academic years and timetables
@@ -43,7 +45,8 @@ These references inform feature coverage and workflow design. Northstar should k
 - [x] Extended guardian portal v2: published official report cards, subject results, teacher/principal comments and PDF downloads
 - [ ] Further guardian portal: billing statements, document access and secure messaging
 - [x] School announcements v1: persistent drafts, controlled publishing, audience targeting and audit history
-- [ ] Calendar, direct messaging and notification preferences
+- [x] Private parent–teacher messaging limited to linked guardians and assigned class teachers
+- [ ] Calendar, message notifications and notification preferences
 - [x] Public Community Learning Hub with curated external learning, family/wellbeing and digital-safety resources
 - [ ] Library, transport, inventory and document management
 - [ ] Behavior, wellbeing and safeguarding workflows with strict access controls
@@ -55,7 +58,10 @@ These references inform feature coverage and workflow design. Northstar should k
 - [ ] Database migrations, backups, restore drills and retention policies
 - [ ] Accessibility, localization and mobile-responsive review
 - [ ] Security review, performance testing and deployment monitoring
-- [ ] Verified student-account linking and student self-service portal (blocked until a safe, school-attested student identity-linking workflow exists)
+- [x] School-attested student account linking through one-time email invitations
+- [x] Student learning dashboard with linked attendance, published report cards and active class enrolments
+- [x] Assignments, written submissions, teacher grading and feedback
+- [ ] Student file uploads, rubrics, learning portfolios and richer progress history
 - [ ] REST API and installable PWA/mobile-friendly experience
 
 ## Definition of done
@@ -64,4 +70,4 @@ A feature is not complete merely because it appears on screen. It needs validate
 
 ## Current limitations
 
-The Streamlit app offers a fictional public preview and a visible school sign-in / school-owner registration journey backed by the Django API. Preview records remain fictional and session-only. School registration currently creates the first owner account and school membership; email verification, password recovery, invitations and production-grade abuse controls remain outstanding. A student self-service portal is intentionally withheld until each student can be securely linked to a verified school record. Do not use real student data until deployment, security and operational controls have been independently reviewed.
+The Streamlit app offers a fictional public preview and a visible school sign-in / school-owner registration journey backed by the Django API. Preview records remain fictional and session-only. School registration now creates an inactive owner account and school membership, then activates the account only after a one-time email verification link is confirmed. Password recovery revokes existing API tokens. Student accounts are created only through school-admin-issued, expiring invitations sent to the email already stored on the student record. Email delivery must be configured in the deployment environment; otherwise registration and invitations remain unavailable. Student self-service now uses linked records and school membership checks. Do not use real student data until deployment, email delivery, monitoring and security controls have been independently reviewed. Do not use real student data until deployment, security and operational controls have been independently reviewed.
