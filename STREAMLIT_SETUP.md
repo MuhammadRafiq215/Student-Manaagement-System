@@ -26,6 +26,10 @@ NORTHSTAR_API_URL = "https://your-django-api.example.com"
 
 Do not include a trailing `/api` in the URL. Do not put Django credentials or secret keys in Streamlit secrets; those belong only in the Django service's environment.
 
+The API exposes two public operational checks:
+- `GET /health/` is a lightweight liveness check for the hosting platform.
+- `GET /ready/` also checks the configured database and returns HTTP 503 when the database is unavailable. Streamlit uses this readiness check for its sidebar service indicator.
+
 ## Django API deployment
 
 Deploy `backend/` as a separate Django service with a managed PostgreSQL database. Configure `DJANGO_SECRET_KEY`, `DJANGO_DEBUG=false`, `DJANGO_ALLOWED_HOSTS`, `DATABASE_URL` and (where needed) `CSRF_TRUSTED_ORIGINS`. Configure `CACHE_URL` with managed Redis before scaling to multiple application workers. Run `python manage.py migrate` from the backend directory and serve the Django application using the hosting provider's supported process configuration.
