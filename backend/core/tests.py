@@ -2,7 +2,10 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from rest_framework.test import APITestCase
 
-from .models import School, SchoolMembership, Student
+from .models import (
+    AcademicYear, ClassEnrollment, ClassSubject, School, SchoolClass,
+    SchoolMembership, Student, Subject,
+)
 
 User = get_user_model()
 
@@ -140,11 +143,12 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
         self.assertEqual(response.status_code, 403)
 
     def test_cross_school_linked_records_are_rejected(self):
+        from .models import Guardian
         other_student = Student.objects.create(
             school=self.other_school, admission_number="O-001",
             first_name="Other", last_name="Learner",
         )
-        guardian = __import__("core.models", fromlist=["Guardian"]).Guardian.objects.create(
+        guardian = Guardian.objects.create(
             school=self.school, full_name="Parent Example", email="parent@example.com"
         )
         response = self.client.post(
@@ -198,11 +202,9 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
         )
         self.assertEqual(response.status_code, 400)
 
-    def test_teacher_can_write_attendance_but_not_finance(self):
-        from .models import AttendanceRecord, SchoolClass, AcademicYear
-        membership = SchoolMembership.objects.get(user=self.user, school=self.school)
-        membership.role = "teacher"
-        membership.save()
+    def test_teacher_can_write_attendance_only_for_assigned_enrolled_students(self):
+        from .models import AttendanceRecord
+        SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="teacher")
         year = AcademicYear.objects.create(
             school=self.school, name="2026", starts_on="2026-01-01", ends_on="2026-12-31"
         )
@@ -210,7 +212,14 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
             school=self.school, name="Grade 10 A", grade_level="10",
             section="A", academic_year=year,
         )
+        subject = Subject.objects.create(school=self.school, name="Mathematics")
+        ClassSubject.objects.create(
+            school=self.school, school_class=school_class, subject=subject, teacher=self.user
+        )
         student = Student.objects.get(school=self.school, admission_number="N-001")
+        ClassEnrollment.objects.create(
+            school=self.school, student=student, school_class=school_class, enrolled_on="2026-01-01"
+        )
         attendance = self.client.post(
             "/api/attendance/",
             {"student": str(student.id), "school_class": str(school_class.id),
@@ -218,6 +227,7 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
             format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
         )
         self.assertEqual(attendance.status_code, 201)
+        self.assertTrue(AttendanceRecord.objects.filter(student=student, school_class=school_class).exists())
         invoices = self.client.post(
             "/api/fee-invoices/",
             {"student": str(student.id), "invoice_number": "INV-1",
@@ -227,6 +237,43 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
         )
         self.assertEqual(invoices.status_code, 403)
 
+    def test_teacher_sees_only_assigned_classes(self):
+        SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="teacher")
+        year = AcademicYear.objects.create(
+            school=self.school, name="2027", starts_on="2027-01-01", ends_on="2027-12-31"
+        )
+        assigned = SchoolClass.objects.create(
+            school=self.school, name="Grade 8 A", grade_level="8", section="A", academic_year=year,
+        )
+        unassigned = SchoolClass.objects.create(
+            school=self.school, name="Grade 9 B", grade_level="9", section="B", academic_year=year,
+        )
+        subject = Subject.objects.create(school=self.school, name="Science")
+        ClassSubject.objects.create(
+            school=self.school, school_class=assigned, subject=subject, teacher=self.user
+        )
+        response = self.client.get("/api/classes/", HTTP_X_SCHOOL_ID=str(self.school.id))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["id"], str(assigned.id))
+        self.assertNotEqual(response.data["results"][0]["id"], str(unassigned.id))
+
+    def test_teacher_cannot_mark_attendance_for_unassigned_class(self):
+        SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="teacher")
+        year = AcademicYear.objects.create(
+            school=self.school, name="2028", starts_on="2028-01-01", ends_on="2028-12-31"
+        )
+        unassigned = SchoolClass.objects.create(
+            school=self.school, name="Grade 6 C", grade_level="6", section="C", academic_year=year,
+        )
+        student = Student.objects.get(school=self.school, admission_number="N-001")
+        response = self.client.post(
+            "/api/attendance/",
+            {"student": str(student.id), "school_class": str(unassigned.id),
+             "attendance_date": "2026-12-02", "status": "present"},
+            format="json", HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 403)
 
 
 class HealthEndpointTests(APITestCase):
