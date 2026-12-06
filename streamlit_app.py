@@ -2663,6 +2663,31 @@ def operational_workspace(name, module, definitions):
         st.download_button("Export register (CSV)", csv, f"northstar-{module}-register.csv", "text/csv")
     else:
         st.info("No records have been added to this register yet.")
+    if module == "inventory":
+        movements = [row for row in records if row.get("record_type") == "movement"]
+        balances = {}
+        for movement in movements:
+            fields = (movement.get("payload") or {}).get("source_fields") or {}
+            code = fields.get("item_code", "")
+            try:
+                quantity = float(fields.get("quantity", 0) or 0)
+            except (TypeError, ValueError):
+                quantity = 0
+            movement_type = str(fields.get("movement_type", "")).strip().lower()
+            balances[code] = balances.get(code, 0) + (quantity if movement_type == "received" else -quantity if movement_type == "issued" else 0)
+        if balances:
+            st.markdown("### Stock on hand")
+            stock_rows = [{"Item code": code, "Available quantity": max(value, 0)} for code, value in sorted(balances.items())]
+            st.dataframe(pd.DataFrame(stock_rows), use_container_width=True, hide_index=True)
+    if module == "library":
+        active_loans = [row for row in records if row.get("record_type") == "loan" and row.get("status") == "on_loan"]
+        st.caption(f"{len(active_loans)} book loan(s) currently marked as on loan.")
+    if module == "transport":
+        active_allocations = [row for row in records if row.get("record_type") == "allocation" and row.get("status") == "active"]
+        st.caption(f"{len(active_allocations)} active student transport allocation(s).")
+    if module == "hr":
+        pending_leave = [row for row in records if row.get("record_type") == "leave" and row.get("status") == "active"]
+        st.caption(f"{len(pending_leave)} leave request(s) awaiting an administrator's review.")
     if not live:
         st.caption("Demonstration entries are held only in this browser session. They are not school records and will not be shared with other users.")
 
@@ -2677,7 +2702,7 @@ def generic_module(name):
         "Transport": ("transport", [
             ("vehicle", "Vehicles", [("registration","Registration number","ABC-123"),("name","Vehicle name","School bus 01"),("vehicle_type","Vehicle type","Bus / Van"),("capacity","Seat capacity","e.g. 30"),("inspection_due","Inspection due","YYYY-MM-DD")]),
             ("driver", "Drivers", [("staff_code","Employee reference","EMP-001"),("full_name","Driver name","Full name"),("licence_reference","Licence reference","Reference only"),("phone","Contact number","School contact")]),
-            ("route", "Routes", [("route_code","Route code","R-001"),("name","Route name","North route"),("stops","Stops (in order)","Stop A, Stop B, Stop C"),("departure","Departure time","07:15")]),
+            ("route", "Routes", [("route_code","Route code","R-001"),("name","Route name","North route"),("stops","Stops (in order)","Stop A, Stop B, Stop C"),("departure","Departure time","07:15"),("capacity","Seat capacity","e.g. 30")]),
             ("allocation", "Student allocations", [("reference","Allocation reference","AL-001"),("student_id","Student admission number","STU-001"),("route_code","Route code","R-001"),("pickup_stop","Pickup stop","Stop A")]),
         ]),
         "Facilities": ("facilities", [
