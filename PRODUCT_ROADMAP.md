@@ -37,7 +37,8 @@ These references inform feature coverage and workflow design. Northstar should k
 
 ### Phase 3 — Administration and community
 - [ ] Fee plans, invoices, scholarships and payment reconciliation
-- [ ] Parent/guardian portal and student-family relationships
+- [x] Family Portal v1: audited guardian-account linking, linked-child visibility, attendance summaries and family announcements
+- [ ] Extended guardian portal: grades, billing statements, document access and secure messaging
 - [x] School announcements v1: persistent drafts, controlled publishing, audience targeting and audit history
 - [ ] Calendar, direct messaging and notification preferences
 - [x] Public Community Learning Hub with curated external learning, family/wellbeing and digital-safety resources

@@ -93,7 +93,11 @@ class FeePaymentSerializer(SchoolOwnedSerializer):
                 raise serializers.ValidationError({"amount": "The payment exceeds the invoice's remaining balance."})
         return attrs
 GradeEntrySerializer = school_serializer(GradeEntry)
-GuardianSerializer = school_serializer(Guardian)
+class GuardianSerializer(SchoolOwnedSerializer):
+    class Meta:
+        model = Guardian
+        fields = "__all__"
+        read_only_fields = ("id", "school", "created_at", "updated_at", "user")
 SchoolClassSerializer = school_serializer(SchoolClass)
 SchoolNotificationSerializer = school_serializer(SchoolNotification)
 StaffProfileSerializer = school_serializer(StaffProfile)

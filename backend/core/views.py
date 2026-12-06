@@ -331,6 +331,179 @@ class StudentGuardianViewSet(SchoolScopedViewSet):
     serializer_class = StudentGuardianSerializer
 
 
+class GuardianAccountLinkAPIView(APIView):
+    """Link an existing account after a school administrator verifies the guardian offline."""
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+
+    @transaction.atomic
+    def post(self, request, guardian_id):
+        if request.data.get("confirm_identity") is not True:
+            return Response(
+                {"detail": "A school administrator must confirm that the guardian's identity and email were verified using the school's approved process."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        school_id = request.headers.get("X-School-ID")
+        guardian = Guardian.objects.select_for_update().filter(
+            pk=guardian_id, school_id=school_id, school__is_active=True
+        ).first()
+        if guardian is None:
+            return Response({"detail": "Guardian record not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not guardian.email.strip():
+            return Response(
+                {"detail": "Add the guardian's verified email address to the school record before linking an account."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if guardian.user_id:
+            return Response(
+                {"detail": "This guardian record is already linked to an account."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        User = get_user_model()
+        matching_users = list(
+            User.objects.filter(email__iexact=guardian.email.strip(), is_active=True).order_by("pk")[:2]
+        )
+        if len(matching_users) != 1:
+            return Response(
+                {"detail": "Exactly one active account must match the guardian email. Ask the guardian to create an account or resolve duplicate email records first."},
+                status=status.HTTP_404_NOT_FOUND if not matching_users else status.HTTP_409_CONFLICT,
+            )
+        user = matching_users[0]
+
+        if Guardian.objects.filter(school_id=school_id, user=user).exists():
+            return Response(
+                {"detail": "This account is already linked to another guardian record in this school."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        membership = SchoolMembership.objects.select_for_update().filter(
+            user=user, school_id=school_id
+        ).first()
+        if membership and membership.role != SchoolMembership.Role.GUARDIAN:
+            return Response(
+                {"detail": "This account already has a different role in this school. Ask a school owner to resolve the membership first."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        guardian.user = user
+        guardian.save(update_fields=["user", "updated_at"])
+        if membership is None:
+            SchoolMembership.objects.create(
+                user=user, school_id=school_id, role=SchoolMembership.Role.GUARDIAN,
+                is_active=True,
+            )
+        elif not membership.is_active:
+            membership.is_active = True
+            membership.save(update_fields=["is_active"])
+
+        AuditEvent.objects.create(
+            school=guardian.school,
+            actor=request.user,
+            action="guardian_account_linked",
+            object_type="Guardian",
+            object_id=str(guardian.pk),
+            details={"linked_user_id": str(user.pk), "identity_confirmed_by_admin": True},
+        )
+        return Response(
+            {
+                "guardian_id": str(guardian.pk),
+                "school_id": str(guardian.school_id),
+                "membership_role": SchoolMembership.Role.GUARDIAN,
+                "linked": True,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class GuardianPortalAPIView(APIView):
+    """Return only the signed-in guardian's linked children and permitted updates."""
+    permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    read_roles = {SchoolMembership.Role.GUARDIAN}
+    write_roles = set()
+
+    def get(self, request):
+        school_id = request.headers.get("X-School-ID")
+        guardians = Guardian.objects.filter(
+            school_id=school_id, school__is_active=True, user=request.user
+        )
+        if not guardians.exists():
+            return Response(
+                {"detail": "Your guardian account has not been linked to a school guardian record yet."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        links = StudentGuardian.objects.filter(
+            school_id=school_id,
+            guardian__in=guardians,
+            guardian__school_id=school_id,
+            student__school_id=school_id,
+        ).select_related("student", "guardian").order_by("-is_primary", "student__last_name")
+
+        children = []
+        for link in links:
+            student = link.student
+            if student.status != Student.Status.ACTIVE:
+                continue
+
+            attendance_summary = None
+            if link.receives_academic_updates:
+                counts = {
+                    row["status"]: row["total"]
+                    for row in AttendanceRecord.objects.filter(
+                        school_id=school_id, student_id=student.pk, school_class__school_id=school_id
+                    ).values("status").annotate(total=models.Count("id"))
+                }
+                total = sum(counts.values())
+                attended = counts.get(AttendanceRecord.Status.PRESENT, 0) + counts.get(AttendanceRecord.Status.LATE, 0)
+                attendance_summary = {
+                    "total_sessions": total,
+                    "present": counts.get(AttendanceRecord.Status.PRESENT, 0),
+                    "absent": counts.get(AttendanceRecord.Status.ABSENT, 0),
+                    "late": counts.get(AttendanceRecord.Status.LATE, 0),
+                    "excused": counts.get(AttendanceRecord.Status.EXCUSED, 0),
+                    "attendance_rate": round(attended / total * 100, 1) if total else None,
+                }
+
+            children.append({
+                "id": str(student.pk),
+                "admission_number": student.admission_number,
+                "first_name": student.first_name,
+                "last_name": student.last_name,
+                "grade": student.grade,
+                "section": student.section,
+                "relationship": link.guardian.relationship,
+                "is_primary_contact": link.is_primary,
+                "academic_updates_enabled": link.receives_academic_updates,
+                "attendance": attendance_summary,
+            })
+
+        announcements = list(
+            SchoolAnnouncement.objects.filter(
+                school_id=school_id,
+                status=SchoolAnnouncement.Status.PUBLISHED,
+                published_at__lte=timezone.now(),
+                audience__in=[
+                    SchoolAnnouncement.Audience.ALL_SCHOOL,
+                    SchoolAnnouncement.Audience.PARENTS_GUARDIANS,
+                ],
+            ).filter(
+                models.Q(expires_at__isnull=True) | models.Q(expires_at__gt=timezone.now())
+            ).order_by("-published_at").values(
+                "id", "title", "message", "category", "published_at", "expires_at"
+            )[:20]
+        )
+        for item in announcements:
+            item["id"] = str(item["id"])
+
+        return Response({
+            "children": children,
+            "announcements": announcements,
+        })
+
+
 class AcademicYearViewSet(SchoolScopedViewSet):
     queryset = AcademicYear.objects.all()
     serializer_class = AcademicYearSerializer

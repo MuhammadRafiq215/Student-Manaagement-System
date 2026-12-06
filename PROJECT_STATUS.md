@@ -16,6 +16,8 @@
 - GitHub Actions workflow for Python compilation, Django checks, migration consistency and backend tests.
 - Public Community Learning Hub available without sign-in, with searchable links to curated learning, family/wellbeing and digital-safety resources.
 - School announcements v1: persistent school-scoped drafts and published notices, audience-specific feeds, role-checked publishing and audit events.
+- Family Portal v1: owner/admin-only guardian account linking by unique exact email match after an explicit school identity-verification attestation; guardian-only endpoint returns linked active children, preference-controlled attendance summaries and family-facing published notices.
+- Guardian account links are audited; guardian user assignment is read-only through the generic guardian serializer; one guardian account per school is enforced by a database constraint.
 - Legacy Flask source files, Flask dependencies and the tracked SQLite database removed from the current branch.
 
 ## Not yet complete
@@ -24,9 +26,10 @@
 - Streamlit now displays a database-aware readiness indicator so configuration, API availability and database connectivity are not confused.
 - The Render API deployment is configured with Neon PostgreSQL; live end-to-end verification of database-backed workflows is still required.
 - Attendance register now saves a whole class register through one atomic API request, validates the school/class/student scope, records the marking user and writes an audit event. The Streamlit screen reports failure without leaving a partially saved register.
-- Full assessment/gradebook workflows, guardian self-service, persistent school-authored public notices, richer communications and comprehensive reporting remain future work.
+- Advanced guardian self-service (grades, billing statements, documents and messaging), full assessment/gradebook workflows, persistent school-authored public notices and comprehensive reporting remain future work.
 - Community Learning Hub links to external providers; Northstar does not claim to verify third-party availability, collect learner information through those links, or provide professional wellbeing support.
 - The new CI workflow has been added; its first successful run still needs confirmation.
+- Guardian account linking requires an administrator to verify the guardian's identity and email outside Northstar before confirming the link. The first release does not provide self-service invitations or email verification.
 - Streamlit Community Cloud redeployment and live behavior have not yet been independently verified.
 
 ## Data and history note

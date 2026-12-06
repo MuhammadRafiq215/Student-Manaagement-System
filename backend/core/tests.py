@@ -1,5 +1,6 @@
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from .models import School, SchoolMembership, Student
@@ -454,3 +455,198 @@ class SchoolAnnouncementAPITests(APITestCase):
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 0)
+
+
+class SecureFamilyPortalTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        from .models import (
+            AcademicYear, AttendanceRecord, Guardian, SchoolAnnouncement,
+            SchoolClass, StudentGuardian,
+        )
+        self.AcademicYear = AcademicYear
+        self.AttendanceRecord = AttendanceRecord
+        self.Guardian = Guardian
+        self.SchoolAnnouncement = SchoolAnnouncement
+        self.SchoolClass = SchoolClass
+        self.StudentGuardian = StudentGuardian
+
+        self.admin = User.objects.create_user(
+            username="family-admin", email="admin@family.test",
+            password="test-password-123",
+        )
+        self.guardian_user = User.objects.create_user(
+            username="family-parent", email="parent@family.test",
+            password="test-password-123",
+        )
+        self.other_user = User.objects.create_user(
+            username="unlinked-parent", email="other@family.test",
+            password="test-password-123",
+        )
+        self.school = School.objects.create(name="Family Academy", slug="family-academy")
+        SchoolMembership.objects.create(
+            user=self.admin, school=self.school, role=SchoolMembership.Role.ADMIN
+        )
+        self.year = AcademicYear.objects.create(
+            school=self.school, name="2026-2027",
+            starts_on="2026-08-01", ends_on="2027-06-30", is_current=True,
+        )
+        self.school_class = SchoolClass.objects.create(
+            school=self.school, name="Grade 8 A", grade_level="8",
+            section="A", academic_year=self.year,
+        )
+        self.student = Student.objects.create(
+            school=self.school, admission_number="F-001",
+            first_name="Amina", last_name="Example",
+            grade="Grade 8", section="A",
+        )
+        self.unlinked_student = Student.objects.create(
+            school=self.school, admission_number="F-002",
+            first_name="Bilal", last_name="Example",
+            grade="Grade 8", section="A",
+        )
+        self.guardian = self.Guardian.objects.create(
+            school=self.school, full_name="Parent Example",
+            email="parent@family.test", relationship="Mother",
+        )
+        self.headers = {"HTTP_X_SCHOOL_ID": str(self.school.pk)}
+
+    def test_admin_can_link_only_the_unique_matching_account_and_audit_it(self):
+        from .models import AuditEvent
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            f"/api/guardians/{self.guardian.pk}/link-account/",
+            {"confirm_identity": True},
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data["linked"])
+        self.guardian.refresh_from_db()
+        self.assertEqual(self.guardian.user, self.guardian_user)
+        membership = SchoolMembership.objects.get(
+            user=self.guardian_user, school=self.school
+        )
+        self.assertEqual(membership.role, SchoolMembership.Role.GUARDIAN)
+        self.assertTrue(AuditEvent.objects.filter(
+            school=self.school, actor=self.admin,
+            action="guardian_account_linked", object_id=str(self.guardian.pk),
+        ).exists())
+
+    def test_account_link_requires_admin_identity_confirmation(self):
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            f"/api/guardians/{self.guardian.pk}/link-account/",
+            {"confirm_identity": False},
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 400)
+        self.guardian.refresh_from_db()
+        self.assertIsNone(self.guardian.user_id)
+
+    def test_account_link_rejects_existing_non_guardian_membership(self):
+        SchoolMembership.objects.create(
+            user=self.guardian_user, school=self.school,
+            role=SchoolMembership.Role.TEACHER,
+        )
+        self.client.force_authenticate(user=self.admin)
+        response = self.client.post(
+            f"/api/guardians/{self.guardian.pk}/link-account/",
+            {"confirm_identity": True},
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 409)
+        self.guardian.refresh_from_db()
+        self.assertIsNone(self.guardian.user_id)
+
+    def test_guardian_portal_returns_only_linked_children_and_permitted_updates(self):
+        from .models import AuditEvent
+        self.guardian.user = self.guardian_user
+        self.guardian.save(update_fields=["user", "updated_at"])
+        SchoolMembership.objects.create(
+            user=self.guardian_user, school=self.school,
+            role=SchoolMembership.Role.GUARDIAN,
+        )
+        self.StudentGuardian.objects.create(
+            school=self.school, student=self.student, guardian=self.guardian,
+            is_primary=True, receives_academic_updates=True,
+        )
+        self.AttendanceRecord.objects.create(
+            school=self.school, student=self.student, school_class=self.school_class,
+            attendance_date="2026-12-01", status="present",
+        )
+        self.AttendanceRecord.objects.create(
+            school=self.school, student=self.student, school_class=self.school_class,
+            attendance_date="2026-12-02", status="absent",
+        )
+        self.SchoolAnnouncement.objects.create(
+            school=self.school, title="Family meeting",
+            message="Meeting details for families.",
+            audience="parents_guardians", status="published",
+            published_at=timezone.now(),
+        )
+        self.SchoolAnnouncement.objects.create(
+            school=self.school, title="Student-only notice",
+            message="Not for guardians.",
+            audience="students", status="published",
+            published_at=timezone.now(),
+        )
+        self.client.force_authenticate(user=self.guardian_user)
+        response = self.client.get("/api/guardian-portal/", **self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([row["id"] for row in response.data["children"]], [str(self.student.pk)])
+        attendance = response.data["children"][0]["attendance"]
+        self.assertEqual(attendance["total_sessions"], 2)
+        self.assertEqual(attendance["present"], 1)
+        self.assertEqual(attendance["absent"], 1)
+        self.assertEqual(attendance["attendance_rate"], 50.0)
+        self.assertEqual(
+            [row["title"] for row in response.data["announcements"]],
+            ["Family meeting"],
+        )
+        self.assertNotIn(
+            str(self.unlinked_student.pk),
+            [row["id"] for row in response.data["children"]],
+        )
+
+    def test_guardian_portal_honours_academic_update_preference(self):
+        self.guardian.user = self.guardian_user
+        self.guardian.save(update_fields=["user", "updated_at"])
+        SchoolMembership.objects.create(
+            user=self.guardian_user, school=self.school,
+            role=SchoolMembership.Role.GUARDIAN,
+        )
+        self.StudentGuardian.objects.create(
+            school=self.school, student=self.student, guardian=self.guardian,
+            receives_academic_updates=False,
+        )
+        self.client.force_authenticate(user=self.guardian_user)
+        response = self.client.get("/api/guardian-portal/", **self.headers)
+        self.assertEqual(response.status_code, 200)
+        child = response.data["children"][0]
+        self.assertFalse(child["academic_updates_enabled"])
+        self.assertIsNone(child["attendance"])
+
+    def test_unlinked_guardian_membership_cannot_access_family_records(self):
+        SchoolMembership.objects.create(
+            user=self.other_user, school=self.school,
+            role=SchoolMembership.Role.GUARDIAN,
+        )
+        self.client.force_authenticate(user=self.other_user)
+        response = self.client.get("/api/guardian-portal/", **self.headers)
+        self.assertEqual(response.status_code, 403)
+
+    def test_teacher_cannot_use_guardian_account_link_endpoint(self):
+        teacher = User.objects.create_user(
+            username="family-teacher", email="teacher@family.test",
+            password="test-password-123",
+        )
+        SchoolMembership.objects.create(
+            user=teacher, school=self.school, role=SchoolMembership.Role.TEACHER
+        )
+        self.client.force_authenticate(user=teacher)
+        response = self.client.post(
+            f"/api/guardians/{self.guardian.pk}/link-account/",
+            {"confirm_identity": True},
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 403)
