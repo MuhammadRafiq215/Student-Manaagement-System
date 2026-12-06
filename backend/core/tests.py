@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.utils import timezone
+from django.test import override_settings
+from django.core import mail
 from rest_framework.test import APITestCase
 
 from .models import School, SchoolMembership, Student
@@ -80,8 +82,14 @@ class TenantBoundaryTests(APITestCase):
         response = self.client.get("/api/students/", HTTP_X_SCHOOL_ID=str(self.school.id))
         self.assertEqual(response.status_code, 403)
 
-    def test_school_signup_creates_owner_and_school(self):
+    @override_settings(
+        EMAIL_HOST="localhost",
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="Northstar <accounts@example.test>",
+    )
+    def test_school_signup_creates_pending_owner_and_school(self):
         cache.clear()
+        mail.outbox = []
         response = self.client.post(
             "/api/signup/",
             {
@@ -92,9 +100,11 @@ class TenantBoundaryTests(APITestCase):
             },
             format="json",
         )
-        self.assertEqual(response.status_code, 201)
-        self.assertTrue(response.data["token"])
+        self.assertEqual(response.status_code, 202)
+        self.assertNotIn("token", response.data)
+        self.assertEqual(len(mail.outbox), 1)
         owner = User.objects.get(username="new-owner")
+        self.assertFalse(owner.is_active)
         membership = SchoolMembership.objects.get(user=owner)
         self.assertEqual(membership.role, SchoolMembership.Role.OWNER)
         self.assertEqual(membership.school.name, "Example Academy")
