@@ -1330,28 +1330,41 @@ class OfficialReportCardAPIView(APIView):
         if not roster:
             return Response({"detail": "There are no active students in this class roster."}, status=400)
 
-        created = 0
-        existing = 0
-        for student in roster:
-            card, was_created = ReportCard.objects.get_or_create(
-                school_id=school_id, student=student, academic_period=period,
-                defaults={
-                    "school_class": school_class, "grading_scale": scale,
-                    "created_by": request.user,
-                },
+        existing_student_ids = set(
+            ReportCard.objects.filter(
+                school_id=school_id, academic_period=period,
+                student_id__in=[student.pk for student in roster],
+            ).values_list("student_id", flat=True)
+        )
+        new_students = [student for student in roster if student.pk not in existing_student_ids]
+        existing = len(existing_student_ids)
+        cards = [
+            ReportCard(
+                school_id=school_id, student=student, school_class=school_class,
+                academic_period=period, grading_scale=scale, created_by=request.user,
             )
-            if not was_created:
-                existing += 1
-                continue
+            for student in new_students
+        ]
+        ReportCard.objects.bulk_create(cards)
+
+        grade_entries = GradeEntry.objects.filter(
+            school_id=school_id,
+            student_id__in=[student.pk for student in new_students],
+            assessment__school_id=school_id,
+            assessment__class_subject_id__in=[assignment.pk for assignment in assignments],
+            assessment__assessment_date__gte=period.starts_on,
+            assessment__assessment_date__lte=period.ends_on,
+        ).select_related("assessment")
+        entries_by_subject = {}
+        for entry in grade_entries:
+            key = (entry.student_id, entry.assessment.class_subject_id)
+            entries_by_subject.setdefault(key, []).append(entry)
+
+        subject_rows = []
+        for card in cards:
             subject_percentages = []
             for assignment in assignments:
-                entries = GradeEntry.objects.filter(
-                    school_id=school_id, student=student,
-                    assessment__school_id=school_id,
-                    assessment__class_subject=assignment,
-                    assessment__assessment_date__gte=period.starts_on,
-                    assessment__assessment_date__lte=period.ends_on,
-                ).select_related("assessment")
+                entries = entries_by_subject.get((card.student_id, assignment.pk), [])
                 weighted_points = Decimal("0")
                 total_weight = Decimal("0")
                 for entry in entries:
@@ -1364,12 +1377,12 @@ class OfficialReportCardAPIView(APIView):
                     (weighted_points / total_weight).quantize(Decimal("0.01"))
                     if total_weight else None
                 )
-                grade = _grade_for_percentage(scale, percentage)
-                ReportCardSubject.objects.create(
+                subject_rows.append(ReportCardSubject(
                     school_id=school_id, report_card=card, class_subject=assignment,
                     subject_name=assignment.subject.name, percentage=percentage,
-                    grade_label=grade, assessments_recorded=entries.count(),
-                )
+                    grade_label=_grade_for_percentage(scale, percentage),
+                    assessments_recorded=len(entries),
+                ))
                 if percentage is not None:
                     subject_percentages.append(percentage)
             overall = (
@@ -1378,8 +1391,11 @@ class OfficialReportCardAPIView(APIView):
             )
             card.overall_percentage = overall
             card.overall_grade = _grade_for_percentage(scale, overall)
-            card.save(update_fields=["overall_percentage", "overall_grade", "updated_at"])
-            created += 1
+        if subject_rows:
+            ReportCardSubject.objects.bulk_create(subject_rows)
+        if cards:
+            ReportCard.objects.bulk_update(cards, ["overall_percentage", "overall_grade", "updated_at"])
+        created = len(cards)
 
         AuditEvent.objects.create(
             school_id=school_id, actor=request.user, action="report_cards_generated",
