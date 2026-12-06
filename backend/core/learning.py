@@ -1,4 +1,8 @@
 from decimal import Decimal, InvalidOperation
+from uuid import UUID
+
+from django.contrib.auth import get_user_model
+from django.utils.dateparse import parse_datetime
 
 from django.db import transaction, models
 from django.db.models import Count
@@ -238,6 +242,14 @@ class FamilyMessageAPIView(APIView):
         message = str(request.data.get("message", "")).strip()
         if not message or len(message) > 5000:
             return Response({"message": "Enter a message of 1–5,000 characters."}, status=400)
+        try:
+            UUID(str(student_id))
+        except (ValueError, TypeError, AttributeError):
+            return Response({"student_id": "Choose a valid student record."}, status=400)
+        User = get_user_model()
+        recipient = User.objects.filter(pk=recipient_id, is_active=True).first()
+        if recipient is None:
+            return Response({"recipient_id": "Choose a valid active school contact."}, status=400)
         student = Student.objects.filter(pk=student_id, school_id=school_id, status=Student.Status.ACTIVE).first()
         if student is None:
             return Response({"detail": "Student record not found."}, status=404)
@@ -270,10 +282,6 @@ class FamilyMessageAPIView(APIView):
             allowed = assigned and linked and recipient_membership
         if not allowed:
             return Response({"detail": "Messages are allowed only between this student's linked guardian and an assigned class teacher."}, status=403)
-        User = __import__("django.contrib.auth", fromlist=["get_user_model"]).get_user_model()
-        recipient = User.objects.filter(pk=recipient_id, is_active=True).first()
-        if recipient is None:
-            return Response({"detail": "Recipient account not found."}, status=404)
         item = FamilyMessage.objects.create(
             school_id=school_id, student=student, sender=request.user,
             recipient=recipient, message=message,
@@ -312,6 +320,10 @@ class AssignmentListCreateAPIView(APIView):
         if membership is None or membership.role not in {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}:
             return Response({"detail": "Only school leaders and assigned teachers can create assignments."}, status=403)
         class_subject_id = request.data.get("class_subject")
+        try:
+            UUID(str(class_subject_id))
+        except (ValueError, TypeError, AttributeError):
+            return Response({"class_subject": "Choose a valid class subject."}, status=400)
         class_subject = ClassSubject.objects.filter(pk=class_subject_id, school_id=school_id).select_related("school_class", "subject").first()
         if class_subject is None:
             return Response({"class_subject": "Choose a class subject belonging to this school."}, status=400)
@@ -327,7 +339,12 @@ class AssignmentListCreateAPIView(APIView):
                 raise InvalidOperation
         except (InvalidOperation, ValueError):
             return Response({"maximum_score": "Enter a positive maximum score."}, status=400)
-        due_at = request.data.get("due_at") or None
+        due_raw = request.data.get("due_at") or None
+        due_at = parse_datetime(str(due_raw)) if due_raw else None
+        if due_raw and due_at is None:
+            return Response({"due_at": "Enter a valid ISO 8601 date and time."}, status=400)
+        if due_at is not None and timezone.is_naive(due_at):
+            due_at = timezone.make_aware(due_at, timezone.get_current_timezone())
         status_value = request.data.get("status", Assignment.Status.DRAFT)
         if status_value not in {Assignment.Status.DRAFT, Assignment.Status.PUBLISHED}:
             return Response({"status": "New assignments must be draft or published."}, status=400)
@@ -388,7 +405,7 @@ class AssignmentSubmissionAPIView(APIView):
         if item is None:
             return Response({"detail": "Assignment not found."}, status=404)
         if membership.role == SchoolMembership.Role.STUDENT:
-            student = Student.objects.filter(school_id=school_id, user=request.user).first()
+            student = Student.objects.filter(school_id=school_id, user=request.user, status=Student.Status.ACTIVE).first()
             if student is None:
                 return Response({"detail": "Your student account is not linked."}, status=403)
             rows = AssignmentSubmission.objects.filter(school_id=school_id, assignment=item, student=student)
