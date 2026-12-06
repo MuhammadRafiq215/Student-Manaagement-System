@@ -154,6 +154,26 @@ header[data-testid="stHeader"]{background:rgba(246,248,252,.94)!important}
 .northstar-school{font-size:.78rem;font-weight:700;color:#596780;text-align:right}
 [data-testid="stMain"] .stForm{padding:1rem;border:1px solid #e8edf5;border-radius:16px;background:#fff}
 [data-testid="stMain"] .stExpander{border:1px solid #e8edf5;border-radius:14px;background:#fff}
+
+/* Northstar school-friendly colour system and action-first surfaces */
+:root{--ns-indigo:#5865e8;--ns-violet:#8b5cf6;--ns-teal:#0f9f91;--ns-coral:#ed7185;--ns-amber:#d99728;--ns-sky:#3998d5;--ns-ink:#1b2945;--ns-muted:#74819a;}
+.stApp{background:radial-gradient(circle at 8% 0%,rgba(88,101,232,.09),transparent 28%),radial-gradient(circle at 92% 12%,rgba(15,159,145,.08),transparent 25%),linear-gradient(135deg,#f7f8ff 0%,#fbf8ff 52%,#f3fbf9 100%);}
+.hero{background:linear-gradient(112deg,#fff 0%,#edf1ff 38%,#f5edff 70%,#e9fbf6 100%);border-color:#e2e8fa;}
+.metric{border-top:3px solid var(--ns-indigo);}
+.module-card{position:relative;overflow:hidden;border-top:4px solid transparent;background:linear-gradient(145deg,#fff 0%,#fbfcff 100%);}
+.module-card.module-blue{border-top-color:var(--ns-indigo);background:linear-gradient(145deg,#fff 0%,#f0f2ff 100%);}
+.module-card.module-violet{border-top-color:var(--ns-violet);background:linear-gradient(145deg,#fff 0%,#f6f0ff 100%);}
+.module-card.module-teal{border-top-color:var(--ns-teal);background:linear-gradient(145deg,#fff 0%,#edfbf8 100%);}
+.module-card.module-pink{border-top-color:var(--ns-coral);background:linear-gradient(145deg,#fff 0%,#fff1f4 100%);}
+.module-card.module-amber{border-top-color:var(--ns-amber);background:linear-gradient(145deg,#fff 0%,#fff8e9 100%);}
+.action-panel{height:100%;padding:1rem 1.05rem;border:1px solid #e5eaf5;border-radius:17px;background:linear-gradient(145deg,#fff 0%,#f7f8ff 100%);box-shadow:0 7px 20px rgba(32,49,91,.04);}
+.action-panel .action-kicker{font-size:.68rem;font-weight:850;letter-spacing:.12em;text-transform:uppercase;color:#7784a0;}
+.action-panel .action-title{font:750 1rem 'Manrope',sans-serif;color:#1b2945;margin:.35rem 0;}
+.next-step-panel{padding:1.15rem 1.25rem;border:1px solid #e3e8f4;border-radius:18px;background:linear-gradient(110deg,#fff 0%,#f0f3ff 52%,#eefaf7 100%);box-shadow:0 8px 24px rgba(32,49,91,.04);}
+.next-step-panel p{color:#6f7d96;margin:.4rem 0 0;line-height:1.65;}
+.stButton>button[kind="primary"]{background:linear-gradient(105deg,var(--ns-indigo),var(--ns-violet));}
+.stTabs [aria-selected="true"]{background:#ecefff!important;color:#4d5fd5!important;}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -372,21 +392,27 @@ def overview_page():
         else:
             st.info("No student records yet.")
     with right:
-        panel_title("Today's priorities", "A practical queue for the school office")
-        priorities = [
-            ("Admissions","Review 6 applications awaiting documents","tag-violet"),
-            ("Attendance","Follow up on students with low attendance","tag-teal"),
-            ("Finance","Reconcile outstanding fee instalments","tag-amber"),
-            ("Academics","Publish the upcoming assessment plan","tag-pink"),
+        panel_title("Quick actions", "Jump straight into a real school task")
+        actions = [
+            ("01 · STUDENTS", "Add or update a learner", "Students", "tag-blue"),
+            ("02 · ATTENDANCE", "Open today's class register", "Attendance", "tag-teal"),
+            ("03 · ADMISSIONS", "Review applications", "Admissions", "tag-violet"),
+            ("04 · ACADEMICS", "Manage classes and subjects", "Classes & Subjects", "tag-amber"),
         ]
-        for title, desc, tag in priorities:
-            st.markdown(f'<div class="panel" style="margin-bottom:9px"><span class="tag {tag}">{title}</span><div style="font-weight:750;margin-top:8px">{desc}</div></div>',unsafe_allow_html=True)
+        for i in range(0, len(actions), 2):
+            action_cols = st.columns(2)
+            for col, (kicker, label, page, tag) in zip(action_cols, actions[i:i+2]):
+                with col:
+                    st.markdown(f'<div class="action-panel"><div class="action-kicker">{kicker}</div><div class="action-title">{label}</div><span class="tag {tag}">Open workflow</span></div>', unsafe_allow_html=True)
+                    if st.button("Go to workspace →", key=f"overview_action_{page}", use_container_width=True):
+                        set_active_page(page)
+                        st.rerun()
     st.markdown("")
     panel_title("Explore your platform", "Choose a workspace to jump directly into the work")
     cols = st.columns(3, gap="large")
     for i,(name,icon,desc,color) in enumerate(MODULES):
         with cols[i%3]:
-            st.markdown(f'<div class="module-card"><div class="module-icon">{icon}</div><div class="module-title">{name}</div><div class="module-sub">{desc}</div></div>',unsafe_allow_html=True)
+            st.markdown(f'<div class="module-card module-{color}"><div class="module-icon">{icon}</div><div class="module-title">{name}</div><div class="module-sub">{desc}</div></div>',unsafe_allow_html=True)
             if st.button("Open workspace  →", key=f"overview_open_{name}", use_container_width=True):
                 set_active_page(name)
                 st.rerun()
@@ -1051,10 +1077,26 @@ def generic_module(name):
         with col:
             st.markdown(f'<div class="module-card"><div class="module-icon">{icons[i]}</div><div class="module-title">{item}</div><div class="module-sub">Dedicated workspace</div></div>',unsafe_allow_html=True)
     st.markdown("")
-    st.info(f"{name} is part of the Northstar product structure. Its dedicated database models, permissions, workflows and automated tests are planned; this screen is currently a design preview.")
-    with st.expander("Module readiness"):
-        st.write("**Available now:** visual workspace, navigation and product structure.")
-        st.write("**Still required:** persistent Django models, tenant-scoped API endpoints, role permissions, validation, audit history and workflow tests.")
+    st.markdown(
+        '<div class="next-step-panel"><div class="kicker">KEEP MOVING</div>'
+        f'<div class="module-title" style="font-size:1.12rem;margin-top:.35rem">Your next school action</div>'
+        f'<p>{html_escape(name)} is being prepared for connected, school-specific records. Until its complete workflow is released, continue with the active tools below — your existing school data stays in the supported workspaces.</p></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown("")
+    next_actions = [
+        ("Student records", "Students", "Open learner directory"),
+        ("Classes & subjects", "Classes & Subjects", "Manage academic structure"),
+        ("Attendance", "Attendance", "Take a class register"),
+        ("School overview", "Overview", "Return to command centre"),
+    ]
+    action_cols = st.columns(4)
+    for col, (label, page, button_label) in zip(action_cols, next_actions):
+        with col:
+            st.markdown(f'<div class="action-panel"><div class="action-title">{label}</div><div class="small-muted">{button_label}</div></div>', unsafe_allow_html=True)
+            if st.button("Open →", key=f"next_{name}_{page}", use_container_width=True):
+                set_active_page(page)
+                st.rerun()
 
 
 def set_active_page(page_name):
