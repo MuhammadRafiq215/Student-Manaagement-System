@@ -364,3 +364,93 @@ class HealthEndpointTests(APITestCase):
         response = self.client.get("/health/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data, {"status": "ok", "service": "northstar-api"})
+
+
+class SchoolAnnouncementAPITests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.admin = User.objects.create_user(username="notice-admin", password="test-password-123")
+        self.teacher = User.objects.create_user(username="notice-teacher", password="test-password-123")
+        self.student = User.objects.create_user(username="notice-student", password="test-password-123")
+        self.guardian = User.objects.create_user(username="notice-guardian", password="test-password-123")
+        self.school = School.objects.create(name="Notice Academy", slug="notice-academy")
+        SchoolMembership.objects.create(user=self.admin, school=self.school, role="admin")
+        SchoolMembership.objects.create(user=self.teacher, school=self.school, role="teacher")
+        SchoolMembership.objects.create(user=self.student, school=self.school, role="student")
+        SchoolMembership.objects.create(user=self.guardian, school=self.school, role="guardian")
+        self.headers = {"HTTP_X_SCHOOL_ID": str(self.school.pk)}
+
+    def test_admin_can_create_and_publish_announcement_with_audit_events(self):
+        from .models import AuditEvent, SchoolAnnouncement
+        self.client.force_authenticate(user=self.admin)
+        created = self.client.post(
+            "/api/announcements/",
+            {"title": "Term dates", "message": "The term begins on Monday.",
+             "audience": "all_school", "category": "Academics"},
+            format="json", **self.headers,
+        )
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.data["status"], "draft")
+        published = self.client.patch(
+            f"/api/announcements/{created.data['id']}/",
+            {"status": "published"}, format="json", **self.headers,
+        )
+        self.assertEqual(published.status_code, 200)
+        self.assertIsNotNone(published.data["published_at"])
+        self.assertEqual(
+            AuditEvent.objects.filter(
+                school=self.school, object_type="SchoolAnnouncement"
+            ).count(), 2,
+        )
+        self.assertEqual(
+            SchoolAnnouncement.objects.get(pk=created.data["id"]).published_by,
+            self.admin,
+        )
+
+    def test_teacher_can_create_draft_but_cannot_publish(self):
+        self.client.force_authenticate(user=self.teacher)
+        created = self.client.post(
+            "/api/announcements/",
+            {"title": "Class reminder", "message": "Bring your notebook.",
+             "audience": "teachers"},
+            format="json", **self.headers,
+        )
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.data["status"], "draft")
+        attempted = self.client.patch(
+            f"/api/announcements/{created.data['id']}/",
+            {"status": "published"}, format="json", **self.headers,
+        )
+        self.assertEqual(attempted.status_code, 400)
+
+    def test_students_and_guardians_only_receive_published_matching_notices(self):
+        self.client.force_authenticate(user=self.admin)
+        for title, audience, state in [
+            ("Everyone", "all_school", "published"),
+            ("Parents only", "parents_guardians", "published"),
+            ("Students only", "students", "published"),
+            ("Draft", "all_school", "draft"),
+        ]:
+            self.client.post(
+                "/api/announcements/",
+                {"title": title, "message": "A school update.",
+                 "audience": audience, "status": state},
+                format="json", **self.headers,
+            )
+        self.client.force_authenticate(user=self.student)
+        student_rows = self.client.get("/api/announcements/", **self.headers).data["results"]
+        self.assertEqual({row["title"] for row in student_rows}, {"Everyone", "Students only"})
+        self.client.force_authenticate(user=self.guardian)
+        guardian_rows = self.client.get("/api/announcements/", **self.headers).data["results"]
+        self.assertEqual({row["title"] for row in guardian_rows}, {"Everyone", "Parents only"})
+
+    def test_other_school_membership_cannot_read_this_school_announcements(self):
+        other_school = School.objects.create(name="Other Notice School", slug="other-notice-school")
+        SchoolMembership.objects.create(user=self.student, school=other_school, role="student")
+        self.client.force_authenticate(user=self.student)
+        response = self.client.get(
+            "/api/announcements/",
+            HTTP_X_SCHOOL_ID=str(other_school.pk),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 0)
