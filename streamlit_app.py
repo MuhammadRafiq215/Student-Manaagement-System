@@ -221,6 +221,33 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{backg
 [data-testid="stMain"] .stExpander{border:1px solid #e5eaf2;border-radius:12px;background:#fff;}
 @media(max-width:800px){[data-testid="stMainBlockContainer"]{padding-left:.85rem;padding-right:.85rem}.northstar-masthead{align-items:flex-start}.northstar-school{text-align:left}.hero{padding:1rem}.hero-title{font-size:1.45rem!important}}
 
+
+/* Northstar institutional workspace refinement */
+:root{--ns-ink:#202d46;--ns-muted:#71809a;--ns-line:#e5eaf2;--ns-primary:#4f63d9;--ns-accent:#159b8b;--ns-surface:#fff;--ns-canvas:#f4f6fb;}
+[data-testid="stSidebar"]{width:304px!important;min-width:304px!important;border-right:1px solid #e4e9f1!important;box-shadow:5px 0 24px rgba(26,42,75,.025);}
+[data-testid="stSidebar"]>div:first-child{padding-top:1rem!important;}
+[data-testid="stSidebar"] .sidebar-brand{font-size:1.38rem!important;color:#202d46!important;}
+[data-testid="stSidebar"] .sidebar-sub{font-size:.61rem!important;letter-spacing:.18em!important;color:#8994a8!important;}
+[data-testid="stSidebar"] .sidebar-section{margin:1.18rem .45rem .38rem!important;color:#8792a6!important;font-size:.62rem!important;letter-spacing:.14em!important;}
+[data-testid="stSidebar"] .stButton>button{min-height:2.45rem!important;padding:.48rem .78rem!important;border-radius:11px!important;font-size:.83rem!important;transition:background .16s ease,border-color .16s ease,transform .16s ease!important;}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]{background:transparent!important;border:1px solid transparent!important;color:#4b5b75!important;}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover{background:#f3f6fc!important;border-color:#e7ecf5!important;transform:translateX(2px);}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{background:#edf1ff!important;border:1px solid #e0e6ff!important;border-left:3px solid var(--ns-primary)!important;color:#3c4fbd!important;font-weight:750!important;box-shadow:none!important;}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input{background:#f7f9fc!important;border:1px solid #e7ebf2!important;font-size:.84rem!important;}
+[data-testid="stMainBlockContainer"]{max-width:1540px!important;padding-top:1.2rem!important;}
+.northstar-masthead{border-radius:18px!important;padding:.9rem 1.2rem!important;background:#fff!important;border:1px solid #e7ebf2!important;box-shadow:0 5px 20px rgba(25,43,76,.035)!important;}
+.hero{border-radius:22px!important;box-shadow:0 8px 26px rgba(30,48,82,.045)!important;}
+.metric,.panel,.module-card{box-shadow:0 5px 18px rgba(30,48,82,.035)!important;border-color:#e7ebf2!important;}
+.metric{border-top:3px solid #5368df!important;}
+.stTabs [data-baseweb="tab-list"]{gap:7px!important;border-bottom:1px solid #e6eaf2!important;padding-bottom:.25rem!important;}
+.stTabs [data-baseweb="tab"]{background:transparent!important;border-radius:10px 10px 0 0!important;padding:.65rem .9rem!important;color:#66748b!important;font-weight:650!important;}
+.stTabs [aria-selected="true"]{background:#edf1ff!important;color:#4257c7!important;border-bottom:2px solid #5368df!important;}
+[data-testid="stMain"] .stForm{border-radius:16px!important;border:1px solid #e5eaf2!important;box-shadow:0 4px 16px rgba(30,48,82,.025)!important;}
+[data-testid="stDataFrame"]{border-radius:13px!important;border:1px solid #e5eaf2!important;}
+.stButton>button,.stDownloadButton>button{border-radius:10px!important;font-weight:700!important;}
+.stButton>button[kind="primary"],.stDownloadButton>button[kind="primary"]{background:linear-gradient(105deg,#5368df,#6f63d9)!important;border:0!important;color:#fff!important;}
+@media(max-width:800px){[data-testid="stSidebar"]{width:100%!important;min-width:0!important}.northstar-masthead{align-items:flex-start!important;flex-direction:column!important}.northstar-school{text-align:left!important}.hero{padding:1.2rem!important}.hero-title{font-size:1.55rem!important}}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -1273,7 +1300,7 @@ def _build_official_report_card_pdf(card, school_name):
         ["Learner", student["name"], "Admission no.", student.get("admission_number", "")],
         ["Class", card.get("school_class", ""), "Academic year", card.get("academic_year", "")],
         ["Reporting period", card["academic_period"]["name"], "Grading scale", card.get("grading_scale", "")],
-        ["Overall result", f'{card.get("overall_percentage") or "—"}%', "Final grade", card.get("overall_grade") or "—"],
+        ["Overall result", f'{card.get("overall_percentage") if card.get("overall_percentage") is not None else "—"}%', "Final grade", card.get("overall_grade") or "—"],
     ]
     details_table = Table(details, colWidths=[27*mm, 62*mm, 30*mm, 55*mm])
     details_table.setStyle(TableStyle([
@@ -1646,7 +1673,7 @@ def report_cards_page():
                             "grade": str(row["Grade"]).strip(),
                             "minimum_percent": float(row["Minimum %"]),
                             "maximum_percent": float(row["Maximum %"]),
-                            "descriptor": str(row.get("Descriptor", "") or ""),
+                            "descriptor": ("" if pd.isna(row.get("Descriptor", "")) else str(row.get("Descriptor", ""))),
                             "grade_point": None if pd.isna(row.get("Grade point")) else float(row["Grade point"]),
                         })
                     try:
@@ -2184,11 +2211,11 @@ def portal_overview_page(role):
 
 def sidebar_navigation(available_pages):
     groups = [
-        ("Your workspace", ["Overview"]),
-        ("People & admissions", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
-        ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards"]),
-        ("School operations", ["Fees & Finance", "Library", "Transport", "Communications", "Events & Calendar"]),
-        ("Community & wellbeing", ["Community Learning Hub"]),
+        ("Workspace", ["Overview"]),
+        ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
+        ("Academic centre", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards"]),
+        ("School operations", ["Fees & Finance", "Library", "Transport", "Events & Calendar"]),
+        ("Family & community", ["Family Portal", "Communications", "Community Learning Hub"]),
         ("Insights & administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
     ]
     st.session_state.setdefault("active_page", "Overview")
