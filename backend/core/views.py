@@ -8,7 +8,7 @@ from django.utils.text import slugify
 from rest_framework import status, viewsets
 from django.db import models
 from rest_framework.authtoken.models import Token
-from rest_framework.exceptions import MethodNotAllowed
+from rest_framework.exceptions import MethodNotAllowed, PermissionDenied
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -176,11 +176,18 @@ class SchoolScopedViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         school = self.get_school()
+        if self.request.user.school_memberships.filter(
+            school=school, is_active=True, role=SchoolMembership.Role.TEACHER
+        ).exists():
+            self.validate_teacher_create(serializer)
         instance = serializer.save(school=school)
         AuditEvent.objects.create(
             school=school, actor=self.request.user, action="created",
             object_type=instance.__class__.__name__, object_id=str(instance.pk),
         )
+
+    def validate_teacher_create(self, serializer):
+        raise PermissionDenied("Teachers may only create records for their assigned classes and subjects.")
 
     def perform_update(self, serializer):
         instance = serializer.save()
@@ -188,6 +195,51 @@ class SchoolScopedViewSet(viewsets.ModelViewSet):
             school=instance.school, actor=self.request.user, action="updated",
             object_type=instance.__class__.__name__, object_id=str(instance.pk),
         )
+
+
+class TeacherAssignmentScopedViewSet(SchoolScopedViewSet):
+    """Limit teacher reads and writes to classes/subjects explicitly assigned to them."""
+    teacher_lookup = None
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        is_teacher = SchoolMembership.objects.filter(
+            user=self.request.user,
+            school_id=self.request.headers.get("X-School-ID"),
+            is_active=True,
+            role=SchoolMembership.Role.TEACHER,
+        ).exists()
+        if is_teacher and self.teacher_lookup:
+            return queryset.filter(**{self.teacher_lookup: self.request.user})
+        return queryset
+
+    def validate_teacher_create(self, serializer):
+        values = serializer.validated_data
+        user = self.request.user
+        if isinstance(self, AttendanceRecordViewSet):
+            school_class = values.get("school_class")
+            student = values.get("student")
+            assigned = school_class and school_class.class_subjects.filter(teacher=user).exists()
+            enrolled = school_class and student and school_class.enrollments.filter(
+                student=student, is_active=True
+            ).exists()
+            if not (assigned and enrolled):
+                raise PermissionDenied("Attendance can only be recorded for an enrolled student in a class assigned to you.")
+        elif isinstance(self, AssessmentViewSet):
+            class_subject = values.get("class_subject")
+            if not class_subject or class_subject.teacher_id != user.id:
+                raise PermissionDenied("Assessments can only be created for a subject assigned to you.")
+        elif isinstance(self, GradeEntryViewSet):
+            assessment = values.get("assessment")
+            student = values.get("student")
+            assigned = assessment and assessment.class_subject.teacher_id == user.id
+            enrolled = assessment and student and assessment.class_subject.school_class.enrollments.filter(
+                student=student, is_active=True
+            ).exists()
+            if not (assigned and enrolled):
+                raise PermissionDenied("Grades can only be entered for enrolled students in your assigned class and subject.")
+        else:
+            raise PermissionDenied("This operation is not available to teachers.")
 
 
 class AdmissionApplicationViewSet(SchoolScopedViewSet):
@@ -210,9 +262,10 @@ class AcademicYearViewSet(SchoolScopedViewSet):
     serializer_class = AcademicYearSerializer
 
 
-class SchoolClassViewSet(SchoolScopedViewSet):
+class SchoolClassViewSet(TeacherAssignmentScopedViewSet):
     queryset = SchoolClass.objects.select_related("academic_year").all()
     serializer_class = SchoolClassSerializer
+    teacher_lookup = "class_subjects__teacher"
 
 
 class SubjectViewSet(SchoolScopedViewSet):
@@ -220,37 +273,43 @@ class SubjectViewSet(SchoolScopedViewSet):
     serializer_class = SubjectSerializer
 
 
-class ClassSubjectViewSet(SchoolScopedViewSet):
+class ClassSubjectViewSet(TeacherAssignmentScopedViewSet):
     queryset = ClassSubject.objects.select_related("school_class", "subject").all()
     serializer_class = ClassSubjectSerializer
+    teacher_lookup = "teacher"
 
 
-class TimetableSlotViewSet(SchoolScopedViewSet):
+class TimetableSlotViewSet(TeacherAssignmentScopedViewSet):
     queryset = TimetableSlot.objects.select_related("class_subject").all()
     serializer_class = TimetableSlotSerializer
+    teacher_lookup = "class_subject__teacher"
 
 
-class ClassEnrollmentViewSet(SchoolScopedViewSet):
+class ClassEnrollmentViewSet(TeacherAssignmentScopedViewSet):
     queryset = ClassEnrollment.objects.select_related("student", "school_class").all()
     serializer_class = ClassEnrollmentSerializer
+    teacher_lookup = "school_class__class_subjects__teacher"
 
 
-class AttendanceRecordViewSet(SchoolScopedViewSet):
+class AttendanceRecordViewSet(TeacherAssignmentScopedViewSet):
     queryset = AttendanceRecord.objects.select_related("student", "school_class").all()
     serializer_class = AttendanceRecordSerializer
     write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+    teacher_lookup = "school_class__class_subjects__teacher"
 
 
-class AssessmentViewSet(SchoolScopedViewSet):
+class AssessmentViewSet(TeacherAssignmentScopedViewSet):
     queryset = Assessment.objects.select_related("class_subject").all()
     serializer_class = AssessmentSerializer
     write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+    teacher_lookup = "class_subject__teacher"
 
 
-class GradeEntryViewSet(SchoolScopedViewSet):
+class GradeEntryViewSet(TeacherAssignmentScopedViewSet):
     queryset = GradeEntry.objects.select_related("assessment", "student").all()
     serializer_class = GradeEntrySerializer
     write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+    teacher_lookup = "assessment__class_subject__teacher"
 
 
 class StaffProfileViewSet(SchoolScopedViewSet):
