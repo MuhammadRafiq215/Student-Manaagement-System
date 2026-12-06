@@ -126,7 +126,7 @@ class GradeEntrySerializer(SchoolOwnedSerializer):
                 "score": f"Score must be between 0 and {assessment.maximum_score}."
             })
         school_id = self.context.get("school_id")
-        if assessment.school_id != school_id or student.school_id != school_id:
+        if str(assessment.school_id) != str(school_id) or str(student.school_id) != str(school_id):
             raise serializers.ValidationError("Assessment and student must belong to the active school.")
         school_class = assessment.class_subject.school_class
         active_roster = ClassEnrollment.objects.filter(
