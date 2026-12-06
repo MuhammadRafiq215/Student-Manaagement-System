@@ -2598,6 +2598,139 @@ def student_learning_page():
         st.info("Your official report cards will appear here after the school publishes them.")
 
 
+    st.markdown("")
+    panel_title("My learning portfolio", "A private collection of completed work, reflections and goals")
+    try:
+        portfolio = api_request("GET", "/api/student-portfolio/")
+    except (requests.RequestException, RuntimeError) as exc:
+        st.error(f"Your learning portfolio could not be loaded: {exc}")
+        return
+
+    featured_ids = {str(item.get("submission_id")) for item in portfolio.get("entries", [])}
+    completed_work = [
+        item for item in assignments
+        if (item.get("submission") or {}).get("status") == "graded"
+        and str((item.get("submission") or {}).get("id")) not in featured_ids
+    ]
+    with st.expander("＋ Feature a completed assignment", expanded=bool(completed_work and not portfolio.get("entries"))):
+        if not completed_work:
+            st.caption("Graded written assignments will appear here when they are ready to feature.")
+        else:
+            work_options = {
+                f'{item.get("title", "Assignment")} · {item.get("subject", "Subject")} · {(item.get("submission") or {}).get("submitted_at", "")[:10]}':
+                    (item, item.get("submission") or {})
+                for item in completed_work
+            }
+            with st.form("student_portfolio_feature_work"):
+                selected_work = st.selectbox("Completed work", list(work_options))
+                caption = st.text_input("Why are you featuring this work? (optional)", max_chars=500)
+                feature = st.form_submit_button("Add to my portfolio", type="primary")
+                if feature:
+                    _, chosen_submission = work_options[selected_work]
+                    try:
+                        api_request("POST", "/api/student-portfolio/", json={
+                            "kind": "entry", "submission_id": chosen_submission["id"], "caption": caption.strip(),
+                        })
+                        st.success("Completed work added to your portfolio.")
+                        st.rerun()
+                    except requests.HTTPError as exc:
+                        st.error(f"Work could not be added. ({exc.response.status_code})")
+                    except (requests.RequestException, RuntimeError) as exc:
+                        st.error(str(exc))
+
+    work_col, reflection_col = st.columns(2, gap="large")
+    with work_col:
+        st.markdown("**Featured work**")
+        entries = portfolio.get("entries", [])
+        if entries:
+            for item in entries:
+                with st.container(border=True):
+                    st.markdown(f'**{html_escape(item.get("assignment", "Completed assignment"))}**')
+                    st.caption(f'{html_escape(item.get("subject", ""))} · {html_escape(item.get("class_name", ""))}')
+                    if item.get("caption"):
+                        st.write(item["caption"])
+                    if item.get("score") is not None:
+                        st.metric("Score", f'{item["score"]} / {item.get("maximum_score", "—")}')
+                    st.write(item.get("response_text", ""))
+                    if item.get("teacher_feedback"):
+                        st.info(f'Teacher feedback: {item["teacher_feedback"]}')
+                    for mark in item.get("rubric_scores", []):
+                        st.caption(f'{mark.get("criterion")}: {mark.get("score")} / {mark.get("maximum_points")}')
+                        if mark.get("feedback"):
+                            st.write(mark["feedback"])
+        else:
+            st.caption("Choose a graded assignment to start your portfolio.")
+
+    with reflection_col:
+        st.markdown("**Learning reflections**")
+        with st.form("student_portfolio_reflection"):
+            reflection_title = st.text_input("Reflection title", max_chars=120)
+            reflection_body = st.text_area("What did you learn? What would you improve next time?", max_chars=3000, height=120)
+            save_reflection = st.form_submit_button("Save reflection")
+            if save_reflection:
+                try:
+                    api_request("POST", "/api/student-portfolio/", json={
+                        "kind": "reflection", "title": reflection_title, "body": reflection_body,
+                    })
+                    st.success("Reflection saved.")
+                    st.rerun()
+                except requests.HTTPError as exc:
+                    st.error(f"Reflection could not be saved. ({exc.response.status_code})")
+                except (requests.RequestException, RuntimeError) as exc:
+                    st.error(str(exc))
+        for item in portfolio.get("reflections", []):
+            with st.container(border=True):
+                st.markdown(f'**{html_escape(item.get("title", "Reflection"))}**')
+                st.write(item.get("body", ""))
+
+    st.markdown("**Learning goals**")
+    with st.form("student_portfolio_goal"):
+        goal_title = st.text_input("A goal you want to work towards", max_chars=120)
+        goal_description = st.text_input("How will you work towards it? (optional)", max_chars=1000)
+        goal_date = st.date_input("Target date", value=date.today() + timedelta(days=30))
+        save_goal = st.form_submit_button("Add learning goal")
+        if save_goal:
+            try:
+                api_request("POST", "/api/student-portfolio/", json={
+                    "kind": "goal", "title": goal_title, "description": goal_description,
+                    "target_date": goal_date.isoformat(),
+                })
+                st.success("Learning goal saved.")
+                st.rerun()
+            except requests.HTTPError as exc:
+                st.error(f"Goal could not be saved. ({exc.response.status_code})")
+            except (requests.RequestException, RuntimeError) as exc:
+                st.error(str(exc))
+
+    goals = portfolio.get("goals", [])
+    if goals:
+        for item in goals:
+            goal_cols = st.columns([5, 1])
+            with goal_cols[0]:
+                status_label = "Completed" if item.get("status") == "completed" else "In progress"
+                st.markdown(f'**{html_escape(item.get("title", "Learning goal"))}** · {status_label}')
+                if item.get("description"):
+                    st.caption(item["description"])
+                if item.get("target_date"):
+                    st.caption(f'Target date: {item["target_date"]}')
+            with goal_cols[1]:
+                if item.get("status") != "completed" and st.button("Complete", key=f'portfolio_goal_complete_{item["id"]}'):
+                    try:
+                        api_request("PATCH", f'/api/student-portfolio/goals/{item["id"]}/', json={"status": "completed"})
+                        st.success("Goal marked as completed.")
+                        st.rerun()
+                    except (requests.RequestException, RuntimeError) as exc:
+                        st.error(str(exc))
+    else:
+        st.caption("Your learning goals will appear here.")
+
+    if portfolio.get("timeline"):
+        with st.expander("Learning journey timeline"):
+            for item in portfolio["timeline"]:
+                st.caption(f'{str(item.get("date", ""))[:10]} · {item.get("kind", "").replace("_", " ").title()}')
+                st.write(f'**{item.get("title", "")}** · {item.get("detail", "")}')
+
+
 def assignments_page():
     role = st.session_state.active_school.get("role", "") if st.session_state.active_school else ""
     heading("ACADEMIC CENTRE • HOMEWORK", "Assignments & homework",
