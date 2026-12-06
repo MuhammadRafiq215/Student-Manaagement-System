@@ -1324,7 +1324,7 @@ def _build_official_report_card_pdf(card, school_name):
     for item in card.get("subjects", []):
         rows.append([
             Paragraph(html_escape(item.get("subject", "")), small_style),
-            f'{item.get("percentage") or "—"}%',
+            f'{item.get("percentage") if item.get("percentage") is not None else "—"}%',
             item.get("grade") or "—",
             str(item.get("assessments_recorded", 0)),
             Paragraph(html_escape(item.get("teacher_comment", "") or "—"), small_style),
