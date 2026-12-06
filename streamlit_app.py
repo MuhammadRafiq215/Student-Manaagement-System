@@ -1230,50 +1230,481 @@ def gradebook_page():
         st.dataframe(pd.DataFrame(rows).drop(columns=["student_id"]), use_container_width=True, hide_index=True)
 
 
+def _build_official_report_card_pdf(card, school_name):
+    from io import BytesIO
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_CENTER, TA_LEFT
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.units import mm
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+    buffer = BytesIO()
+    document = SimpleDocTemplate(
+        buffer, pagesize=A4, rightMargin=16 * mm, leftMargin=16 * mm,
+        topMargin=15 * mm, bottomMargin=15 * mm,
+        title=f'Official report card - {card["student"]["name"]}',
+        author="Northstar School OS",
+    )
+    base = getSampleStyleSheet()
+    title_style = ParagraphStyle(
+        "NorthstarTitle", parent=base["Title"], fontName="Helvetica-Bold",
+        fontSize=19, leading=23, textColor=colors.HexColor("#26375a"),
+        alignment=TA_CENTER, spaceAfter=3 * mm,
+    )
+    school_style = ParagraphStyle(
+        "NorthstarSchool", parent=base["Normal"], fontSize=10,
+        leading=14, textColor=colors.HexColor("#65738b"), alignment=TA_CENTER,
+    )
+    body_style = ParagraphStyle(
+        "NorthstarBody", parent=base["BodyText"], fontSize=9,
+        leading=13, textColor=colors.HexColor("#273650"),
+    )
+    small_style = ParagraphStyle(
+        "NorthstarSmall", parent=body_style, fontSize=8, leading=11,
+    )
+    story = [
+        Paragraph("OFFICIAL ACADEMIC REPORT", title_style),
+        Paragraph(html_escape(school_name), school_style),
+        Spacer(1, 7 * mm),
+    ]
+    student = card["student"]
+    details = [
+        ["Learner", student["name"], "Admission no.", student.get("admission_number", "")],
+        ["Class", card.get("school_class", ""), "Academic year", card.get("academic_year", "")],
+        ["Reporting period", card["academic_period"]["name"], "Grading scale", card.get("grading_scale", "")],
+        ["Overall result", f'{card.get("overall_percentage") or "—"}%', "Final grade", card.get("overall_grade") or "—"],
+    ]
+    details_table = Table(details, colWidths=[27*mm, 62*mm, 30*mm, 55*mm])
+    details_table.setStyle(TableStyle([
+        ("BACKGROUND", (0,0), (0,-1), colors.HexColor("#f0f3fa")),
+        ("BACKGROUND", (2,0), (2,-1), colors.HexColor("#f0f3fa")),
+        ("TEXTCOLOR", (0,0), (0,-1), colors.HexColor("#65738b")),
+        ("TEXTCOLOR", (2,0), (2,-1), colors.HexColor("#65738b")),
+        ("FONTNAME", (0,0), (-1,-1), "Helvetica"),
+        ("FONTNAME", (0,0), (0,-1), "Helvetica-Bold"),
+        ("FONTNAME", (2,0), (2,-1), "Helvetica-Bold"),
+        ("FONTSIZE", (0,0), (-1,-1), 8),
+        ("GRID", (0,0), (-1,-1), .4, colors.HexColor("#e2e7f0")),
+        ("VALIGN", (0,0), (-1,-1), "MIDDLE"),
+        ("LEFTPADDING", (0,0), (-1,-1), 7),
+        ("RIGHTPADDING", (0,0), (-1,-1), 7),
+        ("TOPPADDING", (0,0), (-1,-1), 7),
+        ("BOTTOMPADDING", (0,0), (-1,-1), 7),
+    ]))
+    story.extend([details_table, Spacer(1, 8 * mm), Paragraph("Subject performance", base["Heading2"])])
+    rows = [["Subject", "Progress", "Grade", "Assessments", "Teacher feedback"]]
+    for item in card.get("subjects", []):
+        rows.append([
+            Paragraph(html_escape(item.get("subject", "")), small_style),
+            f'{item.get("percentage") or "—"}%',
+            item.get("grade") or "—",
+            str(item.get("assessments_recorded", 0)),
+            Paragraph(html_escape(item.get("teacher_comment", "") or "—"), small_style),
+        ])
+    subject_table = Table(rows, repeatRows=1, colWidths=[38*mm, 22*mm, 17*mm, 22*mm, 75*mm])
+    subject_table.setStyle(TableStyle([
+        ("BACKGROUND", (0,0), (-1,0), colors.HexColor("#26375a")),
+        ("TEXTCOLOR", (0,0), (-1,0), colors.white),
+        ("FONTNAME", (0,0), (-1,0), "Helvetica-Bold"),
+        ("FONTSIZE", (0,0), (-1,0), 8),
+        ("FONTSIZE", (1,1), (3,-1), 8),
+        ("GRID", (0,0), (-1,-1), .45, colors.HexColor("#e1e7f0")),
+        ("ROWBACKGROUNDS", (0,1), (-1,-1), [colors.white, colors.HexColor("#f7f9fc")]),
+        ("VALIGN", (0,0), (-1,-1), "TOP"),
+        ("LEFTPADDING", (0,0), (-1,-1), 6),
+        ("RIGHTPADDING", (0,0), (-1,-1), 6),
+        ("TOPPADDING", (0,0), (-1,-1), 7),
+        ("BOTTOMPADDING", (0,0), (-1,-1), 7),
+    ]))
+    story.extend([subject_table, Spacer(1, 8 * mm)])
+    story.append(Paragraph("<b>Teacher's comment</b>", body_style))
+    story.append(Paragraph(html_escape(card.get("teacher_comment") or "No general teacher comment recorded."), body_style))
+    story.extend([Spacer(1, 4 * mm), Paragraph("<b>Principal's comment</b>", body_style)])
+    story.append(Paragraph(html_escape(card.get("principal_comment") or "No principal comment recorded."), body_style))
+    story.extend([
+        Spacer(1, 12 * mm),
+        Paragraph("This report card was approved and published through the school's Northstar workflow.", small_style),
+        Spacer(1, 10 * mm),
+        Table(
+            [["____________________________", "____________________________"],
+             ["Class teacher", "Principal / authorised reviewer"]],
+            colWidths=[85*mm, 85*mm],
+            style=TableStyle([
+                ("ALIGN", (0,0), (-1,-1), "CENTER"),
+                ("FONTNAME", (0,1), (-1,1), "Helvetica"),
+                ("FONTSIZE", (0,1), (-1,1), 8),
+                ("TEXTCOLOR", (0,1), (-1,1), colors.HexColor("#65738b")),
+            ]),
+        ),
+    ])
+    document.build(story)
+    return buffer.getvalue()
+
+
 def report_cards_page():
-    heading("ACADEMIC PROGRESS • FAMILY & SCHOOL VIEW", "Report cards", "Review subject-by-subject progress calculated from recorded assessments.")
+    role = st.session_state.active_school.get("role", "") if st.session_state.active_school else ""
+    is_admin = role in {"owner", "admin"}
+    school_name = st.session_state.active_school.get("name", "School") if st.session_state.active_school else "School"
+    heading(
+        "ACADEMIC EXCELLENCE • SCHOOL & FAMILY",
+        "Academic reports",
+        "Create, review and publish trusted report cards — with school-defined grading rules and a clear approval trail.",
+    )
     if not (API_BASE and st.session_state.api_token and st.session_state.active_school):
-        st.info("Sign in to a connected school account to view permission-scoped progress summaries. No sample results are shown.")
+        st.info("Connect a school account to configure grading policies, generate report cards and view approved family reports. No fictional marks are presented as real results.")
         return
+
     try:
-        payload = api_request("GET", "/api/report-cards/")
-    except requests.HTTPError as exc:
-        st.error(f"Progress summaries are not available for this account. ({exc.response.status_code})")
-        return
+        official = api_request("GET", "/api/official-report-cards/")
+        cards = official.get("cards", [])
+        progress = api_request("GET", "/api/report-cards/")
+        if is_admin or role == "teacher":
+            periods = api_records("/api/academic-periods/")
+            scales = api_records("/api/grading-scales/")
+            assignments = api_records("/api/class-subjects/")
+        else:
+            periods, scales, assignments = [], [], []
+        if is_admin:
+            years = api_records("/api/academic-years/")
+            classes = api_records("/api/classes/")
+        else:
+            years, classes = [], []
     except requests.RequestException as exc:
-        st.error(f"Progress summaries could not be loaded: {exc}")
+        st.error(f"Academic reporting could not be loaded: {exc}")
         return
-    year = payload.get("academic_year")
-    reports = payload.get("reports", [])
-    if not year:
-        st.info("Create an academic year before preparing progress summaries.")
-        return
-    st.caption(f'Academic year: {year.get("name", "Current year")} · Calculated from saved assessment results')
-    st.info("These are live progress summaries, not approved or final school report cards. No letter grades or pass/fail labels are assigned without a school grading policy.")
-    if not reports:
-        st.info("No reportable grades are available yet. Add assessments and save marks in the Exams & Gradebook workspace.")
-        return
-    average = sum(float(item.get("overall_percentage") or 0) for item in reports) / len(reports)
-    total_entries = sum(int(item.get("assessments_recorded") or 0) for item in reports)
-    c1, c2, c3 = st.columns(3)
-    with c1: metric_card("Learners with results", str(len(reports)), "Visible to this account", "🎓")
-    with c2: metric_card("Average progress", f"{average:.1f}%", "Across visible learner summaries", "↗")
-    with c3: metric_card("Recorded results", str(total_entries), "Assessment entries", "▤")
-    labels = {f'{item["student"]["name"]} · {item["student"].get("admission_number", "")}': item for item in reports}
-    selected_label = st.selectbox("Learner", list(labels), key="northstar_report_card_student")
-    report_item = labels[selected_label]
-    student = report_item["student"]
-    st.markdown(f'### {html_escape(student["name"])}')
-    st.caption(f'{html_escape(str(student.get("grade", "")))} · Section {html_escape(str(student.get("section", "")))} · {html_escape(str(student.get("admission_number", "")))}')
-    st.metric("Overall progress", f'{float(report_item.get("overall_percentage") or 0):.1f}%')
-    subject_rows = [{"Subject": item.get("subject", ""), "Progress": f'{float(item.get("percentage") or 0):.1f}%', "Assessments recorded": item.get("assessments_recorded", 0)} for item in report_item.get("subjects", [])]
-    st.dataframe(pd.DataFrame(subject_rows), use_container_width=True, hide_index=True)
-    if subject_rows:
-        export = pd.DataFrame(subject_rows)
-        export.insert(0, "Learner", student["name"])
-        export.insert(1, "Academic year", year.get("name", ""))
-        export["Overall progress"] = f'{float(report_item.get("overall_percentage") or 0):.1f}%'
-        st.download_button("Download progress summary (CSV)", export.to_csv(index=False).encode("utf-8"), "northstar-progress-summary.csv", "text/csv")
+
+    status_counts = {
+        state: sum(1 for card in cards if card.get("status") == state)
+        for state in ("draft", "submitted", "approved", "published")
+    }
+    metric_columns = st.columns(4)
+    metrics = [
+        ("Drafts", status_counts["draft"], "Awaiting school review", "✎"),
+        ("In review", status_counts["submitted"], "Submitted for approval", "◷"),
+        ("Approved", status_counts["approved"], "Ready to publish", "✓"),
+        ("Published", status_counts["published"], "Visible to eligible families", "▤"),
+    ]
+    for column, (label, value, note, icon) in zip(metric_columns, metrics):
+        with column:
+            metric_card(label, str(value), note, icon)
+
+    tabs = ["Official report cards", "Academic insights"]
+    if is_admin:
+        tabs.extend(["Academic setup", "Generate class reports"])
+    tab_views = st.tabs(tabs)
+
+    with tab_views[0]:
+        if not cards:
+            st.info("No official report cards are available to this account yet.")
+        else:
+            cards = sorted(
+                cards,
+                key=lambda item: (
+                    item.get("academic_period", {}).get("name", ""),
+                    item.get("student", {}).get("name", ""),
+                ),
+            )
+            labels = {
+                f'{item["student"]["name"]} · {item["academic_period"]["name"]} · {item["status"].replace("_", " ").title()}': item
+                for item in cards
+            }
+            selected_label = st.selectbox("Report card", list(labels), key="northstar_official_card_picker")
+            card = labels[selected_label]
+            state_labels = {
+                "draft": "Draft — internal only",
+                "submitted": "Submitted — awaiting independent approval",
+                "approved": "Approved — ready to publish",
+                "published": "Published — family access enabled",
+            }
+            st.markdown(f'### {html_escape(card["student"]["name"])}')
+            st.caption(
+                f'{html_escape(card.get("school_class", ""))} · '
+                f'{html_escape(card["academic_period"]["name"])} · '
+                f'{html_escape(card.get("academic_year", ""))}'
+            )
+            st.info(state_labels.get(card["status"], card["status"].title()))
+            a, b, c = st.columns(3)
+            with a: metric_card("Overall result", f'{card.get("overall_percentage") or "—"}%', "Mean of graded subjects", "↗")
+            with b: metric_card("Final grade", card.get("overall_grade") or "—", card.get("grading_scale", "School grading scale"), "A")
+            with c: metric_card("Subjects", str(len(card.get("subjects", []))), "Captured in this report", "▤")
+
+            subject_rows = [{
+                "Subject": item.get("subject", ""),
+                "Progress": f'{item.get("percentage") or "—"}%',
+                "Grade": item.get("grade") or "—",
+                "Assessments": item.get("assessments_recorded", 0),
+                "Teacher feedback": item.get("teacher_comment", ""),
+            } for item in card.get("subjects", [])]
+            st.dataframe(pd.DataFrame(subject_rows), use_container_width=True, hide_index=True)
+
+            if role in {"owner", "admin", "teacher"} and card["status"] == "draft":
+                assigned_ids = {str(item.get("id")) for item in assignments}
+                editable_subjects = [
+                    item for item in card.get("subjects", [])
+                    if is_admin or str(item.get("class_subject")) in assigned_ids
+                ]
+                if editable_subjects:
+                    with st.expander("Add subject feedback", expanded=role == "teacher"):
+                        for item in editable_subjects:
+                            st.markdown(f'**{html_escape(item.get("subject", ""))}**')
+                            comment = st.text_area(
+                                "Teacher feedback",
+                                value=item.get("teacher_comment", ""),
+                                max_chars=500,
+                                key=f'northstar_subject_comment_{card["id"]}_{item["id"]}',
+                                label_visibility="collapsed",
+                                placeholder="Record concise, constructive feedback for this subject…",
+                            )
+                            if st.button("Save feedback", key=f'northstar_subject_comment_save_{item["id"]}'):
+                                try:
+                                    api_request(
+                                        "PATCH",
+                                        f'/api/official-report-cards/{card["id"]}/subjects/{item["id"]}/comment/',
+                                        json={"teacher_comment": comment},
+                                    )
+                                    st.success("Subject feedback saved.")
+                                    st.rerun()
+                                except requests.RequestException as exc:
+                                    st.error(f"Feedback could not be saved: {exc}")
+
+            if is_admin:
+                st.markdown("#### Approval workflow")
+                if card["status"] == "draft":
+                    st.caption("Check every subject result and teacher comment before submitting.")
+                    if st.button("Submit for independent review", type="primary", key=f'northstar_submit_{card["id"]}'):
+                        try:
+                            api_request("POST", f'/api/official-report-cards/{card["id"]}/transition/', json={"action": "submit"})
+                            st.success("Report card submitted for review.")
+                            st.rerun()
+                        except requests.HTTPError as exc:
+                            detail = exc.response.json().get("detail", "The report card could not be submitted.")
+                            st.error(detail)
+                        except requests.RequestException as exc:
+                            st.error(f"Submission failed: {exc}")
+                elif card["status"] == "submitted":
+                    st.caption("A different school owner or administrator must approve this report card.")
+                    principal_comment = st.text_area(
+                        "Principal / reviewer comment",
+                        max_chars=3000,
+                        key=f'northstar_principal_comment_{card["id"]}',
+                        placeholder="Record the review decision and any required context…",
+                    )
+                    if card.get("submitted_by") == st.session_state.api_user:
+                        st.warning("The account that submitted this report cannot approve its own report card. Sign in with a second authorised administrator.")
+                    if st.button("Approve report card", type="primary", key=f'northstar_approve_{card["id"]}'):
+                        try:
+                            api_request("POST", f'/api/official-report-cards/{card["id"]}/transition/', json={
+                                "action": "approve", "principal_comment": principal_comment,
+                            })
+                            st.success("Report card approved.")
+                            st.rerun()
+                        except requests.HTTPError as exc:
+                            st.error(exc.response.json().get("detail", "Approval was not accepted."))
+                        except requests.RequestException as exc:
+                            st.error(f"Approval failed: {exc}")
+                elif card["status"] == "approved":
+                    if st.button("Publish to eligible families", type="primary", key=f'northstar_publish_{card["id"]}'):
+                        try:
+                            api_request("POST", f'/api/official-report-cards/{card["id"]}/transition/', json={"action": "publish"})
+                            st.success("Report card published.")
+                            st.rerun()
+                        except requests.RequestException as exc:
+                            st.error(f"Publication failed: {exc}")
+
+            if card["status"] == "published":
+                pdf = _build_official_report_card_pdf(card, school_name)
+                safe_name = "".join(ch.lower() if ch.isalnum() else "-" for ch in card["student"]["name"]).strip("-")
+                st.download_button(
+                    "Download official report card (PDF)",
+                    data=pdf,
+                    file_name=f'northstar-report-card-{safe_name}.pdf',
+                    mime="application/pdf",
+                    type="primary",
+                )
+            else:
+                st.caption("PDF issue is enabled only after approval and publication. Drafts and review copies remain internal.")
+
+    with tab_views[1]:
+        reports = progress.get("reports", [])
+        if not reports:
+            st.info("Academic insights will appear when assessment results have been recorded for this school and reporting year.")
+        else:
+            subject_values = []
+            learner_values = []
+            for item in reports:
+                learner = item["student"]["name"]
+                learner_values.append({
+                    "Learner": learner,
+                    "Overall progress (%)": float(item.get("overall_percentage") or 0),
+                    "Assessments": int(item.get("assessments_recorded") or 0),
+                })
+                for subject in item.get("subjects", []):
+                    subject_values.append({
+                        "Subject": subject.get("subject", ""),
+                        "Progress (%)": float(subject.get("percentage") or 0),
+                        "Learner": learner,
+                    })
+            learner_frame = pd.DataFrame(learner_values)
+            subject_frame = pd.DataFrame(subject_values)
+            avg = learner_frame["Overall progress (%)"].mean()
+            l, r = st.columns(2)
+            with l: metric_card("Learners with results", str(len(learner_frame)), "Visible to this account", "🎓")
+            with r: metric_card("Average progress", f"{avg:.1f}%", "Across visible learner summaries", "↗")
+            if not subject_frame.empty:
+                subject_average = subject_frame.groupby("Subject", as_index=False)["Progress (%)"].mean().sort_values("Progress (%)", ascending=False)
+                st.markdown("#### Average progress by subject")
+                st.plotly_chart(
+                    px.bar(
+                        subject_average, x="Subject", y="Progress (%)",
+                        color="Progress (%)", color_continuous_scale=["#e9eefc", "#5b6ee1", "#169d91"],
+                        range_y=[0, 100], text_auto=".1f",
+                    ).update_layout(
+                        plot_bgcolor="white", paper_bgcolor="white",
+                        margin=dict(l=10, r=10, t=25, b=10),
+                        coloraxis_showscale=False,
+                    ),
+                    use_container_width=True,
+                )
+            st.markdown("#### Learner progress overview")
+            st.dataframe(
+                learner_frame.sort_values("Overall progress (%)", ascending=False),
+                use_container_width=True, hide_index=True,
+            )
+
+    if is_admin:
+        with tab_views[2]:
+            st.markdown("#### Reporting periods")
+            st.caption("Define the school's terms or reporting windows inside an academic year.")
+            if years:
+                year_labels = {f'{item["name"]}': item for item in years}
+                with st.form("northstar_academic_period_form"):
+                    year_label = st.selectbox("Academic year", list(year_labels))
+                    period_name = st.text_input("Period name", placeholder="Term 1")
+                    p1, p2 = st.columns(2)
+                    period_start = p1.date_input("Starts on", value=date.today())
+                    period_end = p2.date_input("Ends on", value=date.today() + timedelta(days=90))
+                    current_period = st.checkbox("Set as current reporting period")
+                    save_period = st.form_submit_button("Create reporting period", type="primary")
+                    if save_period:
+                        try:
+                            created = api_request("POST", "/api/academic-periods/", json={
+                                "name": period_name,
+                                "academic_year": str(year_labels[year_label]["id"]),
+                                "starts_on": period_start.isoformat(),
+                                "ends_on": period_end.isoformat(),
+                                "is_current": current_period,
+                            })
+                            st.success(f'Reporting period "{created["name"]}" created.')
+                            st.rerun()
+                        except requests.HTTPError as exc:
+                            st.error(exc.response.json().get("detail", "Reporting period could not be created."))
+                        except requests.RequestException as exc:
+                            st.error(f"Reporting period could not be created: {exc}")
+            else:
+                st.info("Create an academic year before defining reporting periods.")
+            if periods:
+                st.dataframe(pd.DataFrame([{
+                    "Period": item["name"], "Academic year": item["academic_year_name"],
+                    "Starts": item["starts_on"], "Ends": item["ends_on"],
+                    "Current": "Yes" if item["is_current"] else "No",
+                } for item in periods]), use_container_width=True, hide_index=True)
+
+            st.divider()
+            st.markdown("#### School grading policy")
+            st.caption("Grade bands must cover 0–100% continuously, without gaps or overlaps.")
+            with st.form("northstar_grading_scale_form"):
+                scale_name = st.text_input("Grading scale name", placeholder="Secondary school standard")
+                default_scale = st.checkbox("Use as the school's default grading scale")
+                default_bands = pd.DataFrame([
+                    {"Grade": "F", "Minimum %": 0.0, "Maximum %": 50.0, "Descriptor": "Needs improvement", "Grade point": 0.0},
+                    {"Grade": "D", "Minimum %": 50.0, "Maximum %": 60.0, "Descriptor": "Developing", "Grade point": 1.0},
+                    {"Grade": "C", "Minimum %": 60.0, "Maximum %": 70.0, "Descriptor": "Satisfactory", "Grade point": 2.0},
+                    {"Grade": "B", "Minimum %": 70.0, "Maximum %": 80.0, "Descriptor": "Good", "Grade point": 3.0},
+                    {"Grade": "A", "Minimum %": 80.0, "Maximum %": 100.0, "Descriptor": "Excellent", "Grade point": 4.0},
+                ])
+                edited_bands = st.data_editor(
+                    default_bands, hide_index=True, use_container_width=True,
+                    num_rows="dynamic",
+                    column_config={
+                        "Grade": st.column_config.TextColumn(required=True),
+                        "Minimum %": st.column_config.NumberColumn(min_value=0, max_value=100, step=1, required=True),
+                        "Maximum %": st.column_config.NumberColumn(min_value=0, max_value=100, step=1, required=True),
+                        "Descriptor": st.column_config.TextColumn(),
+                        "Grade point": st.column_config.NumberColumn(min_value=0, max_value=5, step=0.25),
+                    },
+                    key="northstar_grading_bands_editor",
+                )
+                save_scale = st.form_submit_button("Save grading policy", type="primary")
+                if save_scale:
+                    band_payload = []
+                    for _, row in edited_bands.iterrows():
+                        if pd.isna(row["Grade"]) or pd.isna(row["Minimum %"]) or pd.isna(row["Maximum %"]):
+                            continue
+                        band_payload.append({
+                            "grade": str(row["Grade"]).strip(),
+                            "minimum_percent": float(row["Minimum %"]),
+                            "maximum_percent": float(row["Maximum %"]),
+                            "descriptor": str(row.get("Descriptor", "") or ""),
+                            "grade_point": None if pd.isna(row.get("Grade point")) else float(row["Grade point"]),
+                        })
+                    try:
+                        created = api_request("POST", "/api/grading-scales/", json={
+                            "name": scale_name,
+                            "is_default": default_scale,
+                            "bands": band_payload,
+                        })
+                        st.success(f'Grading scale "{created["name"]}" saved with {created["bands"]} bands.')
+                        st.rerun()
+                    except requests.HTTPError as exc:
+                        st.error(exc.response.json().get("detail", "Grading policy could not be saved."))
+                    except requests.RequestException as exc:
+                        st.error(f"Grading policy could not be saved: {exc}")
+            if scales:
+                st.markdown("#### Existing grading scales")
+                st.dataframe(pd.DataFrame([{
+                    "Scale": item["name"], "Default": "Yes" if item["is_default"] else "No",
+                    "Grade bands": len(item.get("bands", [])),
+                } for item in scales]), use_container_width=True, hide_index=True)
+
+        with tab_views[3]:
+            st.markdown("#### Generate a class set")
+            st.caption("Northstar creates one draft per active learner. Existing cards for the same learner and period are preserved rather than overwritten.")
+            if classes and periods and scales:
+                class_labels = {f'{item["name"]} · {item.get("academic_year_name", item.get("academic_year", ""))}': item for item in classes}
+                period_labels = {f'{item["name"]} · {item["academic_year_name"]}': item for item in periods}
+                scale_labels = {item["name"]: item for item in scales}
+                with st.form("northstar_generate_report_cards"):
+                    class_label = st.selectbox("Class", list(class_labels))
+                    period_label = st.selectbox("Reporting period", list(period_labels))
+                    scale_label = st.selectbox(
+                        "Grading scale", list(scale_labels),
+                        index=next((i for i, item in enumerate(scale_labels.values()) if item["is_default"]), 0),
+                    )
+                    generate = st.form_submit_button("Generate draft report cards", type="primary")
+                    if generate:
+                        selected_class = class_labels[class_label]
+                        selected_period = period_labels[period_label]
+                        if str(selected_class.get("academic_year")) != str(selected_period.get("academic_year")):
+                            st.error("The selected class and reporting period must belong to the same academic year.")
+                        else:
+                            try:
+                                result = api_request("POST", "/api/official-report-cards/", json={
+                                    "school_class": str(selected_class["id"]),
+                                    "academic_period": str(selected_period["id"]),
+                                    "grading_scale": str(scale_labels[scale_label]["id"]),
+                                })
+                                st.success(
+                                    f'Created {result["created_count"]} draft report cards. '
+                                    f'{result["existing_count"]} existing cards were preserved.'
+                                )
+                                st.rerun()
+                            except requests.HTTPError as exc:
+                                st.error(exc.response.json().get("detail", "Report cards could not be generated."))
+                            except requests.RequestException as exc:
+                                st.error(f"Report cards could not be generated: {exc}")
+            else:
+                st.info("Create an academic year, reporting period, class subjects and grading scale before generating reports.")
 
 
 def finance_page():
