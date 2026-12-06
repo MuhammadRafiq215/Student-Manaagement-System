@@ -253,6 +253,145 @@ class AttendanceRecord(SchoolRecord):
         constraints = [models.UniqueConstraint(fields=["school", "student", "attendance_date"], name="unique_student_attendance_per_day")]
 
 
+class AcademicPeriod(SchoolRecord):
+    academic_year = models.ForeignKey(AcademicYear, on_delete=models.PROTECT, related_name="periods")
+    name = models.CharField(max_length=80)
+    starts_on = models.DateField()
+    ends_on = models.DateField()
+    is_current = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["starts_on", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["school", "academic_year", "name"], name="unique_academic_period_name"),
+            models.UniqueConstraint(
+                fields=["school", "academic_year"],
+                condition=models.Q(is_current=True),
+                name="unique_current_period_per_year",
+            ),
+            models.CheckConstraint(condition=models.Q(ends_on__gt=models.F("starts_on")), name="academic_period_positive_duration"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} · {self.academic_year.name}"
+
+
+class GradingScale(SchoolRecord):
+    name = models.CharField(max_length=100)
+    is_default = models.BooleanField(default=False)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="created_grading_scales",
+    )
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["school", "name"], name="unique_grading_scale_name"),
+            models.UniqueConstraint(
+                fields=["school"], condition=models.Q(is_default=True),
+                name="unique_default_grading_scale",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class GradingBand(SchoolRecord):
+    grading_scale = models.ForeignKey(GradingScale, on_delete=models.CASCADE, related_name="bands")
+    grade = models.CharField(max_length=12)
+    descriptor = models.CharField(max_length=100, blank=True)
+    minimum_percent = models.DecimalField(max_digits=5, decimal_places=2)
+    maximum_percent = models.DecimalField(max_digits=5, decimal_places=2)
+    grade_point = models.DecimalField(max_digits=4, decimal_places=2, null=True, blank=True)
+
+    class Meta:
+        ordering = ["-minimum_percent", "grade"]
+        constraints = [
+            models.UniqueConstraint(fields=["grading_scale", "grade"], name="unique_grade_per_scale"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(minimum_percent__gte=0)
+                    & models.Q(maximum_percent__lte=100)
+                    & models.Q(maximum_percent__gt=models.F("minimum_percent"))
+                ),
+                name="grading_band_valid_range",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.grade} · {self.minimum_percent}–{self.maximum_percent}%"
+
+
+class ReportCard(SchoolRecord):
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        SUBMITTED = "submitted", "Submitted for review"
+        APPROVED = "approved", "Approved"
+        PUBLISHED = "published", "Published"
+
+    student = models.ForeignKey(Student, on_delete=models.PROTECT, related_name="official_report_cards")
+    school_class = models.ForeignKey(SchoolClass, on_delete=models.PROTECT, related_name="report_cards")
+    academic_period = models.ForeignKey(AcademicPeriod, on_delete=models.PROTECT, related_name="report_cards")
+    grading_scale = models.ForeignKey(GradingScale, on_delete=models.PROTECT, related_name="report_cards")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
+    overall_percentage = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    overall_grade = models.CharField(max_length=12, blank=True)
+    teacher_comment = models.TextField(blank=True)
+    principal_comment = models.TextField(blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="created_official_report_cards",
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="submitted_official_report_cards",
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="approved_official_report_cards",
+    )
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name="published_official_report_cards",
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    approved_at = models.DateTimeField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["student__last_name", "student__first_name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "student", "academic_period"],
+                name="unique_report_card_per_student_period",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.student} · {self.academic_period}"
+
+
+class ReportCardSubject(SchoolRecord):
+    report_card = models.ForeignKey(ReportCard, on_delete=models.CASCADE, related_name="subjects")
+    class_subject = models.ForeignKey(ClassSubject, on_delete=models.PROTECT, related_name="report_card_subjects")
+    subject_name = models.CharField(max_length=100)
+    percentage = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    grade_label = models.CharField(max_length=12, blank=True)
+    assessments_recorded = models.PositiveSmallIntegerField(default=0)
+    teacher_comment = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["subject_name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["report_card", "class_subject"],
+                name="unique_report_card_subject",
+            ),
+        ]
+
+
 class Assessment(SchoolRecord):
     title = models.CharField(max_length=180)
     class_subject = models.ForeignKey(ClassSubject, on_delete=models.PROTECT, related_name="assessments")
