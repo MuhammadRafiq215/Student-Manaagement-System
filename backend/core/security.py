@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
+from django.core.validators import validate_email
 from django.db import transaction
 from django.http import HttpResponse
 from django.urls import reverse
@@ -57,7 +58,10 @@ def _email_ready():
 def _send_action_email(subject, body, recipient):
     if not _email_ready():
         raise RuntimeError("Email delivery is not configured. Set EMAIL_HOST and DEFAULT_FROM_EMAIL before enabling account emails.")
-    sent = send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient], fail_silently=False)
+    try:
+        sent = send_mail(subject, body, settings.DEFAULT_FROM_EMAIL, [recipient], fail_silently=False)
+    except Exception as exc:
+        raise RuntimeError("The account email could not be delivered.") from exc
     if sent != 1:
         raise RuntimeError("The account email could not be delivered.")
 
@@ -103,7 +107,9 @@ class SecureSchoolSignupAPIView(APIView):
             errors["username"] = "Enter a username of 150 characters or fewer."
         elif User.objects.filter(username__iexact=username).exists():
             errors["username"] = "That username is already in use."
-        if not email or "@" not in email:
+        try:
+            validate_email(email)
+        except ValidationError:
             errors["email"] = "Enter a valid email address."
         elif User.objects.filter(email__iexact=email).exists():
             errors["email"] = "That email address is already registered."
@@ -127,11 +133,17 @@ class SecureSchoolSignupAPIView(APIView):
         SchoolMembership.objects.create(user=user, school=school, role=SchoolMembership.Role.OWNER)
         raw, _ = _new_action_token(AccountActionToken.Purpose.EMAIL_VERIFICATION, user=user, school=school, hours=24)
         verify_url = request.build_absolute_uri(reverse("account-verify", kwargs={"token": raw}))
-        _send_action_email(
-            "Verify your Northstar school account",
-            f"Hello {username},\n\nVerify your email and activate your Northstar school-owner account using this link (valid for 24 hours):\n{verify_url}\n\nIf you did not create this account, ignore this email.",
-            email,
-        )
+        try:
+            _send_action_email(
+                "Verify your Northstar school account",
+                f"Hello {username},\n\nVerify your email and activate your Northstar school-owner account using this link (valid for 24 hours):\n{verify_url}\n\nIf you did not create this account, ignore this email.",
+                email,
+            )
+        except RuntimeError:
+            return Response(
+                {"detail": "Your school workspace is reserved but the verification email could not be delivered. Configure email delivery and request a new verification link."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
         return Response(
             {"detail": "Your school workspace is reserved. Check your email to verify the address and activate the owner account."},
             status=status.HTTP_202_ACCEPTED,
@@ -283,11 +295,14 @@ class StudentInvitationCreateAPIView(APIView):
             student=student, school=membership.school, hours=48,
         )
         invite_url = request.build_absolute_uri(reverse("student-invitation-claim", kwargs={"token": raw}))
-        _send_action_email(
-            "Your Northstar student account invitation",
-            f"Hello {student.first_name},\n\nYour school has invited you to create a Northstar student account for {membership.school.name}. Use this one-time link within 48 hours:\n{invite_url}\n\nThe link is tied to the email address held by your school.",
-            student.email,
-        )
+        try:
+            _send_action_email(
+                "Your Northstar student account invitation",
+                f"Hello {student.first_name},\n\nYour school has invited you to create a Northstar student account for {membership.school.name}. Use this one-time link within 48 hours:\n{invite_url}\n\nThe link is tied to the email address held by your school.",
+                student.email,
+            )
+        except RuntimeError:
+            return Response({"detail": "The student invitation could not be delivered. Check the school's email configuration and try again."}, status=503)
         AuditEvent.objects.create(
             school=membership.school, actor=request.user, action="student_invitation_sent",
             object_type="Student", object_id=str(student.pk),
