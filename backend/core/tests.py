@@ -753,6 +753,47 @@ class SecureFamilyPortalTests(APITestCase):
             [row["id"] for row in response.data["children"]],
         )
 
+    def test_guardian_portal_includes_only_linked_child_fee_statements(self):
+        from .models import FeeInvoice, FeePayment
+        self.guardian.user = self.guardian_user
+        self.guardian.save(update_fields=["user", "updated_at"])
+        SchoolMembership.objects.create(
+            user=self.guardian_user, school=self.school,
+            role=SchoolMembership.Role.GUARDIAN,
+        )
+        self.StudentGuardian.objects.create(
+            school=self.school, student=self.student, guardian=self.guardian,
+            receives_academic_updates=True,
+        )
+        linked_invoice = FeeInvoice.objects.create(
+            school=self.school, student=self.student, invoice_number="FEE-001",
+            description="Term tuition", amount_due="1000.00",
+            due_date="2026-12-20", status="part_paid",
+        )
+        FeePayment.objects.create(
+            school=self.school, invoice=linked_invoice, amount="400.00",
+            paid_on="2026-12-01", method="bank", reference="BANK-001",
+        )
+        FeeInvoice.objects.create(
+            school=self.school, student=self.unlinked_student, invoice_number="FEE-002",
+            description="Other learner tuition", amount_due="2000.00",
+            due_date="2026-12-20", status="issued",
+        )
+        self.client.force_authenticate(user=self.guardian_user)
+        response = self.client.get("/api/guardian-portal/", **self.headers)
+        self.assertEqual(response.status_code, 200)
+        child = response.data["children"][0]
+        self.assertEqual(len(child["fee_invoices"]), 1)
+        invoice = child["fee_invoices"][0]
+        self.assertEqual(invoice["invoice_number"], "FEE-001")
+        self.assertEqual(invoice["amount_paid"], "400.00")
+        self.assertEqual(invoice["balance"], "600.00")
+        self.assertEqual(len(invoice["payments"]), 1)
+        self.assertNotIn(
+            "FEE-002",
+            [item["invoice_number"] for item in child["fee_invoices"]],
+        )
+
     def test_guardian_portal_honours_academic_update_preference(self):
         self.guardian.user = self.guardian_user
         self.guardian.save(update_fields=["user", "updated_at"])
