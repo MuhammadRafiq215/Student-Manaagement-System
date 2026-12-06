@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
-    AcademicYearViewSet, AdmissionApplicationViewSet, AssessmentViewSet,
+    AcademicYearViewSet, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView,
     AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
     GuardianViewSet, MySchoolsAPIView, SchoolClassViewSet,
@@ -32,5 +32,6 @@ router.register("audit-events", AuditEventViewSet, basename="audit-event")
 
 urlpatterns = [
     path("schools/", MySchoolsAPIView.as_view(), name="my-schools"),
+    path("attendance/bulk/", BulkAttendanceAPIView.as_view(), name="attendance-bulk"),
     path("", include(router.urls)),
 ]
