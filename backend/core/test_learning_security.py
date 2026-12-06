@@ -37,15 +37,18 @@ class AccountSecurityFlowTests(APITestCase):
         self.assertFalse(user.is_active)
         self.assertEqual(len(mail.outbox), 1)
         token = re.search(r"/api/account/verify/([^/]+)/", mail.outbox[0].body).group(1)
-        verified = self.client.get(f"/api/account/verify/{token}/")
+        preview = self.client.get(f"/api/account/verify/{token}/")
+        self.assertEqual(preview.status_code, 200)
+        user.refresh_from_db()
+        self.assertFalse(user.is_active)
+        verified = self.client.post(f"/api/account/verify/{token}/")
         self.assertEqual(verified.status_code, 200)
         user.refresh_from_db()
         self.assertTrue(user.is_active)
         self.assertEqual(self.client.post("/api/token/", {
             "username": "pending-owner", "password": "A-Strong-Test-Password-739!",
         }, format="json").status_code, 200)
-        self.assertEqual(self.client.get(f"/api/account/verify/{token}/").status_code, 200)
-        self.assertIn(b"invalid, expired or has already been used", self.client.get(f"/api/account/verify/{token}/").content)
+        self.assertIn(b"invalid, expired or has already been used", self.client.post(f"/api/account/verify/{token}/").content)
 
     def test_password_reset_is_one_time_and_revokes_existing_token(self):
         user = User.objects.create_user(username="reset-user", email="reset@example.test", password="Old-Password-739!")
