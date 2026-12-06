@@ -1408,7 +1408,7 @@ class OfficialReportCardTransitionAPIView(APIView):
         if action == "submit":
             if card.status != ReportCard.Status.DRAFT:
                 return Response({"detail": "Only draft report cards can be submitted."}, status=409)
-            if card.subjects.filter(assessments_recorded=0).exists() or not card.subjects.exists():
+            if card.subjects.filter(models.Q(assessments_recorded=0) | models.Q(percentage__isnull=True)).exists() or not card.subjects.exists():
                 return Response({"detail": "Complete every class subject gradebook before submitting this report card."}, status=400)
             card.status = ReportCard.Status.SUBMITTED
             card.submitted_by = request.user
