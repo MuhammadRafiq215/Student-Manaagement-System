@@ -2505,44 +2505,161 @@ def reports_page():
 
 
 def generic_module(name):
-    descriptions={
-        "Library":("Library & resources","Manage the school collection, lending activity, returns and reading resources.",["Catalogue","Loans & returns","Overdue items","Reading lists"]),
-        "Transport":("Transport & routes","Organise routes, vehicles, stops and transport assignments.",["Route planner","Vehicle register","Driver assignments","Student route lists"]),
-        "HR & Payroll":("People operations","A central workspace for staff records, leave and payroll administration.",["Staff profiles","Leave requests","Payroll periods","Contracts & documents"]),
-        "Facilities":("Campus & facilities","Keep track of rooms, assets, maintenance and campus operations.",["Room directory","Maintenance requests","Asset register","Safety inspections"]),
-        "Settings":("School configuration","Configure the school identity, academic year, roles and workspace preferences.",["School profile","Academic calendar","User access & roles","Notifications & integrations"]),
-    }
-    title,subtitle,items=descriptions.get(name,(name,"A dedicated workspace for this school-management function.",["Overview","Records","Workflows","Reports"]))
-    heading("NORTHSTAR WORKSPACE • "+name.upper(),title,subtitle)
-    cols=st.columns(4)
-    colors=["tag-blue","tag-violet","tag-teal","tag-amber"]
-    icons=["◈","▦","✧","⌁"]
-    for i,(col,item) in enumerate(zip(cols,items)):
-        with col:
-            st.markdown(f'<div class="module-card"><div class="module-icon">{icons[i]}</div><div class="module-title">{item}</div><div class="module-sub">Dedicated workspace</div></div>',unsafe_allow_html=True)
-    st.markdown("")
-    st.markdown(
-        '<div class="next-step-panel"><div class="kicker">KEEP MOVING</div>'
-        f'<div class="module-title" style="font-size:1.12rem;margin-top:.35rem">Your next school action</div>'
-        f'<p>{html_escape(name)} is being prepared for connected, school-specific records. Until its complete workflow is released, continue with the active tools below — your existing school data stays in the supported workspaces.</p></div>',
-        unsafe_allow_html=True,
-    )
-    st.markdown("")
-    next_actions = [
-        ("Student records", "Students", "Open learner directory"),
-        ("Classes & subjects", "Classes & Subjects", "Manage academic structure"),
-        ("Attendance", "Attendance", "Take a class register"),
-        ("School overview", "Overview", "Return to command centre"),
-    ]
-    action_cols = st.columns(4)
-    for col, (label, page, button_label) in zip(action_cols, next_actions):
-        with col:
-            st.markdown(f'<div class="action-panel"><div class="action-title">{label}</div><div class="small-muted">{button_label}</div></div>', unsafe_allow_html=True)
-            if st.button("Open →", key=f"next_{name}_{page}", use_container_width=True):
-                set_active_page(page)
-                st.rerun()
+    heading("SCHOOL OPERATIONS • " + name.upper(), {
+        "Library": "A library that keeps learning moving",
+        "Transport": "Every journey, organised",
+        "HR & Payroll": "People operations, thoughtfully managed",
+        "Facilities": "A campus that runs smoothly",
+        "Settings": "Your school's control centre",
+    }.get(name, name), {
+        "Library": "Manage the collection, circulation desk, reservations and overdue returns.",
+        "Transport": "Coordinate routes, vehicles, drivers, student allocations and daily checks.",
+        "HR & Payroll": "Keep staff records, attendance, leave and payroll administration organised.",
+        "Facilities": "Track rooms, campus assets, maintenance requests and safety inspections.",
+        "Settings": "Manage the school's identity, academic calendar, user access and preferences.",
+    }.get(name, "Manage your school's operational workspace."))
+    st.markdown('<div class="preview-banner"><span class="preview-dot"></span><span><b>Workspace design preview</b><small>Illustrative records · not connected to a live operational database yet</small></span></div>', unsafe_allow_html=True)
 
-
+    if name == "Library":
+        books = [
+            {"Accession": "LIB-0018", "Title": "The Boy at the Back of the Class", "Author": "Onjali Q. Raúf", "Category": "Fiction", "Copies": 8, "Available": 5},
+            {"Accession": "LIB-0024", "Title": "A Brief History of Time", "Author": "Stephen Hawking", "Category": "Science", "Copies": 6, "Available": 3},
+            {"Accession": "LIB-0031", "Title": "Oxford English Grammar", "Author": "John Eastwood", "Category": "Reference", "Copies": 12, "Available": 9},
+            {"Accession": "LIB-0042", "Title": "The Secret Garden", "Author": "Frances Hodgson Burnett", "Category": "Fiction", "Copies": 7, "Available": 7},
+        ]
+        loans = [
+            {"Loan": "LN-26041", "Borrower": "Aisha K.", "Book": "A Brief History of Time", "Issued": "04 Dec 2026", "Due": "18 Dec 2026", "Status": "On loan"},
+            {"Loan": "LN-26038", "Borrower": "Hamza A.", "Book": "Oxford English Grammar", "Issued": "22 Nov 2026", "Due": "06 Dec 2026", "Status": "Due today"},
+            {"Loan": "LN-26035", "Borrower": "Zara M.", "Book": "The Secret Garden", "Issued": "20 Nov 2026", "Due": "04 Dec 2026", "Status": "Overdue"},
+        ]
+        c=st.columns(4)
+        with c[0]: metric_card("Catalogue titles","4","Illustrative collection","📚")
+        with c[1]: metric_card("Copies available","24","Across sample catalogue","✓")
+        with c[2]: metric_card("Books on loan","3","Sample circulation register","↗")
+        with c[3]: metric_card("Overdue returns","1","Needs librarian follow-up","◷")
+        catalogue, circulation, desk = st.tabs(["Catalogue","Circulation","Librarian desk"])
+        with catalogue:
+            st.dataframe(pd.DataFrame(books),use_container_width=True,hide_index=True)
+            st.download_button("Download catalogue sample",pd.DataFrame(books).to_csv(index=False).encode("utf-8"),"northstar-library-catalogue.csv","text/csv")
+        with circulation:
+            st.dataframe(pd.DataFrame(loans),use_container_width=True,hide_index=True)
+            st.caption("A production circulation workflow will validate borrower eligibility, available copies, due dates, renewals, returns and overdue notices.")
+        with desk:
+            st.markdown("**Issue or return a book**")
+            with st.form("library_preview_desk"):
+                action=st.selectbox("Desk action",["Issue a book","Record a return","Renew a loan"])
+                borrower=st.text_input("Student / staff ID",placeholder="e.g. ST-26018")
+                accession=st.text_input("Book accession number",placeholder="e.g. LIB-0018")
+                due=st.date_input("Due date",value=date.today()+timedelta(days=14))
+                st.form_submit_button("Preview circulation action")
+            st.info("This is a design preview. Circulation actions are not saved or applied to real library records.")
+    elif name == "Transport":
+        routes=[
+            {"Route":"R-01","Name":"North Campus Loop","Vehicle":"BUS-04","Driver":"Mr. Ahmed","Stops":6,"Students":28,"Departure":"07:10"},
+            {"Route":"R-02","Name":"Garden Town","Vehicle":"BUS-07","Driver":"Ms. Farah","Stops":5,"Students":22,"Departure":"07:20"},
+            {"Route":"R-03","Name":"University Road","Vehicle":"VAN-02","Driver":"Mr. Bilal","Stops":4,"Students":14,"Departure":"07:30"},
+        ]
+        vehicles=[
+            {"Fleet ID":"BUS-04","Type":"School bus","Capacity":32,"Route":"R-01","Inspection":"Current"},
+            {"Fleet ID":"BUS-07","Type":"School bus","Capacity":30,"Route":"R-02","Inspection":"Due soon"},
+            {"Fleet ID":"VAN-02","Type":"School van","Capacity":16,"Route":"R-03","Inspection":"Current"},
+        ]
+        c=st.columns(4)
+        with c[0]: metric_card("Active routes","3","Illustrative route plan","🚌")
+        with c[1]: metric_card("Fleet vehicles","3","Sample fleet register","🚐")
+        with c[2]: metric_card("Learners assigned","64","Across sample routes","🎓")
+        with c[3]: metric_card("Checks due","1","Vehicle inspection reminder","◷")
+        rt, fleet, operations=st.tabs(["Route register","Fleet & drivers","Daily operations"])
+        with rt:
+            st.dataframe(pd.DataFrame(routes),use_container_width=True,hide_index=True)
+            st.caption("A full route planner will include ordered stops, pickup windows, assigned students, route capacity and guardian contact preferences.")
+        with fleet:
+            st.dataframe(pd.DataFrame(vehicles),use_container_width=True,hide_index=True)
+            st.caption("Vehicle records should include registration, seating capacity, inspection expiry, insurance, maintenance history and assigned driver.")
+        with operations:
+            with st.form("transport_preview_operation"):
+                route=st.selectbox("Route",["R-01 · North Campus Loop","R-02 · Garden Town","R-03 · University Road"])
+                run_date=st.date_input("Service date",value=date.today())
+                status=st.selectbox("Run status",["Scheduled","Departed","Arrived","Cancelled"])
+                notes=st.text_area("Operations note",placeholder="Record a delay, route change or handover note.")
+                st.form_submit_button("Preview route update")
+            st.info("Live GPS tracking, verified driver accounts and family pickup notifications are not connected.")
+    elif name == "Facilities":
+        assets=[
+            {"Asset ID":"AST-001","Location":"Science Lab 1","Asset":"Fume cupboard","Condition":"Good","Last checked":"01 Dec 2026"},
+            {"Asset ID":"AST-014","Location":"Library","Asset":"Air conditioning","Condition":"Service due","Last checked":"18 Nov 2026"},
+            {"Asset ID":"AST-022","Location":"Sports Hall","Asset":"Lighting system","Condition":"Good","Last checked":"29 Nov 2026"},
+            {"Asset ID":"AST-031","Location":"Block B · Room 204","Asset":"Projector","Condition":"Needs review","Last checked":"03 Dec 2026"},
+        ]
+        requests_preview=[
+            {"Ticket":"FM-1042","Location":"Library","Issue":"Air conditioning service","Priority":"Medium","Status":"Scheduled"},
+            {"Ticket":"FM-1045","Location":"Block B · Room 204","Issue":"Projector inspection","Priority":"Low","Status":"Open"},
+            {"Ticket":"FM-1038","Location":"Sports Hall","Issue":"Lighting check","Priority":"High","Status":"In progress"},
+        ]
+        c=st.columns(4)
+        with c[0]: metric_card("Campus spaces","32","Illustrative room register","🏫")
+        with c[1]: metric_card("Tracked assets","4","Sample asset inventory","▦")
+        with c[2]: metric_card("Open work orders","2","Sample maintenance queue","🔧")
+        with c[3]: metric_card("Inspections due","1","Review required","◷")
+        spaces, work, report=st.tabs(["Asset register","Maintenance desk","Campus checks"])
+        with spaces:
+            st.dataframe(pd.DataFrame(assets),use_container_width=True,hide_index=True)
+        with work:
+            st.dataframe(pd.DataFrame(requests_preview),use_container_width=True,hide_index=True)
+            with st.form("facilities_preview_ticket"):
+                location=st.text_input("Location",placeholder="Building · room")
+                issue=st.text_input("Maintenance issue",placeholder="Describe what needs attention")
+                priority=st.selectbox("Priority",["Low","Medium","High","Urgent"])
+                st.form_submit_button("Preview maintenance request")
+            st.caption("A live workflow will create a ticket, assign a facilities owner, track status and record completion evidence.")
+        with report:
+            st.markdown("**Daily campus readiness**")
+            for label,value in [("Classrooms ready", "28 / 30"),("Science laboratories checked","4 / 4"),("Emergency exits inspected","12 / 12"),("Outstanding maintenance","2 tickets")]:
+                st.markdown(f"**{label}**")
+                st.progress(0.93 if "Outstanding" not in label else 0.35,text=value)
+    elif name == "HR & Payroll":
+        staff=[
+            {"Employee ID":"EMP-010","Name":"Dr. Sana Farooq","Department":"Academics","Role":"Head of Mathematics","Status":"Active"},
+            {"Employee ID":"EMP-014","Name":"Mr. Bilal Raza","Department":"Science","Role":"Physics Teacher","Status":"Active"},
+            {"Employee ID":"EMP-019","Name":"Ms. Hira Noor","Department":"Languages","Role":"English Teacher","Status":"Active"},
+            {"Employee ID":"EMP-025","Name":"Mr. Usman Tariq","Department":"Technology","Role":"Computer Science Teacher","Status":"Active"},
+        ]
+        attendance=[
+            {"Employee":"EMP-010","Date":"06 Dec 2026","Check-in":"07:42","Check-out":"15:10","Status":"Present"},
+            {"Employee":"EMP-014","Date":"06 Dec 2026","Check-in":"07:55","Check-out":"—","Status":"Present"},
+            {"Employee":"EMP-019","Date":"06 Dec 2026","Check-in":"—","Check-out":"—","Status":"On leave"},
+        ]
+        c=st.columns(4)
+        with c[0]: metric_card("Staff members","4","Illustrative staff register","👩‍🏫")
+        with c[1]: metric_card("Present today","2","Sample attendance entries","✓")
+        with c[2]: metric_card("On leave","1","Sample leave register","🌿")
+        with c[3]: metric_card("Payroll cycle","Monthly","Workflow preview","▤")
+        people, time, payroll=st.tabs(["Staff directory","Attendance & leave","Payroll workspace"])
+        with people:
+            st.dataframe(pd.DataFrame(staff),use_container_width=True,hide_index=True)
+        with time:
+            st.dataframe(pd.DataFrame(attendance),use_container_width=True,hide_index=True)
+            with st.form("hr_preview_leave"):
+                employee=st.selectbox("Employee",["EMP-010 · Dr. Sana Farooq","EMP-014 · Mr. Bilal Raza","EMP-019 · Ms. Hira Noor","EMP-025 · Mr. Usman Tariq"])
+                leave_type=st.selectbox("Leave type",["Annual","Sick","Personal","Professional development"])
+                start=st.date_input("From",value=date.today())
+                end=st.date_input("To",value=date.today()+timedelta(days=1))
+                st.form_submit_button("Preview leave request")
+        with payroll:
+            st.markdown("**Payroll cycle checklist**")
+            for label in ["Confirm staff contracts and pay schedules","Review approved attendance and leave","Prepare draft payroll register","Complete authorised review","Issue payslips through a secure staff account"]:
+                st.checkbox(label,key="hr_preview_"+str(abs(hash(label))))
+            st.warning("No salary figures or employee banking details are shown in this public preview. Payroll calculation, approval and payslip delivery are not connected.")
+    elif name == "Settings":
+        st.markdown("### School configuration")
+        settings_items=[("School profile","Name, address, contact details and school identity"),("Academic calendar","Academic years, terms, holidays and working days"),("Access management","Invite staff, assign roles and review active memberships"),("Notifications","Email delivery, family updates and announcement preferences"),("Security & audit","Sign-in policy, account activity and administrative audit trail")]
+        for title,desc in settings_items:
+            with st.container(border=True):
+                st.markdown("**"+title+"**")
+                st.caption(desc)
+        st.info("Configuration controls are being connected to the school's administrative records.")
+    else:
+        st.info("This workspace is being prepared.")
 
 def student_learning_page():
     heading("STUDENT EXPERIENCE • LEARNING SPACE", "Your learning, all in one place",
