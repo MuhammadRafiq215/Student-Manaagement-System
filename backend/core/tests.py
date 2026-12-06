@@ -158,7 +158,7 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
         other_response = self.client.get(
             "/api/admissions/", HTTP_X_SCHOOL_ID=str(self.other_school.id)
         )
-        self.assertEqual(other_response.data["count"], 0)
+        self.assertEqual(other_response.status_code, 403)
 
     def test_school_owned_records_require_school_membership(self):
         response = self.client.get("/api/guardians/")
