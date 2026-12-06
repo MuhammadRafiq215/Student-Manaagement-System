@@ -2506,7 +2506,7 @@ def events_page():
     live = bool(API_BASE and st.session_state.api_token and st.session_state.active_school)
     if live:
         try:
-            events = api_records("/api/operations/?module=visitors&record_type=visit")
+            events = api_records("/api/operations/?module=events&record_type=event")
             calendar_records = api_records("/api/announcements/")
         except requests.RequestException:
             events, calendar_records = [], []
@@ -2529,7 +2529,7 @@ def events_page():
                 if not event_name.strip():
                     st.error("Enter an event name.")
                 else:
-                    body = {"module": "visitors", "record_type": "visit", "reference": f"EVT-{uuid4().hex[:8].upper()}",
+                    body = {"module": "events", "record_type": "event", "reference": f"EVT-{uuid4().hex[:8].upper()}",
                             "title": event_name.strip(), "status": "scheduled",
                             "payload": {"event_date": event_date.isoformat(), "audience": audience, "venue": venue.strip(), "details": details.strip(), "kind": "school_event"}}
                     try:
