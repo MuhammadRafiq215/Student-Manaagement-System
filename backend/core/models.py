@@ -92,7 +92,18 @@ class Guardian(SchoolRecord):
 
     class Meta:
         ordering = ["full_name"]
-        constraints = [models.UniqueConstraint(fields=["school", "email"], condition=~models.Q(email=""), name="unique_guardian_email_per_school")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["school", "email"],
+                condition=~models.Q(email=""),
+                name="unique_guardian_email_per_school",
+            ),
+            models.UniqueConstraint(
+                fields=["school", "user"],
+                condition=models.Q(user__isnull=False),
+                name="unique_guardian_account_per_school",
+            ),
+        ]
 
     def __str__(self):
         return self.full_name
