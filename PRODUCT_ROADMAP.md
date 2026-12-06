@@ -33,7 +33,8 @@ These references inform feature coverage and workflow design. Northstar should k
 - [ ] Admissions, enrolment and student profiles
 - [ ] Classes, sections, subjects, academic years and timetables
 - [ ] Attendance registers and absence notifications
-- [x] Assessment creation, atomic gradebook and permission-scoped progress summaries (report-card foundation v1; official approval and publishing remain future work)
+- [x] Assessment creation, atomic gradebook and permission-scoped progress summaries
+- [x] Official report-card foundation: reporting periods, school-defined grading scales, frozen subject snapshots, teacher feedback, independent administrator approval and controlled publication
 
 ### Phase 3 — Administration and community
 - [ ] Fee plans, invoices, scholarships and payment reconciliation
@@ -46,7 +47,8 @@ These references inform feature coverage and workflow design. Northstar should k
 - [ ] Behavior, wellbeing and safeguarding workflows with strict access controls
 
 ### Phase 4 — Intelligence and production readiness
-- [ ] Leadership analytics and configurable reports
+- [x] Academic subject-performance insights and configurable grading policies
+- [ ] Broader leadership analytics across attendance, finance, staffing and institutional operations
 - [ ] Data import/export, validation and audit history
 - [ ] Database migrations, backups, restore drills and retention policies
 - [ ] Accessibility, localization and mobile-responsive review
