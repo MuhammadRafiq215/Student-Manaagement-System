@@ -21,7 +21,7 @@ from .models import (
     AcademicYear, AdmissionApplication, Assessment, AttendanceRecord,
     AuditEvent, ClassEnrollment, ClassSubject, FeeInvoice, FeePayment,
     GradeEntry, Guardian, SchoolClass, SchoolNotification, StaffProfile,
-    StudentGuardian, Subject, TimetableSlot, SchoolAnnouncement, SchoolMembership,
+    StudentGuardian, Subject, TimetableSlot, SchoolAnnouncement, SchoolMembership, OperationalRecord,
 )
 
 
@@ -204,4 +204,37 @@ class SchoolAnnouncementSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"expires_at": "A published announcement must expire in the future."})
         if expires_at and published_at and expires_at <= published_at:
             raise serializers.ValidationError({"expires_at": "Expiry must be later than publication."})
+        return attrs
+
+
+class OperationalRecordSerializer(SchoolOwnedSerializer):
+    class Meta:
+        model = OperationalRecord
+        fields = "__all__"
+        read_only_fields = ("id", "school", "created_at", "updated_at", "created_by")
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        module = attrs.get("module", self.instance.module if self.instance else None)
+        record_type = attrs.get("record_type", self.instance.record_type if self.instance else "")
+        reference = attrs.get("reference", self.instance.reference if self.instance else "")
+        title = attrs.get("title", self.instance.title if self.instance else "")
+        payload = attrs.get("payload", self.instance.payload if self.instance else {})
+        if not isinstance(payload, dict):
+            raise serializers.ValidationError({"payload": "Operational details must be a JSON object."})
+        if not reference.strip() or not title.strip() or not record_type.strip():
+            raise serializers.ValidationError("Reference, record type and title are required.")
+        allowed = {
+            "library": {"book", "loan", "reservation"},
+            "transport": {"vehicle", "driver", "route", "stop", "allocation", "inspection"},
+            "facilities": {"building", "space", "asset", "maintenance", "inspection"},
+            "hr": {"employee", "attendance", "leave", "payroll"},
+            "inventory": {"item", "movement"},
+            "procurement": {"request", "supplier", "purchase_order"},
+            "visitors": {"visitor", "visit"},
+        }
+        if module not in allowed or record_type not in allowed[module]:
+            raise serializers.ValidationError({"record_type": "This record type is not available in the selected workspace."})
+        if len(payload) > 60:
+            raise serializers.ValidationError({"payload": "Please keep each record to 60 structured fields or fewer."})
         return attrs
