@@ -39,6 +39,7 @@ These references inform feature coverage and workflow design. Northstar should k
 - [ ] Fee plans, invoices, scholarships and payment reconciliation
 - [ ] Parent/guardian portal and student-family relationships
 - [ ] Announcements, calendar, messaging and notification preferences
+- [x] Public Community Learning Hub with curated external learning, family/wellbeing and digital-safety resources
 - [ ] Library, transport, inventory and document management
 - [ ] Behavior, wellbeing and safeguarding workflows with strict access controls
 
