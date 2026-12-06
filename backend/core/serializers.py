@@ -220,6 +220,7 @@ class OperationalRecordSerializer(SchoolOwnedSerializer):
         reference = attrs.get("reference", self.instance.reference if self.instance else "")
         title = attrs.get("title", self.instance.title if self.instance else "")
         payload = attrs.get("payload", self.instance.payload if self.instance else {})
+        status_value = attrs.get("status", self.instance.status if self.instance else "active")
         if not isinstance(payload, dict):
             raise serializers.ValidationError({"payload": "Operational details must be a JSON object."})
         if not reference.strip() or not title.strip() or not record_type.strip():
@@ -238,4 +239,106 @@ class OperationalRecordSerializer(SchoolOwnedSerializer):
             raise serializers.ValidationError({"record_type": "This record type is not available in the selected workspace."})
         if len(payload) > 60:
             raise serializers.ValidationError({"payload": "Please keep each record to 60 structured fields or fewer."})
+        valid_statuses = {
+            "active", "in_progress", "completed", "on_loan", "returned", "overdue",
+            "on_leave", "approved", "rejected", "archived", "scheduled", "checked_in",
+            "checked_out", "draft", "pending_approval", "received", "issued",
+        }
+        if status_value not in valid_statuses:
+            raise serializers.ValidationError({"status": "Choose a recognised workflow status."})
+
+        fields = payload.get("source_fields", {})
+        if not isinstance(fields, dict):
+            raise serializers.ValidationError({"payload": "Source fields must be an object."})
+
+        def number(key, default=None):
+            raw = fields.get(key, payload.get(key, default))
+            if raw in (None, ""):
+                return None
+            try:
+                value = float(raw)
+            except (TypeError, ValueError):
+                raise serializers.ValidationError({"payload": f"{key.replace('_', ' ').title()} must be numeric."})
+            if value < 0:
+                raise serializers.ValidationError({"payload": f"{key.replace('_', ' ').title()} cannot be negative."})
+            return value
+
+        school_id = self.context.get("school_id")
+        if module == "library" and record_type == "book":
+            copies = number("copies", 1)
+            if copies is None or copies < 1 or not copies.is_integer():
+                raise serializers.ValidationError({"payload": "A book must have at least one whole copy."})
+        if module == "library" and record_type == "loan":
+            issued = fields.get("issued_on", "")
+            due = fields.get("due_on", "")
+            if issued and due and due < issued:
+                raise serializers.ValidationError({"payload": "The due date cannot be earlier than the issue date."})
+            book_ref = fields.get("book_reference", "")
+            book = OperationalRecord.objects.filter(
+                school_id=school_id, module="library", record_type="book",
+                reference=book_ref, status="active",
+            ).first()
+            if not book:
+                raise serializers.ValidationError({"payload": "Choose an active book accession number from this school's catalogue."})
+            try:
+                copies = int((book.payload.get("source_fields") or {}).get("copies", 1))
+            except (TypeError, ValueError):
+                copies = 1
+            active_loans = OperationalRecord.objects.filter(
+                school_id=school_id, module="library", record_type="loan",
+                status="on_loan",
+            ).exclude(pk=getattr(self.instance, "pk", None))
+            active_loans = [row for row in active_loans if (row.payload.get("source_fields") or {}).get("book_reference") == book_ref]
+            if len(active_loans) >= copies:
+                raise serializers.ValidationError({"payload": "No available copy remains for this book. Record a return before issuing another loan."})
+        if module == "transport" and record_type == "allocation":
+            route_code = fields.get("route_code", "")
+            student_id = fields.get("student_id", "")
+            route = OperationalRecord.objects.filter(
+                school_id=school_id, module="transport", record_type="route",
+                reference=route_code, status="active",
+            ).first()
+            if not route:
+                raise serializers.ValidationError({"payload": "Choose an active route registered by this school."})
+            route_fields = route.payload.get("source_fields") or {}
+            capacity = number("route_capacity", route_fields.get("capacity"))
+            if capacity is not None:
+                existing = OperationalRecord.objects.filter(
+                    school_id=school_id, module="transport", record_type="allocation",
+                    status="active",
+                ).exclude(pk=getattr(self.instance, "pk", None))
+                count = sum(1 for row in existing if (row.payload.get("source_fields") or {}).get("route_code") == route_code)
+                if count >= capacity:
+                    raise serializers.ValidationError({"payload": "This route has reached its registered seat capacity."})
+            duplicate = OperationalRecord.objects.filter(
+                school_id=school_id, module="transport", record_type="allocation",
+                status="active",
+            ).exclude(pk=getattr(self.instance, "pk", None))
+            if any((row.payload.get("source_fields") or {}).get("student_id") == student_id for row in duplicate):
+                raise serializers.ValidationError({"payload": "This student already has an active transport allocation."})
+        if module == "inventory" and record_type == "movement":
+            quantity = number("quantity")
+            if quantity is None or quantity <= 0:
+                raise serializers.ValidationError({"payload": "Stock movement quantity must be greater than zero."})
+            movement = str(fields.get("movement_type", "")).strip().lower()
+            if movement not in {"received", "issued", "adjustment"}:
+                raise serializers.ValidationError({"payload": "Movement type must be Received, Issued or Adjustment."})
+            if movement == "issued":
+                item_code = fields.get("item_code", "")
+                movements = OperationalRecord.objects.filter(
+                    school_id=school_id, module="inventory", record_type="movement",
+                ).exclude(pk=getattr(self.instance, "pk", None))
+                balance = 0.0
+                for row in movements:
+                    row_fields = row.payload.get("source_fields") or {}
+                    if row_fields.get("item_code") != item_code:
+                        continue
+                    try:
+                        qty = float(row_fields.get("quantity", 0))
+                    except (TypeError, ValueError):
+                        qty = 0.0
+                    movement_type = str(row_fields.get("movement_type", "")).lower()
+                    balance += qty if movement_type == "received" else (-qty if movement_type == "issued" else 0)
+                if quantity > balance:
+                    raise serializers.ValidationError({"payload": f"Insufficient stock. Available quantity: {balance:g}."})
         return attrs
