@@ -503,7 +503,8 @@ class GuardianPortalAPIView(APIView):
                 "relationship": link.guardian.relationship,
                 "is_primary_contact": link.is_primary,
                 "academic_updates_enabled": link.receives_academic_updates,
-                "attendance": attendance_summary,\n                "fee_invoices": invoice_summaries,
+                "attendance": attendance_summary,
+                "fee_invoices": invoice_summaries,
             })
 
         announcements = list(
