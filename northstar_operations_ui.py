@@ -347,16 +347,17 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
 
     if module == "library" and kind == "book":
         count = _integer(values.get("copies") or "1", "Number of physical copies", 1, 500)
-        book = post("library-books", {
-            "reference": values["accession"].strip(), "title": values["title"].strip(),
-            "author": values.get("author", "").strip(), "isbn": values.get("isbn", "").strip(),
-            "subject": values.get("category", "").strip(),
+        accession = values["accession"].strip()
+        result = api_request("POST", BASE + "library-books/create_with_copies/", json={
+            "book": {
+                "reference": accession, "title": values["title"].strip(),
+                "author": values.get("author", "").strip(), "isbn": values.get("isbn", "").strip(),
+                "subject": values.get("category", "").strip(),
+            },
+            "copy_count": count,
+            "barcode_prefix": accession,
         })
-        for index in range(1, count + 1):
-            post("library-copies", {
-                "book": book["id"], "barcode": f'{values["accession"].strip()}-{index:03d}',
-            })
-        return book
+        return result["book"]
 
     if module == "library" and kind in {"loan", "reservation"}:
         books = _list(api_request, BASE + "library-books/")
