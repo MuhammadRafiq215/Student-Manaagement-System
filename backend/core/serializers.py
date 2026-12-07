@@ -114,6 +114,8 @@ class StaffProfileSerializer(SchoolOwnedSerializer):
     invitation_status = serializers.SerializerMethodField()
     invitation_expires_at = serializers.SerializerMethodField()
     account_status = serializers.SerializerMethodField()
+    profile_completion = serializers.SerializerMethodField()
+    profile_status = serializers.SerializerMethodField()
 
     class Meta:
         model = StaffProfile
@@ -142,6 +144,13 @@ class StaffProfileSerializer(SchoolOwnedSerializer):
 
     def get_account_status(self, obj):
         return "Active" if obj.user_id and obj.user.is_active else "Not activated"
+
+    def get_profile_completion(self, obj):
+        fields = [obj.employee_number, obj.full_name, obj.email, obj.job_title, obj.department_record_id, obj.campus_id, obj.joined_on]
+        return round(sum(bool(value) for value in fields) / len(fields) * 100)
+
+    def get_profile_status(self, obj):
+        return "Complete" if self.get_profile_completion(obj) == 100 else "Needs completion"
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -216,7 +225,30 @@ AttendanceRecordSerializer = school_serializer(AttendanceRecord)
 AuditEventSerializer = school_serializer(AuditEvent)
 ClassEnrollmentSerializer = school_serializer(ClassEnrollment)
 ClassSubjectSerializer = school_serializer(ClassSubject)
-FeeInvoiceSerializer = school_serializer(FeeInvoice)
+class FeeInvoiceSerializer(SchoolOwnedSerializer):
+    class Meta:
+        model = FeeInvoice
+        fields = "__all__"
+        read_only_fields = ("id", "school", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        from decimal import Decimal
+        from django.db.models import Sum
+        invoice = self.instance
+        amount_due = attrs.get("amount_due", invoice.amount_due if invoice else Decimal("0"))
+        status_value = attrs.get("status", invoice.status if invoice else FeeInvoice.Status.DRAFT)
+        if amount_due <= 0:
+            raise serializers.ValidationError({"amount_due": "Invoice amount must be greater than zero."})
+        if invoice is not None:
+            received = FeePayment.objects.filter(invoice=invoice).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+            if amount_due < received:
+                raise serializers.ValidationError({"amount_due": "The invoice amount cannot be reduced below payments already received."})
+            if status_value == FeeInvoice.Status.VOID and received > 0:
+                raise serializers.ValidationError({"status": "An invoice with recorded payments cannot be voided. Issue an adjustment instead."})
+        return attrs
+
+
 class FeePaymentSerializer(SchoolOwnedSerializer):
     class Meta:
         model = FeePayment
