@@ -2,6 +2,7 @@ from uuid import UUID, uuid4
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.cache import cache
@@ -64,10 +65,10 @@ class ReadinessAPIView(APIView):
             cache_status = "unavailable"
 
         email_configured = bool(
-            getattr(__import__("django.conf", fromlist=["settings"]).settings, "EMAIL_HOST", "")
-            and getattr(__import__("django.conf", fromlist=["settings"]).settings, "EMAIL_HOST_USER", "")
-            and getattr(__import__("django.conf", fromlist=["settings"]).settings, "EMAIL_HOST_PASSWORD", "")
-            and getattr(__import__("django.conf", fromlist=["settings"]).settings, "DEFAULT_FROM_EMAIL", "")
+            getattr(settings, "EMAIL_HOST", "")
+            and getattr(settings, "EMAIL_HOST_USER", "")
+            and getattr(settings, "EMAIL_HOST_PASSWORD", "")
+            and getattr(settings, "DEFAULT_FROM_EMAIL", "")
         )
         if cache_status != "ok":
             return Response(
