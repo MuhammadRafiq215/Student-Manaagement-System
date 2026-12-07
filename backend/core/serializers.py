@@ -19,7 +19,7 @@ class StudentSerializer(serializers.ModelSerializer):
 
 from .models import (
     AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, Campus,
-    AuditEvent, ClassEnrollment, ClassSubject, Department, FeeInvoice, FeePayment,
+    AccountActionToken, AuditEvent, ClassEnrollment, ClassSubject, Department, FeeInvoice, FeePayment,
     GradeEntry, Guardian, SchoolClass, SchoolNotification, StaffProfile,
     StudentGuardian, Subject, TimetableSlot, SchoolAnnouncement, SchoolMembership, OperationalRecord,
 )
@@ -111,10 +111,37 @@ class DepartmentSerializer(SchoolOwnedSerializer):
 
 
 class StaffProfileSerializer(SchoolOwnedSerializer):
+    invitation_status = serializers.SerializerMethodField()
+    invitation_expires_at = serializers.SerializerMethodField()
+    account_status = serializers.SerializerMethodField()
+
     class Meta:
         model = StaffProfile
         fields = "__all__"
         read_only_fields = ("id", "school", "user", "created_at", "updated_at")
+
+    def _latest_invitation(self, obj):
+        invitations = list(obj.account_action_tokens.all())
+        return invitations[0] if invitations else None
+
+    def get_invitation_status(self, obj):
+        if obj.user_id:
+            return "Activated"
+        invitation = self._latest_invitation(obj)
+        if invitation is None:
+            return "Not invited"
+        if invitation.consumed_at:
+            return "Used"
+        if invitation.expires_at <= timezone.now():
+            return "Expired"
+        return "Pending"
+
+    def get_invitation_expires_at(self, obj):
+        invitation = self._latest_invitation(obj)
+        return invitation.expires_at if invitation and not invitation.consumed_at else None
+
+    def get_account_status(self, obj):
+        return "Active" if obj.user_id and obj.user.is_active else "Not activated"
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
@@ -128,7 +155,32 @@ class StaffProfileSerializer(SchoolOwnedSerializer):
 
 
 AcademicYearSerializer = school_serializer(AcademicYear)
-AdmissionApplicationSerializer = school_serializer(AdmissionApplication)
+
+
+class AdmissionApplicationSerializer(SchoolOwnedSerializer):
+    class Meta:
+        model = AdmissionApplication
+        fields = "__all__"
+        read_only_fields = ("id", "school", "created_at", "updated_at", "student", "submitted_at")
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if self.instance and "status" in attrs:
+            current = self.instance.status
+            requested = attrs["status"]
+            transitions = {
+                "draft": {"submitted", "withdrawn"},
+                "submitted": {"under_review", "withdrawn"},
+                "under_review": {"offered", "rejected", "withdrawn"},
+                "offered": {"accepted", "rejected", "withdrawn"},
+                "accepted": set(),
+                "enrolled": set(),
+                "rejected": set(),
+                "withdrawn": set(),
+            }
+            if requested != current and requested not in transitions.get(current, set()):
+                raise serializers.ValidationError({"status": f"Cannot move an application from {current} to {requested}."})
+        return attrs
 class AssessmentSerializer(SchoolOwnedSerializer):
     class Meta:
         model = Assessment
