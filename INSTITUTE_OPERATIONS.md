@@ -28,7 +28,7 @@ This document describes the specialist workflows implemented by Northstar's Stre
 - Returning a loan restores its copy to available or automatically allocates it to the oldest pending reservation. Marking an on-loan copy lost also marks its open loan lost.
 - Physical verification records the verification date and verifying account. Repair/lost/withdrawn copies cannot be issued.
 
-**Important endpoints:** `library-books/`, `library-copies/`, `library-loans/`, `library-reservations/`; loan actions `{id}/return/` and `{id}/renew/`; reservation queue `queue/` and actions `{id}/fulfil/`, `{id}/issue/`, `{id}/cancel/`; copy actions `{id}/verify/`, `send_to_repair/`, `mark_lost/`, `restore_available/`; overdue queue `library-loans/overdue/`.
+**Important endpoints:** `library-books/` (Streamlit catalogue creation uses atomic `create_with_copies/`), `library-copies/`, `library-loans/`, `library-reservations/`; loan actions `{id}/return/` and `{id}/renew/`; reservation queue `queue/` and actions `{id}/fulfil/`, `{id}/issue/`, `{id}/cancel/`; copy actions `{id}/verify/`, `send_to_repair/`, `mark_lost/`, `restore_available/`; overdue queue `library-loans/overdue/`.
 
 ## 2. Transport
 
