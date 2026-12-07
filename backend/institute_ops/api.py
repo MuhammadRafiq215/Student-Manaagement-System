@@ -570,9 +570,9 @@ class LibraryLoanViewSet(DomainViewSet):
             if loan.renewal_count >= 2:
                 raise ValidationError("This loan has reached the two-renewal limit.")
             if domain.LibraryReservation.objects.filter(
-                school=loan.school, book=loan.copy.book, status="pending"
+                school=loan.school, book=loan.copy.book, status__in=["pending", "ready"]
             ).exists():
-                raise ValidationError("This title has a pending reservation and cannot be renewed.")
+                raise ValidationError("This title has an active reservation and cannot be renewed.")
             loan.due_on = loan.due_on + timedelta(days=14)
             loan.renewal_count += 1
             loan.renewed_at = timezone.now()
