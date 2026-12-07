@@ -4235,6 +4235,7 @@ def generic_module(name):
                 ("inspected_on", "Inspection date", "YYYY-MM-DD"),
                 ("next_due", "Next inspection due", "YYYY-MM-DD", True),
                 ("outcome", "Inspection outcome", "pass / repair / fail"),
+                ("inspector_employee_number", "Inspector employee number", "EMP-001", True),
                 ("notes", "Inspection notes", "Findings and follow-up", True),
             ]),
         ]),
