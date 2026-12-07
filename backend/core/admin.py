@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Campus, School, SchoolMembership, Student
+from .models import Campus, Department, School, SchoolMembership, Student
 
 
 class SuperuserOnlyAdmin(admin.ModelAdmin):
@@ -47,7 +47,7 @@ from .models import (
 )
 
 for model in (
-    Campus, AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, AuditEvent,
+    Campus, Department, AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, AuditEvent,
     ClassEnrollment, ClassSubject, FeeInvoice, FeePayment, GradeEntry, Guardian,
     SchoolClass, SchoolNotification, SchoolAnnouncement, StaffProfile, StudentGuardian, Subject, TimetableSlot,
 ):
