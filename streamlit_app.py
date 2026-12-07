@@ -1197,6 +1197,42 @@ def admissions_page():
                 frame=pd.DataFrame(records)
                 columns=[x for x in ["application_number","applicant_first_name","applicant_last_name","applying_for_grade","guardian_name","status","created_at"] if x in frame]
                 st.dataframe(frame[columns],use_container_width=True,hide_index=True)
+                st.markdown("#### Application review & enrolment")
+                for application in records:
+                    applicant = str(application.get("applicant_first_name", "")) + " " + str(application.get("applicant_last_name", ""))
+                    with st.expander(str(application.get("application_number", "Application")) + " · " + applicant.strip() + " · " + str(application.get("status", "draft")).replace("_", " ").title()):
+                        st.caption("Applying for " + str(application.get("applying_for_grade", "a place")) + " · Guardian: " + str(application.get("guardian_name", "")) + " · " + str(application.get("guardian_email", "")))
+                        current_status = application.get("status", "draft")
+                        next_steps = {
+                            "draft": [("Submit application", "submitted")],
+                            "submitted": [("Begin review", "under_review")],
+                            "under_review": [("Make offer", "offered"), ("Reject application", "rejected")],
+                            "offered": [("Accept offer", "accepted"), ("Reject application", "rejected")],
+                        }
+                        actions = next_steps.get(current_status, [])
+                        if current_status == "accepted" and not application.get("student"):
+                            if st.button("Complete enrolment & create student record", key="enrol_application_" + str(application["id"]), type="primary"):
+                                try:
+                                    result = api_request("POST", "/api/admissions/" + str(application["id"]) + "/enroll/", json={})
+                                    st.success("Enrolment complete. Admission number: " + str(result.get("admission_number", "")))
+                                    st.rerun()
+                                except requests.HTTPError as exc:
+                                    st.error("Enrolment could not be completed: " + exc.response.text[:300])
+                        elif actions:
+                            action_cols = st.columns(len(actions))
+                            for index, action in enumerate(actions):
+                                label, next_status = action
+                                if action_cols[index].button(label, key="admission_" + str(application["id"]) + "_" + next_status, type="primary" if next_status != "rejected" else "secondary"):
+                                    try:
+                                        api_request("PATCH", "/api/admissions/" + str(application["id"]) + "/", json={"status": next_status})
+                                        st.success("Application moved to " + next_status.replace("_", " ") + ".")
+                                        st.rerun()
+                                    except requests.HTTPError as exc:
+                                        st.error("Status was not changed: " + exc.response.text[:300])
+                        elif current_status == "enrolled":
+                            st.success("Enrolled · Student record " + str(application.get("student", "created")))
+                        else:
+                            st.caption("This application is in a closed state.")
             else:
                 st.info("No applications have been recorded for this school yet.")
             return
