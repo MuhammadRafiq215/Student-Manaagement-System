@@ -591,6 +591,43 @@ class PurchaseOrderViewSet(DomainViewSet):
     queryset = domain.PurchaseOrder.objects.select_related("supplier", "purchase_request").prefetch_related("lines").all()
     serializer_class = serializer_for(domain.PurchaseOrder)
 
+    @action(detail=False, methods=["post"])
+    def create_with_lines(self, request):
+        """Create a draft order and its first line as one validated transaction."""
+        with transaction.atomic():
+            order_data = {
+                key: request.data.get(key)
+                for key in ("reference", "supplier", "purchase_request", "ordered_on")
+                if request.data.get(key) not in (None, "")
+            }
+            order_serializer = self.get_serializer(data=order_data)
+            order_serializer.is_valid(raise_exception=True)
+            school = self.get_school()
+            membership = self.membership()
+            campus_id = membership.campus_id if membership else None
+            order = order_serializer.save(
+                school=school, campus_id=campus_id, created_by=request.user
+            )
+            self.audit(order, "created", {"fields": list(order_serializer.validated_data.keys())})
+            line_data = request.data.get("line")
+            if not isinstance(line_data, dict):
+                raise ValidationError({"line": "Provide the first purchase-order line."})
+            line_serializer = serializer_for(domain.PurchaseOrderLine)(
+                data={**line_data, "purchase_order": str(order.pk)},
+                context=self.get_serializer_context(),
+            )
+            line_serializer.is_valid(raise_exception=True)
+            line = line_serializer.save(
+                school=school, campus=order.campus, created_by=request.user
+            )
+            self.audit(line, "purchase_order_line_created", {
+                "purchase_order": str(order.pk), "quantity": str(line.quantity),
+            })
+            return Response({
+                "purchase_order": self.get_serializer(order).data,
+                "line": serializer_for(domain.PurchaseOrderLine)(line).data,
+            }, status=status.HTTP_201_CREATED)
+
     @action(detail=True, methods=["post"])
     def issue(self, request, pk=None):
         order = self.get_object()
@@ -682,7 +719,7 @@ class PurchaseOrderViewSet(DomainViewSet):
                         "item": str(line.item_id), "movement_type": "received",
                         "quantity": str(quantity), "receipt": str(receipt.pk),
                     })
-            all_lines = list(order.lines.all())
+            all_lines = list(domain.PurchaseOrderLine.objects.filter(purchase_order=order).only("quantity", "received_quantity"))
             order.status = "received" if all(row.received_quantity >= row.quantity for row in all_lines) else "partially_received"
             order.save(update_fields=["status", "updated_at"])
             self.audit(receipt, "goods_receipt_posted", {
