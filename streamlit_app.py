@@ -660,7 +660,14 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 
 /* Keep Streamlit's host/developer toolbar out of the product interface. */
 div[data-testid="stToolbar"],div[data-testid="stDecoration"],div[data-testid="stSidebarNav"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
-header [data-testid="stHeaderActionElements"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+/* Keep Streamlit's header action container available: it hosts the
+   sidebar reopen control when the navigation rail is collapsed. */
+header [data-testid="stHeaderActionElements"]{
+ display:flex!important;
+ visibility:visible!important;
+ opacity:1!important;
+ pointer-events:auto!important;
+}
 /* Northstar 2.1 — coherent colour, accessible contrast and restrained motion */
 :root{--ns-indigo:#5965e8;--ns-violet:#8957e8;--ns-teal:#0b9f91;--ns-coral:#e86d88;--ns-amber:#d9942d;--ns-sky:#319bd0;--ns-ink:#1b2945;--ns-muted:#6d7b95;--ns-line:#e5eaf4;}
 html{scroll-behavior:smooth}
@@ -1025,8 +1032,44 @@ header[data-testid="stHeader"]{z-index:999990!important;background:rgba(241,246,
  left:.65rem!important;
  right:auto!important;
 }
+/* Sidebar recovery: preserve Streamlit's native open/close state.
+   Keep the reopen control visible without forcing the sidebar open via CSS. */
+header [data-testid="stHeaderActionElements"]{
+ display:flex!important;
+ visibility:visible!important;
+ opacity:1!important;
+ pointer-events:auto!important;
+}
+header [data-testid="stHeaderActionElements"] button,
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"]{
+ visibility:visible!important;
+ opacity:1!important;
+ pointer-events:auto!important;
+}
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"]{
+ z-index:10000!important;
+ min-width:2.75rem!important;
+ min-height:2.75rem!important;
+ border:1px solid rgba(255,255,255,.9)!important;
+ border-radius:12px!important;
+ background:linear-gradient(135deg,#536fe9,#805fdf 58%,#118d91)!important;
+ box-shadow:0 5px 18px rgba(12,28,65,.32)!important;
+}
+[data-testid="stSidebarCollapsedControl"] svg,
+[data-testid="stSidebarCollapseButton"] svg{
+ color:#fff!important;
+ fill:#fff!important;
+ stroke:#fff!important;
+}
+header[data-testid="stHeader"]{
+ visibility:visible!important;
+ opacity:1!important;
+}
 @media(prefers-reduced-motion:reduce){
- [data-testid="stSidebarCollapsedControl"],[data-testid="stSidebarCollapseButton"]{transition:none!important}
+ [data-testid="stSidebarCollapsedControl"],
+ [data-testid="stSidebarCollapseButton"]{transition:none!important}
 }
 
 </style>
