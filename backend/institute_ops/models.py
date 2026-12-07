@@ -97,7 +97,11 @@ class LibraryReservation(DomainEntity):
     class Meta:
         ordering = ["requested_on"]
         constraints = [
-            models.UniqueConstraint(fields=["book", "student"], condition=Q(status="pending"), name="ops_library_one_pending_reservation"),
+            models.UniqueConstraint(
+                fields=["book", "student"],
+                condition=Q(status__in=["pending", "ready"]),
+                name="ops_library_one_active_reservation",
+            ),
         ]
 
 
