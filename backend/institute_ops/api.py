@@ -2,7 +2,7 @@
 
 from decimal import Decimal, InvalidOperation
 from datetime import timedelta
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
@@ -307,9 +307,14 @@ class LibraryBookViewSet(DomainViewSet):
                     context=self.get_serializer_context(),
                 )
                 copy_serializer.is_valid(raise_exception=True)
-                copy = copy_serializer.save(
-                    school=school, campus=book.campus, created_by=request.user
-                )
+                try:
+                    copy = copy_serializer.save(
+                        school=school, campus=book.campus, created_by=request.user
+                    )
+                except IntegrityError:
+                    raise ValidationError({
+                        "copies": "A generated barcode already exists. No catalogue or copy records were saved."
+                    })
                 copies.append(copy)
                 self.audit(copy, "created_with_catalogue_title", {"book": str(book.pk)})
             return Response({
