@@ -182,7 +182,7 @@ class InstituteOperationsAPITests(APITestCase):
             "reference": "BOOK-RENEW-02", "title": "Renewal Limit",
         })
         second_copy = self.post("library-copies", {
-            "book": second_book.data["id"], "barcode": "COPY-RENEW-02",
+            "book": second_book.data["id"], "barcode": "COPY-RENEW-LIMIT-02",
         })
         second_loan = self.post("library-loans", {
             "copy": second_copy.data["id"], "student": str(self.student.pk),
