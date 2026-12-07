@@ -4204,8 +4204,7 @@ def sidebar_navigation(available_pages):
                     f'content:"";display:inline-block;width:27px;height:27px;flex:0 0 27px;'
                     f'margin-right:9px;vertical-align:middle;border-radius:8px;'
                     f'background-image:url("{thumb_url}");background-size:cover;background-position:center;'
-                    f'box-shadow:0 2px 7px rgba(0,0,0,.16);}}
-</style>',
+                    f'box-shadow:0 2px 7px rgba(0,0,0,.16);}}</style>',
                     unsafe_allow_html=True,
                 )
             st.button(f"{icon}   {name}", key=f"northstar_nav_{nav_key}", type="primary" if current == name else "secondary", use_container_width=True, on_click=set_active_page, args=(name,))
