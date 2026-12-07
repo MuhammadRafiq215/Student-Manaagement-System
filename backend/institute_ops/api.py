@@ -30,7 +30,7 @@ def serializer_for(model):
             "issued_by", "returned_to", "reviewed_by", "reviewed_at",
             "submitted_by", "submitted_at", "approved_by", "approved_at",
             "paid_at", "completed_at", "checked_in_at", "checked_out_at",
-            "received_quantity",
+            "received_quantity", "net_pay", "subtotal",
         ),
     })
     return type(f"{model.__name__}Serializer", (DomainSerializer,), {"Meta": meta})
@@ -314,13 +314,17 @@ class InventoryMovementViewSet(DomainViewSet):
                     balance += row.quantity
                 elif row.movement_type == "issued":
                     balance -= row.quantity
-                else:
+                elif row.adjustment_direction == "increase":
                     balance += row.quantity
+                else:
+                    balance -= row.quantity
             movement_type = serializer.validated_data["movement_type"]
             quantity = serializer.validated_data["quantity"]
+            direction = serializer.validated_data.get("adjustment_direction", "increase")
             if quantity <= 0:
                 raise ValidationError({"quantity": "Quantity must be greater than zero."})
-            if movement_type == "issued" and quantity > balance:
+            reduces_stock = movement_type == "issued" or (movement_type == "adjustment" and direction == "decrease")
+            if reduces_stock and quantity > balance:
                 raise ValidationError({"quantity": f"Insufficient stock. Available: {balance}."})
             instance = serializer.save(school=school, campus=item.campus, created_by=self.request.user)
             self.audit(instance, "stock_movement", {
@@ -373,6 +377,22 @@ class PurchaseOrderViewSet(DomainViewSet):
         order.save(update_fields=["status", "issued_at", "updated_at"])
         self.audit(order, "purchase_order_issued")
         return Response(self.get_serializer(order).data)
+
+
+class GoodsReceiptViewSet(DomainViewSet):
+    queryset = domain.GoodsReceipt.objects.select_related("purchase_order").all()
+    serializer_class = serializer_for(domain.GoodsReceipt)
+
+    def perform_create(self, serializer):
+        with transaction.atomic():
+            school = self.get_school()
+            order = domain.PurchaseOrder.objects.select_for_update().get(
+                pk=serializer.validated_data["purchase_order"].pk, school=school
+            )
+            if order.status not in {"issued", "partially_received"}:
+                raise ValidationError("Goods can only be received against an issued purchase order.")
+            receipt = serializer.save(school=school, campus=order.campus)
+            self.audit(receipt, "goods_receipt_opened", {"purchase_order": str(order.pk)})
 
 
 class GoodsReceiptLineViewSet(DomainViewSet):
@@ -503,7 +523,7 @@ def register_domain_routes(router):
         ("purchase-requests", domain.PurchaseRequest, "purchase-request", PurchaseRequestViewSet),
         ("purchase-orders", domain.PurchaseOrder, "purchase-order", PurchaseOrderViewSet),
         ("purchase-order-lines", domain.PurchaseOrderLine, "purchase-order-line", None),
-        ("goods-receipts", domain.GoodsReceipt, "goods-receipt", None),
+        ("goods-receipts", domain.GoodsReceipt, "goods-receipt", GoodsReceiptViewSet),
         ("goods-receipt-lines", domain.GoodsReceiptLine, "goods-receipt-line", GoodsReceiptLineViewSet),
         ("visitor-profiles", domain.VisitorProfile, "visitor-profile", None),
         ("visitor-visits", domain.VisitorVisit, "visitor-visit", VisitorVisitViewSet),
