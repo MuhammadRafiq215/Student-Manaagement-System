@@ -29,6 +29,10 @@ jobs:
           bash -n backend/start.sh
           ruby -e 'require "yaml"; YAML.load_file("render.yaml")'
           python -m unittest backend.test_deployment_config
+      - name: Generate institute operations migration for review
+        run: |
+          python backend/manage.py makemigrations institute_ops
+          cat backend/institute_ops/migrations/0001_initial.py
       - name: Check Django configuration and migrations
         env:
           DJANGO_DEBUG: "true"
@@ -45,4 +49,4 @@ jobs:
         env:
           DJANGO_DEBUG: "true"
           DJANGO_SECRET_KEY: "ci-only-not-a-real-secret"
-        run: python backend/manage.py test core.tests core.test_learning_security core.test_portfolio
+        run: python backend/manage.py test core.tests core.test_learning_security core.test_portfolio institute_ops.tests
