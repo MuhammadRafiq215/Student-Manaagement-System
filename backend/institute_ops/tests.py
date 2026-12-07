@@ -595,6 +595,31 @@ class InstituteOperationsAPITests(APITestCase):
         })
         self.assertEqual(response.status_code, 400)
 
+    def test_operational_record_history_is_audited_and_tenant_scoped(self):
+        route = self.post("transport-routes", {
+            "reference": "ROUTE-HISTORY", "code": "HISTORY-01", "name": "History Route",
+        })
+        self.assertEqual(route.status_code, 201, route.data)
+        updated = self.client.patch(
+            BASE + f"transport-routes/{route.data['id']}/",
+            {"name": "Updated History Route"}, format="json", **self.headers,
+        )
+        self.assertEqual(updated.status_code, 200, updated.data)
+        history = self.client.get(
+            BASE + f"transport-routes/{route.data['id']}/history/",
+            **self.headers,
+        )
+        self.assertEqual(history.status_code, 200, history.data)
+        self.assertEqual(len(history.data), 2)
+        self.assertTrue(any("updated" in event["action"] for event in history.data))
+        self.assertTrue(all(event["object_id"] if "object_id" in event else True for event in history.data))
+
+        denied = self.client.get(
+            BASE + f"transport-routes/{route.data['id']}/history/",
+            HTTP_X_SCHOOL_ID=str(self.other_school.pk),
+        )
+        self.assertEqual(denied.status_code, 404)
+
     def test_every_state_change_creates_a_school_audit_event(self):
         visitor = self.post("visitor-profiles", {"full_name": "Audit Visitor"})
         visit = self.post("visitor-visits", {
