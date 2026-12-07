@@ -202,7 +202,32 @@ class SchoolScopedViewSet(viewsets.ModelViewSet):
         school_id = self.request.headers.get("X-School-ID")
         if not school_id:
             return self.queryset.none()
-        return self.queryset.filter(school_id=school_id)
+        queryset = self.queryset.filter(school_id=school_id)
+        membership = SchoolMembership.objects.filter(
+            user=self.request.user, school_id=school_id, is_active=True,
+            school__is_active=True,
+        ).only("role", "campus_id").first()
+        if membership and membership.campus_id and membership.role == SchoolMembership.Role.TEACHER:
+            model_name = queryset.model.__name__
+            campus_filters = {
+                "StaffProfile": "campus_id",
+                "SchoolClass": "campus_id",
+                "ClassSubject": "school_class__campus_id",
+                "TimetableSlot": "class_subject__school_class__campus_id",
+                "ClassEnrollment": "school_class__campus_id",
+                "AttendanceRecord": "school_class__campus_id",
+                "Assessment": "class_subject__school_class__campus_id",
+                "Assignment": "class_subject__school_class__campus_id",
+                "GradeEntry": "assessment__class_subject__school_class__campus_id",
+                "ReportCard": "school_class__campus_id",
+                "Student": "class_enrollments__school_class__campus_id",
+            }
+            lookup = campus_filters.get(model_name)
+            if lookup:
+                queryset = queryset.filter(**{lookup: membership.campus_id})
+                if model_name == "Student":
+                    queryset = queryset.distinct()
+        return queryset
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
