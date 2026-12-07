@@ -675,7 +675,6 @@ def render_school_registration():
     with st.container(border=True):
         st.markdown("### 🏫 Register your school")
         st.markdown("**Start your school's secure workspace.** The first verified account becomes its school owner.")
-        st.caption("For school owners and authorised institutional representatives.")
         with st.form("northstar_signup_mobile_first"):
             school_name = st.text_input("School or organisation name", placeholder="e.g. Northstar Academy")
             new_username = st.text_input("Choose a username", placeholder="At least 3 characters")
@@ -3887,6 +3886,9 @@ def main():
         current = st.session_state.active_page
     if current == "Overview" and role in {"teacher", "guardian", "student"}:
         pages[current] = lambda: portal_overview_page(role)
+    signout_warning = st.session_state.pop("signout_warning", None)
+    if signout_warning:
+        st.warning(signout_warning)
     school_label = html_escape(st.session_state.active_school.get("name", "School workspace")) if st.session_state.active_school else "Your school, connected"
     st.markdown(f'<div class="topline"><span>WORKSPACE / {current}</span><span>{role.replace("_"," ").title() if role != "visitor" else "School community"}</span></div><div class="northstar-masthead"><div><div class="northstar-wordmark"><span>✦</span>NORTHSTAR</div><div class="northstar-tagline">A connected workspace for the whole school</div></div><div class="northstar-school">{school_label}<br><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div></div>', unsafe_allow_html=True)
     try:
