@@ -408,17 +408,18 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         expiry = driver_profile.get("licence_expires_on")
         if expiry and str(expiry) < date.today().isoformat():
             raise RuntimeError("This driver's licence has expired and cannot be assigned to a route.")
-        route = post("transport-routes", {
-            "reference": values.get("route_code", "").strip(), "code": values["route_code"].strip(),
-            "name": values["name"].strip(), "vehicle": vehicle["id"] if vehicle else None,
-            "driver": driver["id"] if driver else None,
-            "starts_at": values.get("departure") or None,
-            "capacity_override": _integer(values["capacity"], "Route capacity") if values.get("capacity") else None,
-        })
         stops = [name.strip() for name in values.get("stops", "").split(",") if name.strip()]
-        for sequence, name in enumerate(stops, start=1):
-            post("transport-stops", {"route": route["id"], "name": name, "sequence": sequence})
-        return route
+        if not stops:
+            raise RuntimeError("Add at least one route stop in travel order.")
+        return api_request("POST", BASE + "transport-routes/create_with_stops/", json={
+            "route": {
+                "reference": values.get("route_code", "").strip(), "code": values["route_code"].strip(),
+                "name": values["name"].strip(), "vehicle": vehicle["id"],
+                "driver": driver["id"], "starts_at": values.get("departure") or None,
+                "capacity_override": _integer(values["capacity"], "Route capacity") if values.get("capacity") else None,
+            },
+            "stops": [{"name": name} for name in stops],
+        })
 
     if module == "transport" and kind == "allocation":
         routes = _list(api_request, BASE + "transport-routes/")
