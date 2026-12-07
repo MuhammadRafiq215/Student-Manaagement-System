@@ -45,6 +45,7 @@ SEED_STAFF = [
 ]
 MODULES = [
     ("Overview","🧭","Command centre","blue"),
+    ("School Registration","🏫","Register a new institution","violet"),
     ("Admissions","📝","Applications & enrolment","violet"),
     ("Students","🎓","Student information system","blue"),
     ("Parents & Guardians","👨‍👩‍👧","Family relationships","pink"),
@@ -539,6 +540,21 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* Product-only presentation: hide Streamlit's public toolbar, badges and footer. */
+#MainMenu,
+footer,
+[data-testid="stToolbar"],
+[data-testid="stHeaderActionElements"],
+[data-testid="stStatusWidget"],
+[data-testid="stAppDeployButton"]{display:none!important;visibility:hidden!important;height:0!important;}
+/* Calm, purposeful motion that respects reduced-motion preferences. */
+@keyframes northstar-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.hero,.metric,.panel,.module-card{animation:northstar-enter .42s ease both}
+.stButton>button,.stDownloadButton>button{transition:transform .18s ease,box-shadow .18s ease,filter .18s ease}
+.stButton>button:hover,.stDownloadButton>button:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(48,64,130,.12);filter:saturate(1.08)}
+@media(prefers-reduced-motion:reduce){.hero,.metric,.panel,.module-card{animation:none!important}.stButton>button,.stDownloadButton>button{transition:none!important}}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -625,13 +641,12 @@ def students_frame():
     return st.session_state.demo_students.copy(), False
 
 
-def render_login():
+def render_school_registration():
     heading(
-        "NORTHSTAR IDENTITY • ONE PLATFORM, EVERY SCHOOL",
-        "Welcome to Northstar",
-        "A secure, multi-school workspace for school leaders, teachers, families and learners.",
+        "NORTHSTAR IDENTITY • INSTITUTIONAL ONBOARDING",
+        "Register your school",
+        "Create a secure institutional workspace. The first verified account becomes its school owner.",
     )
-
     # School registration is deliberately placed before the sign-in area so it
     # remains obvious on narrow mobile screens and is never hidden in a tab.
     with st.container(border=True):
@@ -697,6 +712,17 @@ def render_login():
                         st.error("We could not complete registration. Check the school's email service configuration and try again.")
                     except (KeyError, ValueError):
                         st.error("The registration service returned an unexpected response.")
+
+    st.info("Already have an account? Choose **Sign in** in the sidebar.")
+    
+
+def render_login():
+    heading(
+        "NORTHSTAR IDENTITY • ONE PLATFORM, EVERY SCHOOL",
+        "Sign in to Northstar",
+        "A secure, multi-school workspace for school leaders, teachers, families and learners.",
+    )
+    st.info("New to Northstar? Choose **School Registration** in the sidebar to create your institution's workspace.")
 
     left, right = st.columns([1.08, .92], gap="large")
     with left:
@@ -3655,7 +3681,7 @@ def set_active_page(page_name):
 
 def role_workspace(role):
     """Keep the interface focused on each membership role; API permissions remain authoritative."""
-    all_pages = [item[0] for item in MODULES]
+    all_pages = [item[0] for item in MODULES if item[0] != "School Registration"]
     school_admin_pages = [page for page in all_pages if page not in {"Family Portal", "Learning Space"}]
     access = {
         "owner": school_admin_pages,
@@ -3720,6 +3746,7 @@ def portal_overview_page(role):
 
 def sidebar_navigation(available_pages):
     groups = [
+        ("Start here", ["School Registration"]),
         ("Home", ["Overview"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
         ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
@@ -3729,16 +3756,13 @@ def sidebar_navigation(available_pages):
     ]
     st.session_state.setdefault(
         "active_page",
-        "Sign in / Create school" if not st.session_state.api_token else "Overview",
+        "Sign in" if not st.session_state.api_token else "Overview",
     )
     if st.session_state.active_page not in available_pages:
         st.session_state.active_page = "Overview"
     current = st.session_state.active_page
-    query = st.text_input("Search", key="sidebar_module_search", placeholder="Find a workspace…", label_visibility="collapsed")
     for group_name, group_pages in groups:
         visible = [name for name in group_pages if name in available_pages]
-        if query:
-            visible = [name for name in visible if query.casefold() in name.casefold()]
         if not visible:
             continue
         st.markdown(f'<div class="sidebar-section">{group_name}</div>', unsafe_allow_html=True)
@@ -3754,10 +3778,11 @@ def main():
     available_pages = (
         role_workspace(role)
         if st.session_state.api_token
-        else ["Sign in / Create school"] + [item[0] for item in MODULES]
+        else ["Sign in"] + [item[0] for item in MODULES]
     )
     pages = {
-        "Sign in / Create school": render_login,
+        "Sign in": render_login,
+        "School Registration": render_school_registration,
         "Overview": overview_page if role in {"owner", "admin", "visitor"} else lambda: portal_overview_page(role),
         "Admissions": admissions_page,
         "Students": students_page,
@@ -3812,7 +3837,7 @@ def main():
                 st.session_state.api_user = ""
                 st.session_state.api_schools = []
                 st.session_state.active_school = None
-                st.session_state.active_page = "Overview"
+                st.session_state.active_page = "Sign in"
                 st.rerun()
         else:
             st.caption("Explore the school workspaces and see how each team can work together.")
