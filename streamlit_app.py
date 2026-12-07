@@ -910,298 +910,109 @@ header[data-testid="stHeader"]{background:rgba(247,249,253,.74)!important;backdr
 }
 
 
-/* Northstar contrast + reliable sidebar controls */
-body:before{
- opacity:.86!important;
- background-image:
-  linear-gradient(115deg,rgba(235,241,252,.66),rgba(245,239,252,.68) 52%,rgba(229,246,242,.64)),
-  url("https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=2200&q=84"),
-  url("https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1500&q=82")!important;
-}
-[data-testid="stSidebar"],[data-testid="stSidebar"]>div:first-child{
- background-color:#172b4d!important;
- background-image:
-  linear-gradient(160deg,rgba(17,37,72,.95) 0%,rgba(25,54,91,.94) 52%,rgba(15,75,80,.94) 100%),
-  url("https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=1000&q=78")!important;
- background-size:cover!important;
- background-position:center!important;
- border-right:1px solid rgba(173,204,255,.25)!important;
- box-shadow:8px 0 30px rgba(16,31,59,.12)!important;
-}
-[data-testid="stSidebar"] *{color:#f2f6ff!important}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
-[data-testid="stSidebar"] .stCaption,
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p{color:#c5d4ed!important}
-[data-testid="stSidebar"] .sidebar-brand{color:#fff!important;text-shadow:0 2px 14px rgba(0,0,0,.18)}
-[data-testid="stSidebar"] .sidebar-sub{color:#a8c2eb!important}
-[data-testid="stSidebar"] .sidebar-section{
- color:#7ee1d0!important;
- border-left:3px solid #50c9b5;
- padding-left:.55rem;
- margin-left:0!important;
-}
-[data-testid="stSidebar"] .workspace-identity{
- background:linear-gradient(135deg,rgba(70,101,160,.52),rgba(20,115,116,.34))!important;
- border:1px solid rgba(208,227,255,.25)!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 24px rgba(6,18,43,.16)!important;
-}
-[data-testid="stSidebar"] .identity-kicker{color:#86e2d4!important}
-[data-testid="stSidebar"] .identity-name{color:#fff!important}
-[data-testid="stSidebar"] .identity-meta{color:#d4e2f8!important}
-[data-testid="stSidebar"] .stButton>button[kind="secondary"]{
- background:linear-gradient(100deg,rgba(255,255,255,.075),rgba(115,150,210,.09))!important;
- border:1px solid rgba(215,230,255,.16)!important;
- color:#f0f5ff!important;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important;
-}
-[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover{
- background:linear-gradient(100deg,rgba(88,122,190,.34),rgba(25,157,148,.22))!important;
- border-color:rgba(126,225,208,.5)!important;
-}
-[data-testid="stSidebar"] .stButton>button[kind="primary"]{
- background:linear-gradient(105deg,#536fe9 0%,#805fdf 56%,#148e91 130%)!important;
- border:1px solid rgba(255,255,255,.28)!important;
- border-left:4px solid #73e0ce!important;
- color:#fff!important;
- box-shadow:0 9px 22px rgba(5,17,47,.3)!important;
-}
-[data-testid="stSidebar"] [data-testid="stTextInput"] input{
- background:rgba(240,246,255,.96)!important;color:#1e3151!important;
- border:1px solid #b8c9e4!important;
-}
-[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder{color:#647895!important}
-[data-testid="stSidebar"] [data-testid="stSelectbox"] label{color:#e3edff!important}
-[data-testid="stSidebar"] hr{border-color:rgba(211,227,255,.2)!important}
-header[data-testid="stHeader"]{z-index:999990!important;background:rgba(241,246,255,.9)!important;backdrop-filter:blur(14px)}
-[data-testid="stSidebarCollapsedControl"],
-[data-testid="stSidebarCollapseButton"]{
- position:fixed!important;
- left:.65rem!important;
- top:.65rem!important;
- z-index:1000000!important;
- display:flex!important;
- visibility:visible!important;
- opacity:1!important;
- pointer-events:auto!important;
- align-items:center!important;
- justify-content:center!important;
- width:2.85rem!important;
- height:2.85rem!important;
- min-width:2.85rem!important;
- min-height:2.85rem!important;
- border-radius:13px!important;
- background:linear-gradient(135deg,#536fe9 0%,#805fdf 58%,#118d91 125%)!important;
- border:2px solid rgba(255,255,255,.94)!important;
- box-shadow:0 7px 22px rgba(17,35,78,.32)!important;
-}
-[data-testid="stSidebarCollapsedControl"] button,
-[data-testid="stSidebarCollapseButton"] button{
- color:#fff!important;background:transparent!important;border:0!important;
- width:100%!important;height:100%!important;min-height:0!important;
- display:flex!important;align-items:center!important;justify-content:center!important;
-}
-[data-testid="stSidebarCollapsedControl"] svg,
-[data-testid="stSidebarCollapseButton"] svg{
- color:#fff!important;fill:#fff!important;stroke:#fff!important;
- width:1.25rem!important;height:1.25rem!important;
-}
-[data-testid="stSidebarCollapsedControl"]:hover,
-[data-testid="stSidebarCollapseButton"]:hover{
- transform:translateY(-1px) scale(1.04)!important;
- filter:saturate(1.2)!important;
- box-shadow:0 10px 26px rgba(17,35,78,.42)!important;
-}
-.ns-hero-photo-card figcaption{font-size:.66rem!important;letter-spacing:.015em!important}
-@media(max-width:620px){
- [data-testid="stSidebarCollapsedControl"],[data-testid="stSidebarCollapseButton"]{
-  left:.45rem!important;top:.45rem!important;width:2.65rem!important;height:2.65rem!important;
- }
-}
-/* Keep the open-sidebar collapse button inside the rail, while the
-   collapsed-state reopen button stays pinned to the left edge of the page. */
-[data-testid="stSidebar"]{position:relative!important}
-[data-testid="stSidebarCollapseButton"]{
- position:absolute!important;
- top:.65rem!important;
- right:.65rem!important;
- left:auto!important;
-}
-[data-testid="stSidebarCollapsedControl"]{
- position:fixed!important;
- top:.65rem!important;
- left:.65rem!important;
- right:auto!important;
-}
-/* Sidebar recovery: preserve Streamlit's native open/close state.
-   Keep the reopen control visible without forcing the sidebar open via CSS. */
-header [data-testid="stHeaderActionElements"]{
- display:flex!important;
- visibility:visible!important;
- opacity:1!important;
- pointer-events:auto!important;
-}
-header [data-testid="stHeaderActionElements"] button,
-[data-testid="stSidebarCollapsedControl"],
-[data-testid="stSidebarCollapseButton"]{
- visibility:visible!important;
- opacity:1!important;
- pointer-events:auto!important;
-}
-[data-testid="stSidebarCollapsedControl"],
-[data-testid="stSidebarCollapseButton"]{
- z-index:10000!important;
- min-width:2.75rem!important;
- min-height:2.75rem!important;
- border:1px solid rgba(255,255,255,.9)!important;
- border-radius:12px!important;
- background:linear-gradient(135deg,#536fe9,#805fdf 58%,#118d91)!important;
- box-shadow:0 5px 18px rgba(12,28,65,.32)!important;
-}
-[data-testid="stSidebarCollapsedControl"] svg,
-[data-testid="stSidebarCollapseButton"] svg{
- color:#fff!important;
- fill:#fff!important;
- stroke:#fff!important;
-}
-header[data-testid="stHeader"]{
- visibility:visible!important;
- opacity:1!important;
-}
-@media(prefers-reduced-motion:reduce){
- [data-testid="stSidebarCollapsedControl"],
- [data-testid="stSidebarCollapseButton"]{transition:none!important}
-}
-
-
-/* Northstar sidebar visibility recovery.
-   Keep campus photography beneath a dark, readable navigation surface. */
-[data-testid="stSidebar"],
-[data-testid="stSidebar"] > div:first-child {
-  background-color: #172440 !important;
-  background-image:
-    linear-gradient(180deg, rgba(18,32,62,.94) 0%, rgba(25,43,79,.92) 52%, rgba(18,39,66,.95) 100%),
-    url("https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1000&q=82") !important;
-  background-size: cover !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-  color: #f3f6ff !important;
-}
-[data-testid="stSidebar"] *,
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
-  color: #edf2ff !important;
-  opacity: 1 !important;
-}
-[data-testid="stSidebar"] .sidebar-brand { color: #fff !important; }
-[data-testid="stSidebar"] .sidebar-sub,
-[data-testid="stSidebar"] .sidebar-section { color: #b8c7e4 !important; }
-[data-testid="stSidebar"] .stButton > button[kind="secondary"] {
-  color: #edf2ff !important;
-  background: rgba(255,255,255,.075) !important;
-  border: 1px solid rgba(226,235,255,.15) !important;
-}
-[data-testid="stSidebar"] .stButton > button[kind="secondary"]:hover {
-  color: #fff !important;
-  background: rgba(255,255,255,.16) !important;
-  border-color: rgba(226,235,255,.34) !important;
-}
-[data-testid="stSidebar"] .stButton > button[kind="primary"] {
-  color: #fff !important;
-  background: linear-gradient(105deg,#536fe9,#805fdf 58%,#118d91) !important;
-  border: 1px solid rgba(255,255,255,.25) !important;
-}
-[data-testid="stSidebar"] [data-testid="stTextInput"] input {
-  color: #1d2b45 !important;
-  -webkit-text-fill-color: #1d2b45 !important;
-  background: #f5f7fc !important;
-  border: 1px solid #d8e0ef !important;
-}
-[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder {
-  color: #71809a !important;
-  -webkit-text-fill-color: #71809a !important;
-  opacity: 1 !important;
-}
-[data-testid="stSidebar"] hr { border-color: rgba(220,231,255,.2) !important; }
-@media (max-width: 800px) {
-  [data-testid="stSidebar"] { width: min(88vw, 340px) !important; min-width: min(88vw, 340px) !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-testid="stSidebar"] *, [data-testid="stSidebar"] *::before,
-  [data-testid="stSidebar"] *::after { transition: none !important; }
-}
-
-/* Final Northstar sidebar system: photographic, high-contrast and predictable. */
-[data-testid="stSidebar"],
-[data-testid="stSidebar"] > div:first-child {
+/* Northstar navigation recovery.
+   Keep Streamlit in charge of sidebar geometry and open/closed state.
+   Campus photography stays behind a dark, readable navigation surface. */
+body:before{pointer-events:none!important;}
+.stApp{position:relative;z-index:1;}
+[data-testid="stSidebar"]{
+  z-index:1001!important;
   background-color:#172b4d!important;
   background-image:
-    linear-gradient(165deg,rgba(15,31,61,.96) 0%,rgba(20,48,82,.94) 55%,rgba(10,82,83,.93) 100%),
+    linear-gradient(165deg,rgba(15,31,61,.965) 0%,rgba(20,48,82,.95) 55%,rgba(10,72,78,.955) 100%),
     url("https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=1100&q=82")!important;
   background-size:cover!important;
   background-position:center!important;
   background-repeat:no-repeat!important;
   border-right:1px solid rgba(196,216,255,.24)!important;
+  box-shadow:8px 0 30px rgba(16,31,59,.16)!important;
 }
-[data-testid="stSidebar"] > div:first-child {background-color:transparent!important;}
-[data-testid="stSidebar"] * {color:#f1f5ff!important;opacity:1;}
-[data-testid="stSidebar"] .sidebar-brand {color:#fff!important;text-shadow:0 2px 14px rgba(0,0,0,.2);}
+/* The inner Streamlit canvas must not paint over the photographic rail. */
+[data-testid="stSidebar"] > div:first-child{
+  background:transparent!important;
+  background-color:transparent!important;
+}
+[data-testid="stSidebar"][aria-expanded="true"]{min-width:285px!important;}
+[data-testid="stSidebar"] *{color:#f1f5ff!important;opacity:1;}
+[data-testid="stSidebar"] .sidebar-brand{
+  color:#fff!important;text-shadow:0 2px 14px rgba(0,0,0,.2);
+}
 [data-testid="stSidebar"] .sidebar-sub,
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {color:#c2d2ed!important;}
-[data-testid="stSidebar"] .sidebar-section {
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p{
+  color:#c2d2ed!important;
+}
+[data-testid="stSidebar"] .sidebar-section{
   color:#82e2d2!important;border-left:3px solid #50cbb7;
   padding-left:.55rem;margin-left:0!important;
 }
-[data-testid="stSidebar"] .workspace-identity {
+[data-testid="stSidebar"] .workspace-identity{
   background:linear-gradient(135deg,rgba(65,93,150,.58),rgba(14,112,111,.38))!important;
   border:1px solid rgba(211,228,255,.27)!important;
   box-shadow:0 9px 24px rgba(4,16,39,.18)!important;
+  border-radius:14px!important;
 }
-[data-testid="stSidebar"] .identity-kicker {color:#9ce8dc!important;}
-[data-testid="stSidebar"] .identity-name {color:#fff!important;}
-[data-testid="stSidebar"] .identity-meta {color:#d3e1f7!important;}
-[data-testid="stSidebar"] .stButton>button {
+[data-testid="stSidebar"] .identity-kicker{color:#9ce8dc!important;}
+[data-testid="stSidebar"] .identity-name{color:#fff!important;}
+[data-testid="stSidebar"] .identity-meta{color:#d3e1f7!important;}
+[data-testid="stSidebar"] .stButton>button{
   display:flex!important;align-items:center!important;gap:.25rem!important;
   min-height:2.65rem!important;white-space:normal!important;line-height:1.3!important;
   border-radius:12px!important;
 }
-[data-testid="stSidebar"] .stButton>button[kind="secondary"] {
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]{
   color:#f0f5ff!important;background:rgba(255,255,255,.075)!important;
   border:1px solid rgba(220,232,255,.15)!important;
 }
-[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover {
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover{
   background:rgba(103,143,206,.25)!important;border-color:rgba(126,225,208,.5)!important;
   transform:translateX(2px);
 }
-[data-testid="stSidebar"] .stButton>button[kind="primary"] {
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{
   color:#fff!important;background:linear-gradient(105deg,#536fe9,#805fdf 58%,#118d91)!important;
   border:1px solid rgba(255,255,255,.28)!important;border-left:4px solid #73e0ce!important;
   box-shadow:0 8px 20px rgba(5,17,47,.3)!important;
 }
-[data-testid="stSidebar"] [data-testid="stTextInput"] input {
+[data-testid="stSidebar"] [data-testid="stTextInput"] input{
   background:#f3f6fc!important;color:#1e3151!important;
   -webkit-text-fill-color:#1e3151!important;border:1px solid #c7d5eb!important;
   border-radius:11px!important;min-height:2.7rem!important;
 }
-[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder {
+[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder{
   color:#687a98!important;-webkit-text-fill-color:#687a98!important;opacity:1!important;
 }
-[data-testid="stSidebar"] [data-testid="stTextInput"] label {color:#e7efff!important;}
-[data-testid="stSidebar"] hr {border-color:rgba(211,227,255,.22)!important;}
-.ns-sidebar-hint {
+[data-testid="stSidebar"] [data-testid="stTextInput"] label{color:#e7efff!important;}
+[data-testid="stSidebar"] hr{border-color:rgba(211,227,255,.22)!important;}
+.ns-sidebar-hint{
   padding:.65rem .75rem;margin:.4rem 0 .7rem;border:1px solid rgba(213,229,255,.18);
   border-radius:11px;background:rgba(255,255,255,.065);color:#c9d8f1;
   font-size:.63rem;font-weight:850;letter-spacing:.13em;
 }
-.ns-explore-tile {min-height:132px;}
-@media(max-width:800px) {
-  [data-testid="stSidebar"] {width:min(88vw,340px)!important;min-width:min(88vw,340px)!important;}
-  .ns-explore-tile {min-height:120px;}
+.ns-explore-tile{min-height:132px;}
+/* Keep Streamlit's native reopen affordance reachable when the rail is collapsed. */
+[data-testid="stSidebarCollapsedControl"]{
+  z-index:1003!important;visibility:visible!important;opacity:1!important;
+  pointer-events:auto!important;
+  border:1px solid rgba(255,255,255,.9)!important;border-radius:12px!important;
+  background:linear-gradient(135deg,#536fe9,#805fdf 58%,#118d91)!important;
+  box-shadow:0 5px 18px rgba(12,28,65,.32)!important;
 }
-@media(prefers-reduced-motion:reduce) {
+[data-testid="stSidebarCollapsedControl"] button{
+  color:#fff!important;background:transparent!important;border:0!important;
+}
+[data-testid="stSidebarCollapsedControl"] svg{
+  color:#fff!important;fill:#fff!important;stroke:#fff!important;
+}
+header[data-testid="stHeader"]{
+  z-index:1002!important;background:rgba(241,246,255,.9)!important;
+  backdrop-filter:blur(14px);
+}
+@media(max-width:800px){
+  [data-testid="stSidebar"][aria-expanded="true"]{min-width:min(88vw,340px)!important;}
+  .ns-explore-tile{min-height:120px;}
+}
+@media(prefers-reduced-motion:reduce){
   [data-testid="stSidebar"] *,[data-testid="stSidebar"] *::before,
-  [data-testid="stSidebar"] *::after {transition:none!important;}
+  [data-testid="stSidebar"] *::after{transition:none!important;}
 }
 </style>
 """, unsafe_allow_html=True)
