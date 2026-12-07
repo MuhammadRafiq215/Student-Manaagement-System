@@ -224,6 +224,7 @@ class SchoolClass(SchoolRecord):
     grade_level = models.CharField(max_length=40)
     section = models.CharField(max_length=40, blank=True)
     academic_year = models.ForeignKey(AcademicYear, on_delete=models.PROTECT, related_name="classes")
+    campus = models.ForeignKey(Campus, null=True, blank=True, on_delete=models.PROTECT, related_name="classes")
     room = models.CharField(max_length=40, blank=True)
 
     class Meta:
