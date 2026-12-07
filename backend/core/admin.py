@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import School, SchoolMembership, Student
+from .models import Campus, School, SchoolMembership, Student
 
 
 class SuperuserOnlyAdmin(admin.ModelAdmin):
@@ -41,7 +41,7 @@ class StudentAdmin(SuperuserOnlyAdmin):
     search_fields = ("admission_number", "first_name", "last_name", "email")
 
 from .models import (
-    AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, AuditEvent,
+    AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, AuditEvent, Campus,
     ClassEnrollment, ClassSubject, FeeInvoice, FeePayment, GradeEntry, Guardian,
     SchoolClass, SchoolNotification, SchoolAnnouncement, StaffProfile, StudentGuardian, Subject, TimetableSlot,
 )
