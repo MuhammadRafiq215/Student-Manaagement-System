@@ -554,6 +554,43 @@ class InstituteOperationsAPITests(APITestCase):
         due_after = self.client.get(BASE + "facility-inspections/due_soon/", **self.headers)
         self.assertEqual(due_after.data, [])
 
+    def test_transport_route_and_ordered_stops_are_created_atomically(self):
+        vehicle = self.post("transport-vehicles", {
+            "registration": "BUS-STOP-01", "capacity": 30,
+        })
+        driver = self.post("transport-drivers", {
+            "staff": str(self.staff.pk), "licence_reference": "LIC-STOP-01",
+            "licence_expires_on": (date.today() + timedelta(days=365)).isoformat(),
+        })
+        self.assertEqual(driver.status_code, 201, driver.data)
+        base_payload = {
+            "vehicle": vehicle.data["id"], "driver": str(self.staff.pk),
+            "name": "Ordered Stops Route",
+        }
+        invalid = self.client.post(
+            BASE + "transport-routes/create_with_stops/",
+            {
+                "route": {**base_payload, "code": "ROUTE-ROLLBACK"},
+                "stops": [{}],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(invalid.status_code, 400)
+        from .models import TransportRoute
+        self.assertFalse(TransportRoute.objects.filter(code="ROUTE-ROLLBACK").exists())
+
+        created = self.client.post(
+            BASE + "transport-routes/create_with_stops/",
+            {
+                "route": {**base_payload, "code": "ROUTE-ORDERED"},
+                "stops": [{"name": "North Gate"}, {"name": "Library Corner"}],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual([item["sequence"] for item in created.data["stops"]], [1, 2])
+        self.assertEqual([item["name"] for item in created.data["stops"]], ["North Gate", "Library Corner"])
+
     def test_transport_driver_and_inspection_due_queue(self):
         driver = self.post("transport-drivers", {
             "staff": str(self.staff.pk), "licence_reference": "LIC-OPS-001",
