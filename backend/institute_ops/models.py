@@ -51,6 +51,8 @@ class LibraryCopy(DomainEntity):
     barcode = models.CharField(max_length=80)
     shelf_location = models.CharField(max_length=100, blank=True)
     condition = models.CharField(max_length=12, choices=Condition.choices, default=Condition.GOOD)
+    last_verified_on = models.DateField(null=True, blank=True)
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     status = models.CharField(max_length=16, choices=[
         ("available", "Available"), ("on_loan", "On loan"),
         ("repair", "Under repair"), ("lost", "Lost"), ("withdrawn", "Withdrawn"),
