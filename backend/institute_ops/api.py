@@ -376,6 +376,28 @@ class LibraryLoanViewSet(DomainViewSet):
             copy.save(update_fields=["status", "updated_at"])
             self.audit(instance, "issued", {"copy": str(copy.pk)})
 
+    @action(detail=True, methods=["post"])
+    def renew(self, request, pk=None):
+        with transaction.atomic():
+            loan = self.get_object()
+            loan = domain.LibraryLoan.objects.select_for_update().select_related("copy").get(pk=loan.pk)
+            if loan.status != "open":
+                raise ValidationError("Only an open loan can be renewed.")
+            if loan.renewal_count >= 2:
+                raise ValidationError("This loan has reached the two-renewal limit.")
+            if domain.LibraryReservation.objects.filter(
+                school=loan.school, book=loan.copy.book, status="pending"
+            ).exists():
+                raise ValidationError("This title has a pending reservation and cannot be renewed.")
+            loan.due_on = loan.due_on + timedelta(days=14)
+            loan.renewal_count += 1
+            loan.renewed_at = timezone.now()
+            loan.save(update_fields=["due_on", "renewal_count", "renewed_at", "updated_at"])
+            self.audit(loan, "renewed", {
+                "renewal_count": loan.renewal_count, "new_due_on": loan.due_on.isoformat(),
+            })
+        return Response(self.get_serializer(loan).data)
+
     @action(detail=True, methods=["post"], url_path="return")
     def return_copy(self, request, pk=None):
         with transaction.atomic():
