@@ -17,9 +17,9 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import (OperationalRecord, AcademicPeriod, AcademicYear, Assessment, AttendanceRecord, AuditEvent, ClassEnrollment, ClassSubject, GradeEntry, GradingBand, GradingScale, ReportCard, ReportCardSubject, School, SchoolClass, SchoolMembership, Student, StudentGuardian)
+from .models import (OperationalRecord, AcademicPeriod, AcademicYear, Assessment, AttendanceRecord, AuditEvent, Campus, Department, StaffProfile, ClassEnrollment, ClassSubject, GradeEntry, GradingBand, GradingScale, ReportCard, ReportCardSubject, School, SchoolClass, SchoolMembership, Student, StudentGuardian)
 from .permissions import HasSchoolMembershipAndRole
-from .serializers import StudentSerializer, OperationalRecordSerializer
+from .serializers import StudentSerializer, OperationalRecordSerializer, CampusSerializer, DepartmentSerializer, StaffProfileSerializer
 
 
 class HealthAPIView(APIView):
@@ -566,6 +566,25 @@ class StaffProfileViewSet(SchoolScopedViewSet):
         AuditEvent.objects.create(
             school=instance.school, actor=request.user,
             action="staff_profile_deactivated", object_type="StaffProfile",
+            object_id=str(instance.pk),
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class DepartmentViewSet(SchoolScopedViewSet):
+    queryset = Department.objects.all()
+    serializer_class = DepartmentSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().filter(is_active=True)
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        instance.is_active = False
+        instance.save(update_fields=["is_active", "updated_at"])
+        AuditEvent.objects.create(
+            school=instance.school, actor=request.user,
+            action="department_deactivated", object_type="Department",
             object_id=str(instance.pk),
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
