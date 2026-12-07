@@ -207,7 +207,7 @@ class SchoolScopedViewSet(viewsets.ModelViewSet):
             user=self.request.user, school_id=school_id, is_active=True,
             school__is_active=True,
         ).only("role", "campus_id").first()
-        if membership and membership.campus_id and membership.role == SchoolMembership.Role.TEACHER:
+        if membership and membership.role == SchoolMembership.Role.TEACHER:
             model_name = queryset.model.__name__
             campus_filters = {
                 "StaffProfile": "campus_id",
@@ -224,9 +224,12 @@ class SchoolScopedViewSet(viewsets.ModelViewSet):
             }
             lookup = campus_filters.get(model_name)
             if lookup:
-                queryset = queryset.filter(**{lookup: membership.campus_id})
-                if model_name == "Student":
-                    queryset = queryset.distinct()
+                if membership.campus_id:
+                    queryset = queryset.filter(**{lookup: membership.campus_id})
+                    if model_name == "Student":
+                        queryset = queryset.distinct()
+                else:
+                    queryset = queryset.none()
         return queryset
 
     def get_serializer_context(self):
@@ -568,8 +571,8 @@ class CampusViewSet(SchoolScopedViewSet):
             school_id=self.request.headers.get("X-School-ID"),
             is_active=True,
         ).only("role", "campus_id").first()
-        if membership and membership.role == SchoolMembership.Role.TEACHER and membership.campus_id:
-            queryset = queryset.filter(pk=membership.campus_id)
+        if membership and membership.role == SchoolMembership.Role.TEACHER:
+            queryset = queryset.filter(pk=membership.campus_id) if membership.campus_id else queryset.none()
         return queryset
 
     def perform_destroy(self, instance):
