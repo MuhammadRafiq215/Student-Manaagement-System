@@ -1517,11 +1517,11 @@ class CampusAndStaffAdministrationTests(APITestCase):
             starts_on="2026-08-01", ends_on="2027-06-30", is_current=True,
         )
         SchoolClass.objects.create(
-            school=self.school, name="Central Year 1", grade_level="1",
+            school=self.school, name="Central Year 1", grade_level="1", section="A",
             academic_year=year, campus=central,
         )
         SchoolClass.objects.create(
-            school=self.school, name="North Year 1", grade_level="1",
+            school=self.school, name="North Year 1", grade_level="1", section="B",
             academic_year=year, campus=north,
         )
         SchoolMembership.objects.filter(user=self.teacher, school=self.school).update(campus=central)
