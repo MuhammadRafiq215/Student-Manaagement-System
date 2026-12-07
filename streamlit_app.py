@@ -16,7 +16,7 @@ st.set_page_config(
     page_title="Northstar | School OS",
     page_icon="✦",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="locked",
 )
 
 # Public visitors see fictional preview data; signed-in school workflows use
@@ -659,7 +659,10 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 @media(prefers-reduced-motion:reduce){.ns-public-hero,.ns-floating-card,.ns-public-photo>img,.ns-feature-tile,.ns-image-strip img{animation:none!important;transition:none!important}}
 
 /* Keep Streamlit's host/developer toolbar out of the product interface. */
-div[data-testid="stToolbar"],div[data-testid="stDecoration"],div[data-testid="stSidebarNav"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+/* Keep Streamlit's native toolbar and sidebar controls available.
+   The toolbar's viewer mode is configured in .streamlit/config.toml; do not
+   hide stToolbar or stSidebarNav with CSS. */
+div[data-testid="stDecoration"]{display:none!important;}
 /* Keep Streamlit's header action container available: it hosts the
    sidebar reopen control when the navigation rail is collapsed. */
 header [data-testid="stHeaderActionElements"]{
@@ -926,6 +929,24 @@ body:before{pointer-events:none!important;}
   background-repeat:no-repeat!important;
   border-right:1px solid rgba(196,216,255,.24)!important;
   box-shadow:8px 0 30px rgba(16,31,59,.16)!important;
+}
+/* The locked state keeps the desktop rail expanded. Explicitly preserve
+   the sidebar's own content and scrolling surfaces across Streamlit releases. */
+[data-testid="stSidebar"],
+[data-testid="stSidebar"] > div,
+[data-testid="stSidebar"] [data-testid="stSidebarContent"],
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{
+  visibility:visible!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"]{
+  height:100%!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+}
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{
+  display:block!important;
 }
 /* The inner Streamlit canvas must not paint over the photographic rail. */
 [data-testid="stSidebar"] > div:first-child{
