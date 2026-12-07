@@ -66,6 +66,17 @@ class DomainSerializer(serializers.ModelSerializer):
             borrower = attrs.get("borrower_name", getattr(self.instance, "borrower_name", ""))
             if not student and not borrower.strip():
                 raise serializers.ValidationError("Select a student or enter the borrower's name.")
+        if model is domain.LibraryReservation:
+            book = attrs.get("book", getattr(self.instance, "book", None))
+            student = attrs.get("student", getattr(self.instance, "student", None))
+            active = domain.LibraryReservation.objects.filter(
+                school_id=school_id, book=book, student=student,
+                status__in=["pending", "ready"],
+            )
+            if self.instance:
+                active = active.exclude(pk=self.instance.pk)
+            if book and student and active.exists():
+                raise serializers.ValidationError("This student already has an active reservation for the title.")
         if model is domain.TransportRoute:
             vehicle = attrs.get("vehicle", getattr(self.instance, "vehicle", None))
             capacity = attrs.get("capacity_override", getattr(self.instance, "capacity_override", None))
@@ -274,8 +285,17 @@ class LibraryCopyViewSet(DomainViewSet):
         with transaction.atomic():
             copy = self.get_object()
             copy = domain.LibraryCopy.objects.select_for_update().get(pk=copy.pk)
-            if copy.status not in {"available", "on_loan", "repair"}:
+            if copy.status not in {"available", "reserved", "on_loan", "repair"}:
                 raise ValidationError("This copy cannot be marked lost from its current state.")
+            if copy.status == "reserved":
+                reservation = domain.LibraryReservation.objects.select_for_update().filter(
+                    copy=copy, status="ready"
+                ).first()
+                if reservation:
+                    reservation.copy = None
+                    reservation.status = "pending"
+                    reservation.save(update_fields=["copy", "status", "updated_at"])
+                    self.audit(reservation, "library_reservation_copy_released")
             if copy.status == "on_loan":
                 open_loan = domain.LibraryLoan.objects.select_for_update().filter(
                     copy=copy, status="open"
@@ -521,12 +541,22 @@ class LibraryLoanViewSet(DomainViewSet):
             loan = domain.LibraryLoan.objects.select_for_update().get(pk=loan.pk)
             if loan.status != "open":
                 raise ValidationError("Only an open loan can be returned.")
-            copy = domain.LibraryCopy.objects.select_for_update().get(pk=loan.copy_id)
+            copy = domain.LibraryCopy.objects.select_for_update().select_related("book").get(pk=loan.copy_id)
             loan.status = "returned"
             loan.returned_on = timezone.localdate()
             loan.returned_to = request.user
             loan.save(update_fields=["status", "returned_on", "returned_to", "updated_at"])
-            copy.status = "available"
+            reservation = domain.LibraryReservation.objects.select_for_update().filter(
+                school=loan.school, book=copy.book, status="pending"
+            ).order_by("requested_on", "created_at").first()
+            if reservation:
+                reservation.copy = copy
+                reservation.status = "ready"
+                reservation.save(update_fields=["copy", "status", "updated_at"])
+                copy.status = "reserved"
+                self.audit(reservation, "library_reservation_copy_allocated", {"copy": str(copy.pk)})
+            else:
+                copy.status = "available"
             copy.save(update_fields=["status", "updated_at"])
             self.audit(loan, "returned", {"copy": str(copy.pk)})
         return Response(self.get_serializer(loan).data)
@@ -970,25 +1000,69 @@ class VisitorVisitViewSet(DomainViewSet):
 
 
 class LibraryReservationViewSet(DomainViewSet):
-    queryset = domain.LibraryReservation.objects.select_related("book", "student").all()
+    queryset = domain.LibraryReservation.objects.select_related("book", "student", "copy").all()
     serializer_class = serializer_for(domain.LibraryReservation)
 
     @action(detail=False, methods=["get"])
     def queue(self, request):
         reservations = self.filter_queryset(self.get_queryset()).filter(
-            status="pending"
+            status__in=["pending", "ready"]
         ).order_by("requested_on", "created_at")
         return Response(self.get_serializer(reservations, many=True).data)
 
     @action(detail=True, methods=["post"])
     def fulfil(self, request, pk=None):
-        reservation = self.get_object()
-        if reservation.status != "pending":
-            raise ValidationError("Only pending reservations can be fulfilled.")
-        reservation.status = "fulfilled"
-        reservation.save(update_fields=["status", "updated_at"])
-        self.audit(reservation, "library_reservation_fulfilled")
+        with transaction.atomic():
+            reservation = self.get_object()
+            reservation = domain.LibraryReservation.objects.select_for_update().select_related("book").get(pk=reservation.pk)
+            if reservation.status != "pending":
+                raise ValidationError("Only pending reservations can be allocated.")
+            copy = domain.LibraryCopy.objects.select_for_update().filter(
+                school=reservation.school, book=reservation.book, status="available"
+            ).order_by("barcode").first()
+            if copy is None:
+                raise ValidationError("No available physical copy can be allocated to this reservation yet.")
+            reservation.copy = copy
+            reservation.status = "ready"
+            reservation.save(update_fields=["copy", "status", "updated_at"])
+            copy.status = "reserved"
+            copy.save(update_fields=["status", "updated_at"])
+            self.audit(reservation, "library_reservation_copy_allocated", {"copy": str(copy.pk)})
+            self.audit(copy, "library_copy_reserved", {"reservation": str(reservation.pk)})
         return Response(self.get_serializer(reservation).data)
+
+    @action(detail=True, methods=["post"])
+    def issue(self, request, pk=None):
+        with transaction.atomic():
+            reservation = self.get_object()
+            reservation = domain.LibraryReservation.objects.select_for_update().select_related("student", "copy").get(pk=reservation.pk)
+            if reservation.status != "ready" or reservation.copy_id is None:
+                raise ValidationError("Only a reservation with an allocated copy can be issued.")
+            copy = domain.LibraryCopy.objects.select_for_update().get(pk=reservation.copy_id)
+            if copy.status != "reserved":
+                raise ValidationError("The allocated physical copy is no longer reserved.")
+            issued_on = timezone.localdate()
+            loan = domain.LibraryLoan.objects.create(
+                school=reservation.school,
+                campus=copy.campus,
+                created_by=request.user,
+                issued_by=request.user,
+                copy=copy,
+                student=reservation.student,
+                issued_on=issued_on,
+                due_on=issued_on + timedelta(days=14),
+                status="open",
+            )
+            copy.status = "on_loan"
+            copy.save(update_fields=["status", "updated_at"])
+            reservation.status = "fulfilled"
+            reservation.save(update_fields=["status", "updated_at"])
+            self.audit(loan, "issued_from_reservation", {"reservation": str(reservation.pk), "copy": str(copy.pk)})
+            self.audit(reservation, "library_reservation_fulfilled", {"loan": str(loan.pk)})
+        return Response({
+            "reservation": self.get_serializer(reservation).data,
+            "loan": serializer_for(domain.LibraryLoan)(loan).data,
+        })
 
 
 class PayrollPayslipViewSet(DomainViewSet):
