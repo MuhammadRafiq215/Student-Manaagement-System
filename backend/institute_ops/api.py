@@ -48,6 +48,68 @@ class DomainSerializer(serializers.ModelSerializer):
                     raise serializers.ValidationError({
                         field_name: "This record must belong to the active school."
                     })
+
+        model = self.Meta.model
+        if model is domain.LibraryLoan:
+            student = attrs.get("student", getattr(self.instance, "student", None))
+            borrower = attrs.get("borrower_name", getattr(self.instance, "borrower_name", ""))
+            if not student and not borrower.strip():
+                raise serializers.ValidationError("Select a student or enter the borrower's name.")
+        if model is domain.TransportRoute:
+            vehicle = attrs.get("vehicle", getattr(self.instance, "vehicle", None))
+            capacity = attrs.get("capacity_override", getattr(self.instance, "capacity_override", None))
+            if vehicle and capacity and capacity > vehicle.capacity:
+                raise serializers.ValidationError({"capacity_override": "Route capacity cannot exceed the assigned vehicle capacity."})
+        if model is domain.LeaveRequest:
+            staff = attrs.get("staff", getattr(self.instance, "staff", None))
+            starts = attrs.get("starts_on", getattr(self.instance, "starts_on", None))
+            ends = attrs.get("ends_on", getattr(self.instance, "ends_on", None))
+            if staff and starts and ends:
+                overlaps = domain.LeaveRequest.objects.filter(
+                    school_id=school_id, staff=staff,
+                    status__in=["pending", "approved"],
+                    starts_on__lte=ends, ends_on__gte=starts,
+                )
+                if self.instance:
+                    overlaps = overlaps.exclude(pk=self.instance.pk)
+                if overlaps.exists():
+                    raise serializers.ValidationError({"starts_on": "This staff member already has a pending or approved leave request for an overlapping period."})
+        if model is domain.PayrollRun:
+            starts = attrs.get("period_starts_on", getattr(self.instance, "period_starts_on", None))
+            ends = attrs.get("period_ends_on", getattr(self.instance, "period_ends_on", None))
+            if starts and ends:
+                overlaps = domain.PayrollRun.objects.filter(
+                    school_id=school_id,
+                    period_starts_on__lte=ends, period_ends_on__gte=starts,
+                )
+                if self.instance:
+                    overlaps = overlaps.exclude(pk=self.instance.pk)
+                if overlaps.exists():
+                    raise serializers.ValidationError({"period_starts_on": "Payroll periods cannot overlap."})
+        if model is domain.Payslip:
+            base = attrs.get("base_pay", getattr(self.instance, "base_pay", Decimal("0")))
+            allowances = attrs.get("allowances", getattr(self.instance, "allowances", Decimal("0")))
+            deductions = attrs.get("deductions", getattr(self.instance, "deductions", Decimal("0")))
+            if min(base, allowances, deductions) < 0 or deductions > base + allowances:
+                raise serializers.ValidationError("Pay components must be non-negative and deductions cannot exceed gross pay.")
+        if model is domain.InventoryMovement:
+            quantity = attrs.get("quantity", getattr(self.instance, "quantity", Decimal("0")))
+            unit_cost = attrs.get("unit_cost", getattr(self.instance, "unit_cost", Decimal("0")))
+            if quantity <= 0 or unit_cost < 0:
+                raise serializers.ValidationError("Stock quantity must be positive and unit cost cannot be negative.")
+        if model is domain.PurchaseOrderLine:
+            quantity = attrs.get("quantity", getattr(self.instance, "quantity", Decimal("0")))
+            price = attrs.get("unit_price", getattr(self.instance, "unit_price", Decimal("0")))
+            if quantity <= 0 or price < 0:
+                raise serializers.ValidationError("Order quantity must be positive and unit price cannot be negative.")
+        if model is domain.GoodsReceiptLine:
+            receipt = attrs.get("receipt", getattr(self.instance, "receipt", None))
+            order_line = attrs.get("purchase_order_line", getattr(self.instance, "purchase_order_line", None))
+            quantity = attrs.get("quantity_received", getattr(self.instance, "quantity_received", Decimal("0")))
+            if receipt and order_line and receipt.purchase_order_id != order_line.purchase_order_id:
+                raise serializers.ValidationError("The receipt line must reference a line from its purchase order.")
+            if order_line and order_line.received_quantity + quantity > order_line.quantity:
+                raise serializers.ValidationError({"quantity_received": "Received quantity cannot exceed the remaining ordered quantity."})
         return attrs
 
 
@@ -418,8 +480,8 @@ class GoodsReceiptLineViewSet(DomainViewSet):
             if receipt.purchase_order.status not in {"issued", "partially_received"}:
                 raise ValidationError("Only an issued purchase order can receive goods.")
             quantity = serializer.validated_data["quantity_received"]
-            if line.received_quantity + quantity > line.quantity:
-                raise ValidationError("Received quantity cannot exceed the ordered quantity.")
+            if quantity <= 0 or line.received_quantity + quantity > line.quantity:
+                raise ValidationError("Received quantity must be positive and cannot exceed the remaining ordered quantity.")
             instance = serializer.save(school=school, campus=receipt.campus)
             line.received_quantity += quantity
             line.save(update_fields=["received_quantity", "updated_at"])
