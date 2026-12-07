@@ -718,7 +718,18 @@ def render_login():
                                 st.success(response.json().get("detail", "Check your email to verify your address and activate the school-owner account."))
                             else:
                                 response.raise_for_status()
-                                st.error("The registration service returned an unexpected response.")
+                                registration = response.json()
+                                token = registration.get("token")
+                                schools = registration.get("schools", [])
+                                if not token or not schools:
+                                    st.error("The registration service did not return a usable school workspace. Please try signing in.")
+                                else:
+                                    st.session_state.api_token = token
+                                    st.session_state.api_user = registration.get("username", new_username.strip())
+                                    st.session_state.api_schools = schools
+                                    st.session_state.active_school = schools[0]
+                                    st.success("Your school workspace has been created. Let's configure its academic year and first classes.")
+                                    st.rerun()
                         except requests.RequestException:
                             st.error("We could not complete registration. Check that email delivery is configured for this school service, then try again.")
                         except (KeyError, ValueError):
@@ -771,6 +782,48 @@ def overview_page():
     avg_score = float(frame["average"].mean()) if has_sample_metrics else None
     at_risk = int((frame["attendance"] < 85).sum()) if has_sample_metrics else None
     heading("SCHOOL LEADERSHIP • OVERVIEW", "A clearer view of your school.", "Your school workspace, with the latest records available to your account." if live else "Explore Northstar with sample school records. Connect a school account to work with live information.")
+    if live and st.session_state.active_school.get("role") in {"owner", "admin"}:
+        try:
+            setup_years = api_records("/api/academic-years/")
+            setup_classes = api_records("/api/classes/")
+            setup_subjects = api_records("/api/subjects/")
+        except requests.RequestException:
+            setup_years, setup_classes, setup_subjects = None, None, None
+        if setup_years is not None and not setup_years:
+            with st.container(border=True):
+                st.markdown("### Welcome to your school workspace")
+                st.write("Start with the academic calendar. You can add classes, subjects and staff assignments as your school setup progresses.")
+                with st.form("northstar_first_academic_year"):
+                    st.text_input("Academic year name", value=f"{date.today().year}–{date.today().year + 1}", key="first_year_name")
+                    start_col, end_col = st.columns(2)
+                    first_start = start_col.date_input("Academic year begins", value=date(date.today().year, 8, 1), key="first_year_start")
+                    first_end = end_col.date_input("Academic year ends", value=date(date.today().year + 1, 6, 30), key="first_year_end")
+                    make_current = st.checkbox("Set as current academic year", value=True, key="first_year_current")
+                    create_year = st.form_submit_button("Create academic year and continue", type="primary", use_container_width=True)
+                if create_year:
+                    year_name = st.session_state.get("first_year_name", "").strip()
+                    if not year_name or first_end <= first_start:
+                        st.error("Enter an academic year name and make sure its end date is after its start date.")
+                    else:
+                        try:
+                            api_request("POST", "/api/academic-years/", json={"name": year_name, "starts_on": first_start.isoformat(), "ends_on": first_end.isoformat(), "is_current": make_current})
+                            st.success("Academic year created. Your school foundation is ready for classes and subjects.")
+                            st.rerun()
+                        except requests.RequestException as exc:
+                            st.error(f"Could not create the academic year: {exc}")
+                st.caption("You can continue configuring your school in Classes & Subjects. This setup is saved to your selected school's database.")
+        elif setup_years is not None:
+            checklist = [
+                ("Academic year", bool(setup_years), "Classes & Subjects"),
+                ("Class sections", bool(setup_classes), "Classes & Subjects"),
+                ("Subject catalogue", bool(setup_subjects), "Classes & Subjects"),
+            ]
+            with st.container(border=True):
+                st.markdown("### School setup")
+                st.caption("A short checklist for completing your school's academic foundation.")
+                for label, complete, destination in checklist:
+                    st.markdown(("✓" if complete else "○") + f" **{label}** · " + ("Configured" if complete else f"Next: {destination}"))
+
     cols = st.columns(4)
     with cols[0]: metric_card("Enrolled students" if live else "Sample student records", f"{total:,}", "Live school directory" if live else "Fictional preview data", "♧")
     with cols[1]: metric_card("Attendance", f"{avg_att:.1f}%" if live and avg_att is not None else "Connect data", "From recorded registers" if live and avg_att is not None else "Available with live attendance records", "◷")
