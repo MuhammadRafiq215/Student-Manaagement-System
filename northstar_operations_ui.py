@@ -106,9 +106,11 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
         for reservation in reservations:
             book = book_map.get(str(reservation.get("book")), {})
             student = student_map.get(str(reservation.get("student")), {})
+            allocated_copy = copy_map.get(str(reservation.get("copy")), {})
             rows.append(_row(reservation, "reservation", reservation.get("reference"), book.get("title", "Reservation"), reservation.get("status"), {
                 "book_reference": book.get("reference"), "borrower_id": student.get("admission_number"),
-                "reserved_on": reservation.get("requested_on"),
+                "reserved_on": reservation.get("requested_on"), "expires_on": reservation.get("expires_on"),
+                "allocated_barcode": allocated_copy.get("barcode"),
             }))
         return rows
 
@@ -707,8 +709,8 @@ def transition_workspace_record(module: str, record: dict, action: str, api_requ
         endpoint = f"library-loans/{record_id}/return/"
     elif module == "library" and kind == "loan" and action == "renew":
         endpoint = f"library-loans/{record_id}/renew/"
-    elif module == "library" and kind == "reservation" and action == "fulfil":
-        endpoint = f"library-reservations/{record_id}/fulfil/"
+    elif module == "library" and kind == "reservation" and action in {"fulfil", "issue", "cancel"}:
+        endpoint = f"library-reservations/{record_id}/{action}/"
     elif module == "library" and kind == "copy" and action in {"send_to_repair", "mark_lost", "restore_available", "verify"}:
         endpoint = f"library-copies/{record_id}/{action}/"
     elif module == "transport" and kind == "allocation":
