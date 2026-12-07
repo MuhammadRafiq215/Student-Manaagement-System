@@ -43,6 +43,16 @@ def _need(row, message: str):
     return row
 
 
+def _integer(value, label: str, minimum: int = 1, maximum: int = 1000000) -> int:
+    try:
+        result = int(str(value).strip())
+    except (TypeError, ValueError):
+        raise RuntimeError(f"{label} must be a whole number.")
+    if result < minimum or result > maximum:
+        raise RuntimeError(f"{label} must be between {minimum} and {maximum}.")
+    return result
+
+
 def _row(record, kind: str, reference: str, title: str, state: str, fields: dict):
     return {
         "id": str(record["id"]),
@@ -311,9 +321,7 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
             "author": values.get("author", "").strip(), "isbn": values.get("isbn", "").strip(),
             "subject": values.get("category", "").strip(),
         })
-        count = int(values.get("copies", "1") or 1)
-        if count < 1 or count > 500:
-            raise RuntimeError("Enter a copy count between 1 and 500.")
+        count = _integer(values.get("copies") or "1", "Number of physical copies", 1, 500)
         for index in range(1, count + 1):
             post("library-copies", {
                 "book": book["id"], "barcode": f'{values["accession"].strip()}-{index:03d}',
@@ -347,7 +355,7 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         return post("transport-vehicles", {
             "registration": values["registration"].strip(), "make_model": values.get("name", "").strip(),
             "vehicle_type": values.get("vehicle_type", "bus").strip().lower(),
-            "capacity": int(values["capacity"]), "inspection_due_on": values.get("inspection_due") or None,
+            "capacity": _integer(values["capacity"], "Vehicle capacity"), "inspection_due_on": values.get("inspection_due") or None,
         })
 
     if module == "transport" and kind == "driver":
@@ -368,7 +376,7 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
             "name": values["name"].strip(), "vehicle": vehicle["id"] if vehicle else None,
             "driver": driver["id"] if driver else None,
             "starts_at": values.get("departure") or None,
-            "capacity_override": int(values["capacity"]) if values.get("capacity") else None,
+            "capacity_override": _integer(values["capacity"], "Route capacity") if values.get("capacity") else None,
         })
         stops = [name.strip() for name in values.get("stops", "").split(",") if name.strip()]
         for sequence, name in enumerate(stops, start=1):
@@ -403,7 +411,7 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
             "building": values.get("building", "").strip(),
             "building_record": building["id"] if building else None,
             "space_type": values.get("space_type", "classroom").strip().lower(),
-            "capacity": int(values["capacity"]) if values.get("capacity") else None,
+            "capacity": _integer(values["capacity"], "Space capacity") if values.get("capacity") else None,
         })
 
     if module == "facilities" and kind == "asset":
@@ -479,18 +487,6 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
             "reference": values.get("reference", "").strip(),
             "period_starts_on": values["period_starts_on"],
             "period_ends_on": values["period_ends_on"],
-        })
-
-    if module == "hr" and kind == "payslip":
-        staff = _list(api_request, "/api/staff/")
-        person = _need(_one(staff, "employee_number", values.get("employee_number")), "Employee number was not found.")
-        runs = _list(api_request, BASE + "payroll-runs/")
-        run = _need(_one(runs, "reference", values.get("payroll_reference")), "Payroll reference was not found.")
-        return post("payslips", {
-            "reference": values.get("reference", "").strip(), "payroll_run": run["id"],
-            "staff": person["id"], "base_pay": values["base_pay"],
-            "allowances": values.get("allowances") or "0",
-            "deductions": values.get("deductions") or "0",
         })
 
     if module == "hr" and kind == "payslip":
