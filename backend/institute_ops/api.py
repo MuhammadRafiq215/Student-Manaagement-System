@@ -1,6 +1,6 @@
 """Tenant-safe REST workflows for the dedicated institute operations domain."""
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from datetime import timedelta
 from django.db import models, transaction
 from django.utils import timezone
@@ -607,6 +607,92 @@ class PurchaseOrderViewSet(DomainViewSet):
         order.save(update_fields=["subtotal", "status", "issued_at", "updated_at"])
         self.audit(order, "purchase_order_issued")
         return Response(self.get_serializer(order).data)
+
+    @action(detail=True, methods=["post"])
+    def receive(self, request, pk=None):
+        """Post a complete goods receipt atomically, including its stock ledger effects."""
+        with transaction.atomic():
+            order = self.get_object()
+            if order.status not in {"issued", "partially_received"}:
+                raise ValidationError("Goods can only be received against an issued purchase order.")
+            submitted_lines = request.data.get("lines")
+            if not isinstance(submitted_lines, list) or not submitted_lines:
+                raise ValidationError({"lines": "Add at least one purchase-order line to receive."})
+            seen = set()
+            locked_lines = []
+            for payload in submitted_lines:
+                try:
+                    line_id = str(payload["purchase_order_line"])
+                except (KeyError, TypeError):
+                    raise ValidationError({"lines": "Every receipt line must identify a purchase-order line."})
+                if line_id in seen:
+                    raise ValidationError({"lines": "A purchase-order line may appear only once in a receipt."})
+                seen.add(line_id)
+                try:
+                    line = domain.PurchaseOrderLine.objects.select_for_update().get(
+                        pk=line_id, school=order.school, purchase_order=order
+                    )
+                except (domain.PurchaseOrderLine.DoesNotExist, ValueError):
+                    raise ValidationError({"lines": "A receipt line must belong to this purchase order."})
+                try:
+                    quantity = Decimal(str(payload.get("quantity_received", "")))
+                except (InvalidOperation, TypeError, ValueError):
+                    raise ValidationError({"lines": "Received quantities must be valid decimal numbers."})
+                if quantity <= 0 or line.received_quantity + quantity > line.quantity:
+                    raise ValidationError({"lines": f"Received quantity for {line.description} must be positive and cannot exceed the outstanding order quantity."})
+                locked_lines.append((line, quantity))
+
+            receipt = domain.GoodsReceipt.objects.create(
+                school=order.school,
+                campus=order.campus,
+                created_by=request.user,
+                purchase_order=order,
+                reference=str(request.data.get("reference", "")).strip()[:60],
+                received_on=request.data.get("received_on") or timezone.localdate(),
+                delivery_note=str(request.data.get("delivery_note", "")).strip()[:100],
+                notes=str(request.data.get("notes", "")).strip(),
+            )
+            for line, quantity in locked_lines:
+                receipt_line = domain.GoodsReceiptLine.objects.create(
+                    school=order.school,
+                    campus=order.campus,
+                    created_by=request.user,
+                    receipt=receipt,
+                    purchase_order_line=line,
+                    quantity_received=quantity,
+                )
+                line.received_quantity += quantity
+                line.save(update_fields=["received_quantity", "updated_at"])
+                self.audit(receipt_line, "goods_receipt_line_posted", {
+                    "purchase_order_line": str(line.pk), "quantity": str(quantity),
+                })
+                if line.item_id:
+                    movement = domain.InventoryMovement.objects.create(
+                        school=order.school,
+                        campus=line.item.campus,
+                        created_by=request.user,
+                        item=line.item,
+                        movement_type="received",
+                        quantity=quantity,
+                        unit_cost=line.unit_price,
+                        reference=receipt.reference,
+                        notes=f"Goods receipt {receipt.reference}",
+                    )
+                    self.audit(movement, "stock_movement", {
+                        "item": str(line.item_id), "movement_type": "received",
+                        "quantity": str(quantity), "receipt": str(receipt.pk),
+                    })
+            all_lines = list(order.lines.all())
+            order.status = "received" if all(row.received_quantity >= row.quantity for row in all_lines) else "partially_received"
+            order.save(update_fields=["status", "updated_at"])
+            self.audit(receipt, "goods_receipt_posted", {
+                "purchase_order": str(order.pk), "line_count": len(locked_lines),
+            })
+            self.audit(order, f"purchase_order_{order.status}")
+            return Response({
+                "receipt": serializer_for(domain.GoodsReceipt)(receipt).data,
+                "purchase_order": self.get_serializer(order).data,
+            }, status=status.HTTP_201_CREATED)
 
 
 class GoodsReceiptViewSet(DomainViewSet):
