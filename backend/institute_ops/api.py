@@ -1,6 +1,7 @@
 """Tenant-safe REST workflows for the dedicated institute operations domain."""
 
 from decimal import Decimal
+from datetime import timedelta
 from django.db import models, transaction
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
@@ -30,7 +31,7 @@ def serializer_for(model):
             "issued_by", "returned_to", "reviewed_by", "reviewed_at",
             "submitted_by", "submitted_at", "approved_by", "approved_at",
             "paid_at", "completed_at", "checked_in_at", "checked_out_at",
-            "received_quantity", "net_pay", "subtotal",
+            "received_quantity", "net_pay", "subtotal", "anonymised_at",
         ),
     })
     return type(f"{model.__name__}Serializer", (DomainSerializer,), {"Meta": meta})
@@ -50,6 +51,10 @@ class DomainSerializer(serializers.ModelSerializer):
                         field_name: "This record must belong to the active school."
                     })
                 related_campus_id = getattr(value, "campus_id", None)
+                if campus_id and field_name == "campus" and str(value.pk) != str(campus_id):
+                    raise serializers.ValidationError({
+                        field_name: "You cannot move records outside your assigned campus."
+                    })
                 if campus_id and related_campus_id and str(related_campus_id) != str(campus_id):
                     raise serializers.ValidationError({
                         field_name: "This record must belong to the active campus."
@@ -96,8 +101,11 @@ class DomainSerializer(serializers.ModelSerializer):
             base = attrs.get("base_pay", getattr(self.instance, "base_pay", Decimal("0")))
             allowances = attrs.get("allowances", getattr(self.instance, "allowances", Decimal("0")))
             deductions = attrs.get("deductions", getattr(self.instance, "deductions", Decimal("0")))
+            run = attrs.get("payroll_run", getattr(self.instance, "payroll_run", None))
             if min(base, allowances, deductions) < 0 or deductions > base + allowances:
                 raise serializers.ValidationError("Pay components must be non-negative and deductions cannot exceed gross pay.")
+            if run and run.status != "draft":
+                raise serializers.ValidationError("Payslips are locked once the payroll run is submitted.")
         if model is domain.InventoryMovement:
             quantity = attrs.get("quantity", getattr(self.instance, "quantity", Decimal("0")))
             unit_cost = attrs.get("unit_cost", getattr(self.instance, "unit_cost", Decimal("0")))
@@ -106,8 +114,11 @@ class DomainSerializer(serializers.ModelSerializer):
         if model is domain.PurchaseOrderLine:
             quantity = attrs.get("quantity", getattr(self.instance, "quantity", Decimal("0")))
             price = attrs.get("unit_price", getattr(self.instance, "unit_price", Decimal("0")))
+            order = attrs.get("purchase_order", getattr(self.instance, "purchase_order", None))
             if quantity <= 0 or price < 0:
                 raise serializers.ValidationError("Order quantity must be positive and unit price cannot be negative.")
+            if order and order.status != "draft":
+                raise serializers.ValidationError("Purchase order lines are locked after the order is issued.")
         if model is domain.GoodsReceiptLine:
             receipt = attrs.get("receipt", getattr(self.instance, "receipt", None))
             order_line = attrs.get("purchase_order_line", getattr(self.instance, "purchase_order_line", None))
@@ -285,7 +296,7 @@ class TransportInspectionViewSet(DomainViewSet):
     def due_soon(self, request):
         today = timezone.localdate()
         inspections = self.filter_queryset(self.get_queryset()).filter(
-            next_due_on__isnull=False, next_due_on__lte=today + timezone.timedelta(days=30)
+            next_due_on__isnull=False, next_due_on__lte=today + timedelta(days=30)
         ).order_by("next_due_on")
         return Response(self.get_serializer(inspections, many=True).data)
 
