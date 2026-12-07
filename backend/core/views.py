@@ -482,8 +482,8 @@ class GuardianPortalAPIView(APIView):
                     "invoice_number": invoice.invoice_number,
                     "description": invoice.description,
                     "amount_due": str(invoice.amount_due),
-                    "amount_paid": str(received),
-                    "balance": str(balance),
+                    "amount_paid": f"{received:.2f}",
+                    "balance": f"{balance:.2f}",
                     "due_date": invoice.due_date.isoformat(),
                     "status": invoice.status,
                     "payments": list(FeePayment.objects.filter(
@@ -534,35 +534,41 @@ class GuardianPortalAPIView(APIView):
 class CampusViewSet(SchoolScopedViewSet):
     queryset = Campus.objects.all()
     serializer_class = CampusSerializer
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
 
     def get_queryset(self):
         return super().get_queryset().filter(is_active=True)
 
-    def perform_destroy(self, instance):
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_at"])
         AuditEvent.objects.create(
-            school=instance.school, actor=self.request.user,
+            school=instance.school, actor=request.user,
             action="campus_deactivated", object_type="Campus",
             object_id=str(instance.pk),
         )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class StaffProfileViewSet(SchoolScopedViewSet):
     queryset = StaffProfile.objects.select_related("campus").all()
     serializer_class = StaffProfileSerializer
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
 
     def get_queryset(self):
         return super().get_queryset().filter(is_active=True)
 
-    def perform_destroy(self, instance):
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
         instance.is_active = False
         instance.save(update_fields=["is_active", "updated_at"])
         AuditEvent.objects.create(
-            school=instance.school, actor=self.request.user,
+            school=instance.school, actor=request.user,
             action="staff_profile_deactivated", object_type="StaffProfile",
             object_id=str(instance.pk),
         )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AcademicYearViewSet(SchoolScopedViewSet):
