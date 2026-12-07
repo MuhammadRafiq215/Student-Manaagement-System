@@ -54,7 +54,7 @@ class LibraryCopy(DomainEntity):
     last_verified_on = models.DateField(null=True, blank=True)
     verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     status = models.CharField(max_length=16, choices=[
-        ("available", "Available"), ("on_loan", "On loan"),
+        ("available", "Available"), ("reserved", "Reserved"), ("on_loan", "On loan"),
         ("repair", "Under repair"), ("lost", "Lost"), ("withdrawn", "Withdrawn"),
     ], default="available")
 
@@ -87,8 +87,9 @@ class LibraryLoan(DomainEntity):
 
 
 class LibraryReservation(DomainEntity):
-    status = models.CharField(max_length=12, choices=[("pending", "Pending"), ("fulfilled", "Fulfilled"), ("cancelled", "Cancelled"), ("expired", "Expired")], default="pending")
+    status = models.CharField(max_length=12, choices=[("pending", "Pending"), ("ready", "Ready for collection"), ("fulfilled", "Fulfilled"), ("cancelled", "Cancelled"), ("expired", "Expired")], default="pending")
     book = models.ForeignKey(LibraryBook, on_delete=models.PROTECT, related_name="reservations")
+    copy = models.ForeignKey(LibraryCopy, null=True, blank=True, on_delete=models.PROTECT, related_name="reservations")
     student = models.ForeignKey("core.Student", on_delete=models.PROTECT, related_name="library_reservations")
     requested_on = models.DateField(default=timezone.localdate)
     expires_on = models.DateField(null=True, blank=True)
