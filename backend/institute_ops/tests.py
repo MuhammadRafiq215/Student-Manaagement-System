@@ -236,7 +236,7 @@ class InstituteOperationsAPITests(APITestCase):
         )
         self.assertEqual(allocated.status_code, 200, allocated.data)
         self.assertEqual(allocated.data["status"], "ready")
-        self.assertEqual(allocated.data["copy"], first_copy.data["id"])
+        self.assertEqual(str(allocated.data["copy"]), first_copy.data["id"])
 
         duplicate_active = self.post("library-reservations", {
             "book": book.data["id"], "student": str(self.student.pk),
@@ -291,7 +291,7 @@ class InstituteOperationsAPITests(APITestCase):
         )
         self.assertEqual(next_in_queue.status_code, 200, next_in_queue.data)
         self.assertEqual(next_in_queue.data["status"], "ready")
-        self.assertEqual(next_in_queue.data["copy"], copy.data["id"])
+        self.assertEqual(str(next_in_queue.data["copy"]), copy.data["id"])
 
     def test_transport_route_capacity_and_duplicate_student_protection(self):
         vehicle = self.post("transport-vehicles", {
