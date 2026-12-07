@@ -451,11 +451,14 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
     if module == "transport" and kind == "inspection":
         vehicles = _list(api_request, BASE + "transport-vehicles/")
         vehicle = _need(_one(vehicles, "registration", values.get("registration")), "Vehicle registration was not found.")
+        staff = _list(api_request, "/api/staff/")
+        inspector = _one(staff, "employee_number", values.get("inspector_employee_number"))
         return post("transport-inspections", {
             "vehicle": vehicle["id"], "inspected_on": values["inspected_on"],
             "next_due_on": values.get("next_due") or None,
             "outcome": values.get("outcome", "pass").strip().lower(),
             "notes": values.get("notes", "").strip(),
+            "inspector": inspector["id"] if inspector else None,
         })
 
     if module == "facilities" and kind == "maintenance":
@@ -572,22 +575,21 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         approved_request = _need(_one(requests, "reference", values.get("purchase_request_reference")), "Approved purchase request reference was not found.")
         if approved_request.get("status") != "approved":
             raise RuntimeError("A purchase order can only be created from an approved purchase request.")
-        order = post("purchase-orders", {
-            "reference": values["reference"].strip(), "supplier": supplier["id"],
-            "purchase_request": approved_request["id"],
-            "ordered_on": values.get("order_date") or date.today().isoformat(),
-        })
         item = None
         if values.get("item_code"):
             items = _list(api_request, BASE + "inventory-items/")
             item = _need(_one(items, "sku", values.get("item_code")), "Purchase-order inventory item code was not found.")
-        post("purchase-order-lines", {
-            "purchase_order": order["id"], "item": item["id"] if item else None,
-            "description": values["description"].strip(),
-            "quantity": values.get("quantity") or "1",
-            "unit_price": values.get("unit_price") or "0",
+        return api_request("POST", BASE + "purchase-orders/create_with_lines/", json={
+            "reference": values["reference"].strip(), "supplier": supplier["id"],
+            "purchase_request": approved_request["id"],
+            "ordered_on": values.get("order_date") or date.today().isoformat(),
+            "line": {
+                "item": item["id"] if item else None,
+                "description": values["description"].strip(),
+                "quantity": values.get("quantity") or "1",
+                "unit_price": values.get("unit_price") or "0",
+            },
         })
-        return order
 
     if module == "procurement" and kind == "goods_receipt":
         orders = _list(api_request, BASE + "purchase-orders/")
