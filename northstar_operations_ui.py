@@ -490,10 +490,14 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         staff = _list(api_request, "/api/staff/")
         if _one(staff, "employee_number", values.get("employee_number")):
             raise RuntimeError("That employee number is already registered.")
+        departments = _list(api_request, "/api/departments/")
+        department = _one(departments, "name", values.get("department")) or _one(departments, "code", values.get("department"))
         return api_request("POST", "/api/staff/", json={
             "employee_number": values["employee_number"].strip(),
             "full_name": values["full_name"].strip(), "job_title": values["job_title"].strip(),
             "email": values.get("email", "").strip(),
+            "department": department.get("name") if department else values.get("department", "").strip(),
+            "department_record": department["id"] if department else None,
         })
 
     if module == "hr" and kind in {"attendance", "leave"}:
