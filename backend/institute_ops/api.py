@@ -340,6 +340,18 @@ class FacilityInspectionViewSet(DomainViewSet):
         ).order_by("scheduled_on")
         return Response(self.get_serializer(inspections, many=True).data)
 
+    @action(detail=True, methods=["post"])
+    def complete(self, request, pk=None):
+        inspection = self.get_object()
+        outcome = str(request.data.get("outcome", "")).lower()
+        if inspection.outcome != "pending" or outcome not in {"passed", "action_required"}:
+            raise ValidationError("Choose passed or action required for a pending inspection.")
+        inspection.outcome = outcome
+        inspection.completed_on = timezone.localdate()
+        inspection.save(update_fields=["outcome", "completed_on", "updated_at"])
+        self.audit(inspection, f"facility_inspection_{outcome}")
+        return Response(self.get_serializer(inspection).data)
+
 
 class VisitorProfileViewSet(DomainViewSet):
     queryset = domain.VisitorProfile.objects.all()
