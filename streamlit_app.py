@@ -540,6 +540,40 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
 
+
+/* Northstar public experience — school-first visual storytelling */
+.ns-public-hero{position:relative;display:grid;grid-template-columns:1.08fr .92fr;gap:1.2rem;align-items:stretch;padding:clamp(1.25rem,3vw,2.5rem);border:1px solid #dce3f4;border-radius:28px;background:linear-gradient(125deg,#fff 0%,#eef0ff 43%,#f5edff 72%,#e6f8f2 100%);box-shadow:0 18px 48px rgba(44,57,112,.09);overflow:hidden;animation:ns-enter .55s ease both}
+.ns-public-hero:before{content:"";position:absolute;width:340px;height:340px;border-radius:50%;right:33%;top:-250px;background:rgba(134,103,238,.12);pointer-events:none}
+.ns-public-copy{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.ns-eyebrow{display:inline-flex;align-items:center;gap:.45rem;padding:.38rem .7rem;border:1px solid #d9defc;border-radius:99px;background:rgba(255,255,255,.78);color:#5965d8;font-size:.68rem;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+.ns-public-title{font:850 clamp(2.1rem,4.6vw,4.15rem)/1.03 'Manrope',sans-serif;letter-spacing:-.065em;color:#182645;margin:1rem 0 .85rem}
+.ns-public-title span{background:linear-gradient(100deg,#5865e8 0%,#8957e8 55%,#0b9f91 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ns-public-lede{max-width:650px;color:#61708c;font-size:1rem;line-height:1.8}
+.ns-public-chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1.15rem}
+.ns-public-chip{padding:.4rem .7rem;border:1px solid #e0e5f1;border-radius:99px;background:rgba(255,255,255,.74);font-size:.72rem;font-weight:750;color:#53617d}
+.ns-public-photo{position:relative;min-height:360px;border-radius:22px;overflow:hidden;box-shadow:0 15px 38px rgba(28,42,80,.18);background:#dfe8f3}
+.ns-public-photo>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.75,.25,1)}
+.ns-public-photo:hover>img{transform:scale(1.055)}
+.ns-photo-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,28,57,.03) 35%,rgba(15,28,57,.72) 100%)}
+.ns-photo-caption{position:absolute;left:1.15rem;right:1.15rem;bottom:1.05rem;color:#fff}
+.ns-photo-caption b{font-size:1.02rem}.ns-photo-caption small{display:block;color:#e2e8f7;margin-top:.2rem}
+.ns-floating-card{position:absolute;z-index:2;top:1.1rem;left:-.65rem;padding:.75rem .95rem;border:1px solid rgba(255,255,255,.8);border-radius:15px;background:rgba(255,255,255,.92);box-shadow:0 10px 30px rgba(24,38,77,.15);backdrop-filter:blur(12px);animation:ns-float 5s ease-in-out infinite}
+.ns-floating-card b{display:block;color:#1b2945;font-size:.86rem}.ns-floating-card small{color:#71809a;font-size:.69rem}
+.ns-section-heading{font:800 1.45rem 'Manrope',sans-serif;color:#1b2945;letter-spacing:-.04em;margin:.3rem 0}
+.ns-section-sub{color:#78869e;font-size:.85rem;line-height:1.7}
+.ns-feature-tile{height:100%;padding:1.05rem;border:1px solid #e4e9f3;border-radius:18px;background:linear-gradient(145deg,#fff,#f8f9ff);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.ns-feature-tile:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(44,57,112,.1);border-color:#cbd4f4}
+.ns-feature-icon{display:inline-flex;width:2.35rem;height:2.35rem;align-items:center;justify-content:center;border-radius:12px;background:linear-gradient(135deg,#e9edff,#f1eaff);font-size:1.15rem}
+.ns-feature-tile b{display:block;color:#1c2a46;margin:.7rem 0 .25rem}.ns-feature-tile p{color:#76839b;font-size:.78rem;line-height:1.65;margin:0}
+.ns-image-strip{display:grid;grid-template-columns:1.2fr 1fr;gap:.8rem}
+.ns-image-strip figure{position:relative;height:170px;margin:0;overflow:hidden;border-radius:16px;background:#e5eaf4}
+.ns-image-strip img{width:100%;height:100%;object-fit:cover;transition:transform .55s ease}
+.ns-image-strip figure:hover img{transform:scale(1.05)}
+.ns-image-strip figcaption{position:absolute;left:.8rem;bottom:.7rem;color:#fff;font-size:.74rem;font-weight:800;text-shadow:0 2px 9px rgba(0,0,0,.5)}
+@keyframes ns-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media(max-width:850px){.ns-public-hero{grid-template-columns:1fr}.ns-public-photo{min-height:270px}.ns-floating-card{left:.7rem}.ns-public-title{font-size:2.5rem}.ns-image-strip{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){.ns-public-hero,.ns-floating-card,.ns-public-photo>img,.ns-feature-tile,.ns-image-strip img{animation:none!important;transition:none!important}}
+
 /* Keep Streamlit's host/developer toolbar out of the product interface. */
 div[data-testid="stToolbar"],div[data-testid="stDecoration"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
 /* Northstar 2.1 — coherent colour, accessible contrast and restrained motion */
@@ -749,7 +783,7 @@ def render_login():
         "Sign in to Northstar",
         "A secure, multi-school workspace for school leaders, teachers, families and learners.",
     )
-    st.caption("New to Northstar? Choose **School Registration** in the sidebar to create your institution's workspace.")
+    st.caption("New to Northstar? Choose **Register School** in the sidebar to create your institution's workspace.")
 
     left, right = st.columns([1.08, .92], gap="large")
     with left:
@@ -861,6 +895,67 @@ def render_login():
                             st.error("We could not process the request right now. Please try again shortly.")
         st.markdown('</div>', unsafe_allow_html=True)
     st.caption("Your password is sent to the school identity service over HTTPS and is not stored in the Streamlit session.")
+
+
+def public_landing_page():
+    """Public, school-focused introduction for institutions evaluating Northstar."""
+    st.markdown("""
+    <section class="ns-public-hero">
+      <div class="ns-public-copy">
+        <span class="ns-eyebrow">✦ THE SCHOOL OPERATING SYSTEM</span>
+        <div class="ns-public-title">Every part of your school.<br><span>Moving forward together.</span></div>
+        <p class="ns-public-lede">One connected platform for school leadership, teachers, families and learners. Bring admissions, academics, attendance, communication and school operations into one secure institutional workspace.</p>
+        <div class="ns-public-chips">
+          <span class="ns-public-chip">🏫 Multi-school ready</span>
+          <span class="ns-public-chip">🔐 Role-based access</span>
+          <span class="ns-public-chip">📚 Learning focused</span>
+        </div>
+      </div>
+      <div class="ns-public-photo">
+        <img src="https://images.unsplash.com/photo-1759643740737-9ba5a2e62332?auto=format&fit=crop&w=1500&q=85" alt="Welcoming school campus with outdoor learning and recreation spaces">
+        <div class="ns-photo-overlay"></div>
+        <div class="ns-floating-card"><b>One school. One connected view.</b><small>People · Learning · Operations</small></div>
+        <div class="ns-photo-caption"><b>Built around the life of a school</b><small>From the first enquiry to every learner's next achievement</small></div>
+      </div>
+    </section>
+    """, unsafe_allow_html=True)
+    st.markdown("")
+    cta_left, cta_right, spacer = st.columns([1.15, 1.15, 3.7])
+    with cta_left:
+        if st.button("＋  Register your school", type="primary", use_container_width=True, key="landing_register_school"):
+            set_active_page("Register School")
+            st.rerun()
+    with cta_right:
+        if st.button("Sign in to your school", use_container_width=True, key="landing_signin"):
+            set_active_page("Sign in")
+            st.rerun()
+    st.markdown("")
+    st.markdown('<div class="ns-section-heading">A better-connected school starts here.</div><div class="ns-section-sub">Replace disconnected processes with clear, coordinated workflows — while each institution keeps control of its own people and records.</div>', unsafe_allow_html=True)
+    feature_data = [
+        ("🎓", "Student lifecycle", "Admissions, enrolment, student profiles, attendance and progress in one joined-up journey."),
+        ("🧑‍🏫", "Teaching & learning", "Classes, timetables, assignments, assessments and report cards for everyday teaching."),
+        ("👨‍👩‍👧", "Family partnership", "A dedicated family experience for school updates, linked learners and published progress."),
+        ("📊", "Leadership insight", "Operational dashboards and reports that help school teams understand what needs attention."),
+    ]
+    feature_cols = st.columns(4, gap="medium")
+    for col, (symbol, title, description) in zip(feature_cols, feature_data):
+        with col:
+            st.markdown(f'<div class="ns-feature-tile"><span class="ns-feature-icon">{symbol}</span><b>{title}</b><p>{description}</p></div>', unsafe_allow_html=True)
+    st.markdown("")
+    st.markdown('<div class="ns-section-heading">Spaces that inspire learning.</div><div class="ns-section-sub">A school platform should feel connected to the real places where learning happens.</div>', unsafe_allow_html=True)
+    st.markdown("""
+    <div class="ns-image-strip">
+      <figure><img src="https://images.unsplash.com/photo-1741707596397-efaae09503b5?auto=format&fit=crop&w=1200&q=80" alt="Students studying in a beautiful university library"><figcaption>Spaces for curiosity and discovery</figcaption></figure>
+      <figure><img src="https://images.unsplash.com/photo-1769284008279-46e4c97959db?auto=format&fit=crop&w=1000&q=80" alt="Modern university campus architecture"><figcaption>Institutions built for the future</figcaption></figure>
+    </div>
+    <p style="font-size:.68rem;color:#8792a7;margin:.45rem 0 0">Photography: Unsplash contributors. Images are illustrative and do not represent a Northstar customer institution.</p>
+    """, unsafe_allow_html=True)
+    st.markdown("")
+    st.markdown('<div class="panel" style="background:linear-gradient(110deg,#202a57,#394c91 58%,#167f7a);border:0;color:white;padding:1.35rem 1.5rem"><div style="font-size:.68rem;font-weight:850;letter-spacing:.14em;color:#cbd4ff">YOUR INSTITUTION. YOUR WORKSPACE.</div><div style="font:800 1.45rem Manrope,sans-serif;color:white;margin:.35rem 0">Give your school one place to move forward.</div><div style="color:#e0e8ff;font-size:.84rem">Register your institution to begin a verified school-owner onboarding journey.</div></div>', unsafe_allow_html=True)
+    if st.button("Start school registration  →", type="primary", key="landing_bottom_register"):
+        set_active_page("Register School")
+        st.rerun()
+
 
 def overview_page():
     frame, live = students_frame()
@@ -3726,7 +3821,7 @@ def portal_overview_page(role):
         "guardian": ("Your family portal", "A clear place for school communication and community updates."),
         "student": ("Your learning space", "A focused home for school life, communication and learning."),
     }
-    title, subtitle = role_titles.get(role, ("Your Northstar workspace", "Welcome to your school community."))
+    title, subtitle = role_titles.get(role, ("Your Northstar workspace", "Your school's learning, communication and progress workspace."))
     if role == "student":
         student_learning_page()
         return
@@ -3773,7 +3868,7 @@ def portal_overview_page(role):
 
 def sidebar_navigation(available_pages):
     groups = [
-        ("Get started", ["Sign in", "School Registration"]),
+        ("Get started", ["Overview", "Register School", "Sign in"]),
         ("Home", ["Overview"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
         ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
@@ -3783,10 +3878,10 @@ def sidebar_navigation(available_pages):
     ]
     st.session_state.setdefault(
         "active_page",
-        "Sign in" if not st.session_state.api_token else "Overview",
+        "Overview" if not st.session_state.api_token else "Overview",
     )
     if st.session_state.active_page == "Sign in / Create school":
-        st.session_state.active_page = "Sign in"
+        st.session_state.active_page = "Overview"
     if st.session_state.active_page not in available_pages:
         st.session_state.active_page = "Overview"
     current = st.session_state.active_page
@@ -3797,7 +3892,7 @@ def sidebar_navigation(available_pages):
         st.markdown(f'<div class="sidebar-section">{group_name}</div>', unsafe_allow_html=True)
         for name in visible:
             module = next((item for item in MODULES if item[0] == name), None)
-            icon = module[1] if module else {"Sign in": "🔐", "School Registration": "🏫"}.get(name, "•")
+            icon = module[1] if module else {"Sign in": "🔐", "Register School": "🏫"}.get(name, "•")
             st.button(f"{icon}   {name}", key=f"northstar_nav_{name}", type="primary" if current == name else "secondary", use_container_width=True, on_click=set_active_page, args=(name,))
     return st.session_state.active_page
 
@@ -3807,12 +3902,12 @@ def main():
     available_pages = (
         role_workspace(role)
         if st.session_state.api_token
-        else ["Sign in", "School Registration"] + [item[0] for item in MODULES]
+        else ["Overview", "Register School", "Sign in"] + [item[0] for item in MODULES]
     )
     pages = {
         "Sign in": render_login,
-        "School Registration": render_school_registration,
-        "Overview": overview_page if role in {"owner", "admin", "visitor"} else lambda: portal_overview_page(role),
+        "Register School": render_school_registration,
+        "Overview": public_landing_page if role == "visitor" else (overview_page if role in {"owner", "admin"} else lambda: portal_overview_page(role)),
         "Admissions": admissions_page,
         "Students": students_page,
         "Parents & Guardians": lambda: people_page("Parents & Guardians"),
@@ -3854,7 +3949,7 @@ def main():
                 role = st.session_state.active_school.get("role", "visitor")
                 available_pages = role_workspace(role)
         else:
-            st.markdown('<div class="preview-banner"><span class="preview-dot"></span><span><b>Welcome to your school community</b><small>Explore the tools that bring learning, people and school life together.</small></span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="workspace-identity"><div class="identity-kicker">NORTHSTAR FOR SCHOOLS</div><div class="identity-name">One connected school</div><div class="identity-meta">People · Learning · Operations</div></div>', unsafe_allow_html=True)
             st.caption("Explore the school workspaces and see how each team can work together.")
         st.divider()
         current = sidebar_navigation(available_pages)
