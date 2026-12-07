@@ -61,6 +61,12 @@ class InstituteOperationsAPITests(APITestCase):
             "book": book.data["id"], "barcode": "COPY-001", "shelf_location": "SCI-A1",
         })
         self.assertEqual(copy.status_code, 201, copy.data)
+        verified = self.client.post(
+            BASE + f"library-copies/{copy.data['id']}/verify/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(verified.status_code, 200, verified.data)
+        self.assertEqual(verified.data["last_verified_on"], date.today().isoformat())
         loan = self.post("library-loans", {
             "copy": copy.data["id"], "student": str(self.student.pk),
             "due_on": (date.today() + timedelta(days=14)).isoformat(),
