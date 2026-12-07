@@ -563,6 +563,7 @@ class AccountActionToken(models.Model):
     staff_profile = models.ForeignKey("StaffProfile", null=True, blank=True, on_delete=models.CASCADE, related_name="account_action_tokens")
     school = models.ForeignKey(School, null=True, blank=True, on_delete=models.CASCADE, related_name="account_action_tokens")
     purpose = models.CharField(max_length=24, choices=Purpose.choices)
+    invited_role = models.CharField(max_length=20, blank=True)
     token_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()
     consumed_at = models.DateTimeField(null=True, blank=True)
