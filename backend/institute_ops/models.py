@@ -298,6 +298,7 @@ class InventoryMovement(DomainEntity):
     movement_type = models.CharField(max_length=12, choices=[("received", "Received"), ("issued", "Issued"), ("adjustment", "Adjustment")])
     quantity = models.DecimalField(max_digits=12, decimal_places=3)
     unit_cost = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    adjustment_direction = models.CharField(max_length=8, choices=[("increase", "Increase"), ("decrease", "Decrease")], default="increase")
     notes = models.CharField(max_length=500, blank=True)
 
     class Meta:
