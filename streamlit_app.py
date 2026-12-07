@@ -1047,6 +1047,17 @@ header[data-testid="stHeader"]{
   [data-testid="stSidebar"] *,[data-testid="stSidebar"] *::before,
   [data-testid="stSidebar"] *::after{transition:none!important;}
 }
+.ns-role-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1rem 0 1.3rem}
+.ns-role-card{min-height:205px}
+@media(max-width:560px){.ns-role-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.ns-role-card{min-height:155px}.ns-role-copy{left:.7rem;right:.7rem;bottom:.65rem}.ns-role-copy b{font-size:.8rem}.ns-role-copy span{font-size:.65rem}}
+/* Keep the interactive rail above the app header; visual layers must never cover controls. */
+[data-testid="stSidebar"]{z-index:1005!important;pointer-events:auto!important}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"],
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"],
+[data-testid="stSidebar"] .stButton,
+[data-testid="stSidebar"] .stButton>button{pointer-events:auto!important}
+[data-testid="stSidebar"] .stButton>button::before,
+[data-testid="stSidebar"] .stButton>button::after{pointer-events:none!important}
 </style>
 """, unsafe_allow_html=True)
 
@@ -4895,11 +4906,10 @@ def main():
             st.markdown('<div class="workspace-identity"><div class="identity-kicker">NORTHSTAR FOR SCHOOLS</div><div class="identity-name">One connected school</div><div class="identity-meta">People · Learning · Operations</div></div>', unsafe_allow_html=True)
             st.caption("Explore the school workspaces and see how each team can work together.")
         st.divider()
-        current = sidebar_navigation(available_pages)
-        st.divider()
+        # Keep account actions above the long workspace list so they are easy to find.
         if st.session_state.api_token:
             st.markdown('<div class="sidebar-section">Account</div>', unsafe_allow_html=True)
-            if st.button("Sign out securely", key="northstar_signout", use_container_width=True):
+            if st.button("↪  Sign out securely", key="northstar_signout", use_container_width=True):
                 signout_error = None
                 try:
                     api_request("POST", "/api/logout/")
@@ -4913,8 +4923,7 @@ def main():
                 if signout_error:
                     st.session_state["signout_warning"] = "You have been signed out of this browser, but server-side token revocation could not be confirmed."
                 st.rerun()
-        else:
-            st.caption("Explore the school workspaces and see how each team can work together.")
+        current = sidebar_navigation(available_pages)
 
     if st.session_state.api_token:
         role = st.session_state.active_school.get("role", role)
