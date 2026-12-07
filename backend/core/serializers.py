@@ -108,6 +108,9 @@ class StaffProfileSerializer(SchoolOwnedSerializer):
         campus = attrs.get("campus", self.instance.campus if self.instance else None)
         if campus is not None and not campus.is_active:
             raise serializers.ValidationError({"campus": "Choose an active campus."})
+        department = attrs.get("department_record", self.instance.department_record if self.instance else None)
+        if department is not None and not department.is_active:
+            raise serializers.ValidationError({"department_record": "Choose an active department."})
         return attrs
 
 
