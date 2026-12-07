@@ -2767,9 +2767,7 @@ def finance_page():
                 if record:
                     try:
                         api_request("POST", "/api/fee-payments/", json={"invoice": str(selected_invoice["id"]), "amount": f"{paid_amount:.2f}", "paid_on": paid_on.isoformat(), "method": method, "reference": reference.strip()})
-                        status_value = "paid" if paid_amount >= remaining else "part_paid"
-                        api_request("PATCH", f'/api/fee-invoices/{selected_invoice["id"]}/', json={"status": status_value})
-                        st.success("Payment receipt recorded. The invoice status has been updated.")
+                        st.success("Payment receipt recorded. The invoice balance and status were updated atomically.")
                         st.rerun()
                     except requests.HTTPError as exc:
                         st.error(f"Payment could not be recorded. Please verify the invoice and receipt details. ({exc.response.status_code})")
