@@ -1072,6 +1072,66 @@ header[data-testid="stHeader"]{
  [data-testid="stSidebarCollapseButton"]{transition:none!important}
 }
 
+
+/* Northstar sidebar visibility recovery.
+   Keep campus photography beneath a dark, readable navigation surface. */
+[data-testid="stSidebar"],
+[data-testid="stSidebar"] > div:first-child {
+  background-color: #172440 !important;
+  background-image:
+    linear-gradient(180deg, rgba(18,32,62,.94) 0%, rgba(25,43,79,.92) 52%, rgba(18,39,66,.95) 100%),
+    url("https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1000&q=82") !important;
+  background-size: cover !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  color: #f3f6ff !important;
+}
+[data-testid="stSidebar"] *,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stSidebar"] label,
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+  color: #edf2ff !important;
+  opacity: 1 !important;
+}
+[data-testid="stSidebar"] .sidebar-brand { color: #fff !important; }
+[data-testid="stSidebar"] .sidebar-sub,
+[data-testid="stSidebar"] .sidebar-section { color: #b8c7e4 !important; }
+[data-testid="stSidebar"] .stButton > button[kind="secondary"] {
+  color: #edf2ff !important;
+  background: rgba(255,255,255,.075) !important;
+  border: 1px solid rgba(226,235,255,.15) !important;
+}
+[data-testid="stSidebar"] .stButton > button[kind="secondary"]:hover {
+  color: #fff !important;
+  background: rgba(255,255,255,.16) !important;
+  border-color: rgba(226,235,255,.34) !important;
+}
+[data-testid="stSidebar"] .stButton > button[kind="primary"] {
+  color: #fff !important;
+  background: linear-gradient(105deg,#536fe9,#805fdf 58%,#118d91) !important;
+  border: 1px solid rgba(255,255,255,.25) !important;
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input {
+  color: #1d2b45 !important;
+  -webkit-text-fill-color: #1d2b45 !important;
+  background: #f5f7fc !important;
+  border: 1px solid #d8e0ef !important;
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder {
+  color: #71809a !important;
+  -webkit-text-fill-color: #71809a !important;
+  opacity: 1 !important;
+}
+[data-testid="stSidebar"] hr { border-color: rgba(220,231,255,.2) !important; }
+@media (max-width: 800px) {
+  [data-testid="stSidebar"] { width: min(88vw, 340px) !important; min-width: min(88vw, 340px) !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="stSidebar"] *, [data-testid="stSidebar"] *::before,
+  [data-testid="stSidebar"] *::after { transition: none !important; }
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -4599,67 +4659,6 @@ def sidebar_navigation(available_pages):
                     f'margin-right:9px;vertical-align:middle;border-radius:8px;'
                     f'background-image:url("{thumb_url}");background-size:cover;background-position:center;'
                     f'box-shadow:0 2px 7px rgba(0,0,0,.16);}}
-/* Northstar sidebar visibility recovery.
-   The campus-photo layer must sit beneath a dark readable overlay: the
-   previous white photo wash combined with white navigation text made the
-   navigation effectively disappear on some deployments. */
-[data-testid="stSidebar"],
-[data-testid="stSidebar"] > div:first-child {
-  background-color: #172440 !important;
-  background-image:
-    linear-gradient(180deg, rgba(18, 32, 62, .94) 0%, rgba(25, 43, 79, .92) 52%, rgba(18, 39, 66, .95) 100%),
-    url("https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1000&q=82") !important;
-  background-size: cover !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-  color: #f3f6ff !important;
-}
-[data-testid="stSidebar"] *,
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
-[data-testid="stSidebar"] label,
-[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
-  color: #edf2ff !important;
-  opacity: 1 !important;
-}
-[data-testid="stSidebar"] .sidebar-brand { color: #ffffff !important; }
-[data-testid="stSidebar"] .sidebar-sub,
-[data-testid="stSidebar"] .sidebar-section { color: #b8c7e4 !important; }
-[data-testid="stSidebar"] .stButton > button[kind="secondary"] {
-  color: #edf2ff !important;
-  background: rgba(255,255,255,.075) !important;
-  border: 1px solid rgba(226,235,255,.15) !important;
-}
-[data-testid="stSidebar"] .stButton > button[kind="secondary"]:hover {
-  color: #ffffff !important;
-  background: rgba(255,255,255,.16) !important;
-  border-color: rgba(226,235,255,.34) !important;
-}
-[data-testid="stSidebar"] .stButton > button[kind="primary"] {
-  color: #ffffff !important;
-  background: linear-gradient(105deg,#536fe9,#805fdf 58%,#118d91) !important;
-  border: 1px solid rgba(255,255,255,.25) !important;
-}
-[data-testid="stSidebar"] [data-testid="stTextInput"] input {
-  color: #1d2b45 !important;
-  -webkit-text-fill-color: #1d2b45 !important;
-  background: #f5f7fc !important;
-  border: 1px solid #d8e0ef !important;
-}
-[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder {
-  color: #71809a !important;
-  -webkit-text-fill-color: #71809a !important;
-  opacity: 1 !important;
-}
-[data-testid="stSidebar"] hr { border-color: rgba(220,231,255,.2) !important; }
-@media (max-width: 800px) {
-  [data-testid="stSidebar"] { width: min(88vw, 340px) !important; min-width: min(88vw, 340px) !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-testid="stSidebar"] *, [data-testid="stSidebar"] *::before,
-  [data-testid="stSidebar"] *::after { transition: none !important; }
-}
-
 </style>',
                     unsafe_allow_html=True,
                 )
