@@ -849,6 +849,38 @@ class PurchaseOrderViewSet(DomainViewSet):
             }, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["post"])
+    def expire(self, request, pk=None):
+        with transaction.atomic():
+            reservation = self.get_object()
+            reservation = domain.LibraryReservation.objects.select_for_update().get(pk=reservation.pk)
+            if reservation.status not in {"pending", "ready"}:
+                raise ValidationError("Only a pending or ready reservation can expire.")
+            if reservation.expires_on is None or reservation.expires_on >= timezone.localdate():
+                raise ValidationError("This reservation has not reached its expiry date.")
+            domain.LibraryBook.objects.select_for_update().get(pk=reservation.book_id)
+            copy = None
+            if reservation.copy_id:
+                copy = domain.LibraryCopy.objects.select_for_update().get(pk=reservation.copy_id)
+            reservation.status = "expired"
+            reservation.copy = None
+            reservation.save(update_fields=["status", "copy", "updated_at"])
+            if copy:
+                next_reservation = domain.LibraryReservation.objects.select_for_update().filter(
+                    school=reservation.school, book_id=reservation.book_id, status="pending"
+                ).order_by("requested_on", "created_at", "pk").first()
+                if next_reservation:
+                    next_reservation.copy = copy
+                    next_reservation.status = "ready"
+                    next_reservation.save(update_fields=["copy", "status", "updated_at"])
+                    copy.status = "reserved"
+                    self.audit(next_reservation, "library_reservation_copy_allocated", {"copy": str(copy.pk)})
+                else:
+                    copy.status = "available"
+                copy.save(update_fields=["status", "updated_at"])
+            self.audit(reservation, "library_reservation_expired")
+        return Response(self.get_serializer(reservation).data)
+
+    @action(detail=True, methods=["post"])
     def issue(self, request, pk=None):
         order = self.get_object()
         if order.status != "draft" or not order.lines.exists():
