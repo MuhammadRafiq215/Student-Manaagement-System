@@ -311,12 +311,12 @@ class SchoolAnnouncementViewSet(SchoolScopedViewSet):
     queryset = SchoolAnnouncement.objects.select_related("created_by", "published_by").all()
     serializer_class = SchoolAnnouncementSerializer
     read_roles = {
-        SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL,
         SchoolMembership.Role.TEACHER, SchoolMembership.Role.STUDENT,
         SchoolMembership.Role.GUARDIAN,
     }
     write_roles = {
-        SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL,
         SchoolMembership.Role.TEACHER,
     }
 
@@ -669,7 +669,7 @@ class GuardianPortalAPIView(APIView):
 class CampusViewSet(SchoolScopedViewSet):
     queryset = Campus.objects.all()
     serializer_class = CampusSerializer
-    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL, SchoolMembership.Role.TEACHER}
 
     def get_queryset(self):
         queryset = super().get_queryset().filter(is_active=True)
@@ -791,6 +791,7 @@ class BulkAttendanceAPIView(APIView):
     write_roles = {
         SchoolMembership.Role.OWNER,
         SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.PRINCIPAL,
         SchoolMembership.Role.TEACHER,
     }
 
@@ -946,7 +947,7 @@ class BulkAttendanceAPIView(APIView):
 class AttendanceRecordViewSet(SchoolScopedViewSet):
     queryset = AttendanceRecord.objects.select_related("student", "school_class").all()
     serializer_class = AttendanceRecordSerializer
-    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL, SchoolMembership.Role.TEACHER}
 
 
 class AssessmentViewSet(SchoolScopedViewSet):
@@ -1327,8 +1328,8 @@ def _grade_for_percentage(scale, percentage):
 
 class AcademicPeriodAPIView(APIView):
     permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
-    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
-    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL, SchoolMembership.Role.TEACHER}
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL}
 
     def get(self, request):
         school_id = request.headers.get("X-School-ID")
