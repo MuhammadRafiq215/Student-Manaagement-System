@@ -24,5 +24,6 @@ urlpatterns = [
     path("api/assignments/<uuid:assignment_id>/", AssignmentDetailAPIView.as_view(), name="assignment-detail"),
     path("api/assignments/<uuid:assignment_id>/submissions/", AssignmentSubmissionAPIView.as_view(), name="assignment-submissions"),
     path("api/assignments/<uuid:assignment_id>/submissions/<uuid:submission_id>/grade/", AssignmentGradeAPIView.as_view(), name="assignment-grade"),
+    path("api/institute-operations/", include("institute_ops.urls")),
     path("api/", include("core.urls")),
 ]

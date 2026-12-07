@@ -1,0 +1,329 @@
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from rest_framework.test import APITestCase
+
+from core.models import AuditEvent, Campus, School, SchoolMembership, StaffProfile, Student
+from institute_ops.models import (
+    FacilitySpace, InventoryItem, InventoryMovement, LeaveRequest,
+    LibraryBook, LibraryCopy, LibraryLoan, MaintenanceWorkOrder,
+    PayrollRun, Payslip, PurchaseOrder, PurchaseOrderLine, PurchaseRequest,
+    Supplier, TransportAllocation, TransportRoute, TransportVehicle,
+    VisitorProfile, VisitorVisit,
+)
+
+User = get_user_model()
+BASE = "/api/institute-operations/"
+
+
+class InstituteOperationsAPITests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="ops-owner", password="test-password-123")
+        self.approver = User.objects.create_user(username="ops-approver", password="test-password-123")
+        self.teacher = User.objects.create_user(username="ops-teacher", password="test-password-123")
+        self.school = School.objects.create(name="Operations Academy", slug="operations-academy")
+        self.other_school = School.objects.create(name="Other Academy", slug="other-academy")
+        self.campus = Campus.objects.create(
+            school=self.school, name="Central Campus", code="CENTRAL", is_main=True
+        )
+        SchoolMembership.objects.create(
+            user=self.owner, school=self.school, role="owner", campus=self.campus
+        )
+        SchoolMembership.objects.create(
+            user=self.approver, school=self.school, role="admin", campus=self.campus
+        )
+        SchoolMembership.objects.create(
+            user=self.teacher, school=self.school, role="teacher", campus=self.campus
+        )
+        self.student = Student.objects.create(
+            school=self.school, admission_number="OPS-001",
+            first_name="Amina", last_name="Example",
+        )
+        self.staff = StaffProfile.objects.create(
+            school=self.school, employee_number="EMP-OPS-001",
+            full_name="Example Staff Member", job_title="Operations Officer",
+            campus=self.campus,
+        )
+        self.headers = {"HTTP_X_SCHOOL_ID": str(self.school.pk)}
+        self.client.force_authenticate(user=self.owner)
+
+    def post(self, endpoint, data, **headers):
+        return self.client.post(BASE + endpoint + "/", data, format="json", **(headers or self.headers))
+
+    def test_library_catalogue_copy_issue_and_return_lifecycle(self):
+        book = self.post("library-books", {
+            "reference": "BOOK-001", "title": "Practical Biology", "author": "A. Author",
+        })
+        self.assertEqual(book.status_code, 201, book.data)
+        copy = self.post("library-copies", {
+            "book": book.data["id"], "barcode": "COPY-001", "shelf_location": "SCI-A1",
+        })
+        self.assertEqual(copy.status_code, 201, copy.data)
+        loan = self.post("library-loans", {
+            "copy": copy.data["id"], "student": str(self.student.pk),
+            "due_on": (date.today() + timedelta(days=14)).isoformat(),
+        })
+        self.assertEqual(loan.status_code, 201, loan.data)
+        unavailable = self.post("library-loans", {
+            "copy": copy.data["id"], "student": str(self.student.pk),
+            "due_on": (date.today() + timedelta(days=14)).isoformat(),
+        })
+        self.assertEqual(unavailable.status_code, 400)
+        returned = self.client.post(
+            BASE + f"library-loans/{loan.data['id']}/return/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(returned.status_code, 200, returned.data)
+        from .models import LibraryCopy
+        copy_record = LibraryCopy.objects.get(pk=copy.data["id"])
+        self.assertEqual(copy_record.status, "available")
+        self.assertEqual(returned.data["status"], "returned")
+
+    def test_transport_route_capacity_and_duplicate_student_protection(self):
+        vehicle = self.post("transport-vehicles", {
+            "registration": "BUS-OPS-01", "capacity": 1, "vehicle_type": "bus",
+        })
+        self.assertEqual(vehicle.status_code, 201, vehicle.data)
+        route = self.post("transport-routes", {
+            "name": "North Route", "code": "NORTH-01", "vehicle": vehicle.data["id"],
+        })
+        self.assertEqual(route.status_code, 201, route.data)
+        allocation = self.post("transport-allocations", {
+            "route": route.data["id"], "student": str(self.student.pk),
+            "starts_on": date.today().isoformat(),
+        })
+        self.assertEqual(allocation.status_code, 201, allocation.data)
+        second_student = Student.objects.create(
+            school=self.school, admission_number="OPS-002",
+            first_name="Bilal", last_name="Example",
+        )
+        full = self.post("transport-allocations", {
+            "route": route.data["id"], "student": str(second_student.pk),
+            "starts_on": date.today().isoformat(),
+        })
+        self.assertEqual(full.status_code, 400)
+
+    def test_leave_requests_require_a_valid_review_transition(self):
+        leave = self.post("leave-requests", {
+            "staff": str(self.staff.pk), "leave_type": "annual",
+            "starts_on": date.today().isoformat(),
+            "ends_on": (date.today() + timedelta(days=2)).isoformat(),
+            "reason": "Personal leave",
+        })
+        self.assertEqual(leave.status_code, 201, leave.data)
+        reviewed = self.client.post(
+            BASE + f"leave-requests/{leave.data['id']}/review/",
+            {"decision": "approved", "note": "Approved by administration."},
+            format="json", **self.headers,
+        )
+        self.assertEqual(reviewed.status_code, 200, reviewed.data)
+        self.assertEqual(reviewed.data["status"], "approved")
+        repeated = self.client.post(
+            BASE + f"leave-requests/{leave.data['id']}/review/",
+            {"decision": "rejected"}, format="json", **self.headers,
+        )
+        self.assertEqual(repeated.status_code, 400)
+
+    def test_payroll_requires_independent_approval_and_calculates_net_pay(self):
+        run = self.post("payroll-runs", {
+            "reference": "PAY-2026-12",
+            "period_starts_on": "2026-12-01",
+            "period_ends_on": "2026-12-31",
+        })
+        self.assertEqual(run.status_code, 201, run.data)
+        payslip = self.post("payslips", {
+            "payroll_run": run.data["id"], "staff": str(self.staff.pk),
+            "base_pay": "100000.00", "allowances": "15000.00", "deductions": "5000.00",
+        })
+        self.assertEqual(payslip.status_code, 201, payslip.data)
+        self.assertEqual(payslip.data["net_pay"], "110000.00")
+        submit = self.client.post(
+            BASE + f"payroll-runs/{run.data['id']}/transition/",
+            {"action": "submit"}, format="json", **self.headers,
+        )
+        self.assertEqual(submit.status_code, 200)
+        self.client.force_authenticate(user=self.owner)
+        same_person = self.client.post(
+            BASE + f"payroll-runs/{run.data['id']}/transition/",
+            {"action": "approve"}, format="json", **self.headers,
+        )
+        self.assertEqual(same_person.status_code, 400)
+        self.client.force_authenticate(user=self.approver)
+        approve = self.client.post(
+            BASE + f"payroll-runs/{run.data['id']}/transition/",
+            {"action": "approve"}, format="json", **self.headers,
+        )
+        self.assertEqual(approve.status_code, 200, approve.data)
+        paid = self.client.post(
+            BASE + f"payroll-runs/{run.data['id']}/transition/",
+            {"action": "mark_paid"}, format="json", **self.headers,
+        )
+        self.assertEqual(paid.status_code, 200, paid.data)
+        self.assertEqual(paid.data["status"], "paid")
+
+    def test_facilities_work_order_has_a_controlled_lifecycle(self):
+        space = self.post("facility-spaces", {
+            "code": "SCI-LAB-1", "name": "Science Laboratory", "capacity": 30,
+        })
+        self.assertEqual(space.status_code, 201, space.data)
+        order = self.post("maintenance-work-orders", {
+            "reference": "WO-001", "space": space.data["id"],
+            "title": "Repair laboratory sink", "priority": "high",
+        })
+        self.assertEqual(order.status_code, 201, order.data)
+        progress = self.client.post(
+            BASE + f"maintenance-work-orders/{order.data['id']}/transition/",
+            {"status": "in_progress"}, format="json", **self.headers,
+        )
+        self.assertEqual(progress.status_code, 200, progress.data)
+        complete = self.client.post(
+            BASE + f"maintenance-work-orders/{order.data['id']}/transition/",
+            {"status": "completed"}, format="json", **self.headers,
+        )
+        self.assertEqual(complete.status_code, 200, complete.data)
+        self.assertIsNotNone(complete.data["completed_at"])
+
+    def test_inventory_ledger_prevents_stock_from_becoming_negative(self):
+        item = self.post("inventory-items", {
+            "sku": "STATIONERY-001", "name": "Exercise books", "unit": "pack",
+            "reorder_level": "10.000",
+        })
+        self.assertEqual(item.status_code, 201, item.data)
+        receipt = self.post("inventory-movements", {
+            "item": item.data["id"], "movement_type": "received",
+            "quantity": "12.000", "unit_cost": "250.00",
+        })
+        self.assertEqual(receipt.status_code, 201, receipt.data)
+        excessive_issue = self.post("inventory-movements", {
+            "item": item.data["id"], "movement_type": "issued",
+            "quantity": "13.000",
+        })
+        self.assertEqual(excessive_issue.status_code, 400)
+        issue = self.post("inventory-movements", {
+            "item": item.data["id"], "movement_type": "issued",
+            "quantity": "5.000",
+        })
+        self.assertEqual(issue.status_code, 201, issue.data)
+        adjustment = self.post("inventory-movements", {
+            "item": item.data["id"], "movement_type": "adjustment",
+            "adjustment_direction": "decrease", "quantity": "8.000",
+        })
+        self.assertEqual(adjustment.status_code, 400)
+
+    def test_procurement_approval_order_and_receipt_feed_inventory(self):
+        item = self.post("inventory-items", {
+            "sku": "LAB-GLASS-01", "name": "Beakers", "unit": "each",
+        })
+        supplier = self.post("suppliers", {
+            "code": "SUP-001", "name": "Example Education Supplies",
+        })
+        request = self.post("purchase-requests", {
+            "reference": "PR-001", "requested_by": str(self.staff.pk),
+            "title": "Laboratory beakers", "justification": "Replace damaged stock.",
+        })
+        self.assertEqual(request.status_code, 201, request.data)
+        submitted = self.client.post(
+            BASE + f"purchase-requests/{request.data['id']}/submit/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(submitted.status_code, 200)
+        approved = self.client.post(
+            BASE + f"purchase-requests/{request.data['id']}/review/",
+            {"decision": "approved"}, format="json", **self.headers,
+        )
+        self.assertEqual(approved.status_code, 200, approved.data)
+        order = self.post("purchase-orders", {
+            "reference": "PO-001", "supplier": supplier.data["id"],
+            "purchase_request": request.data["id"],
+        })
+        self.assertEqual(order.status_code, 201, order.data)
+        line = self.post("purchase-order-lines", {
+            "purchase_order": order.data["id"], "item": item.data["id"],
+            "description": "Beakers", "quantity": "10.000", "unit_price": "120.00",
+        })
+        self.assertEqual(line.status_code, 201, line.data)
+        issued = self.client.post(
+            BASE + f"purchase-orders/{order.data['id']}/issue/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(issued.status_code, 200, issued.data)
+        self.assertEqual(issued.data["subtotal"], "1200.00")
+        receipt = self.post("goods-receipts", {
+            "reference": "GR-001", "purchase_order": order.data["id"],
+        })
+        self.assertEqual(receipt.status_code, 201, receipt.data)
+        received = self.post("goods-receipt-lines", {
+            "receipt": receipt.data["id"], "purchase_order_line": line.data["id"],
+            "quantity_received": "6.000",
+        })
+        self.assertEqual(received.status_code, 201, received.data)
+        from .models import PurchaseOrder
+        order_record = PurchaseOrder.objects.get(pk=order.data["id"])
+        self.assertEqual(order_record.status, "partially_received")
+        self.assertEqual(InventoryMovement.objects.filter(item_id=item.data["id"], movement_type="received").count(), 1)
+
+    def test_visitor_check_in_and_check_out_are_explicit_actions(self):
+        visitor = self.post("visitor-profiles", {
+            "full_name": "Example Visitor", "organisation": "Community Partner",
+        })
+        self.assertEqual(visitor.status_code, 201, visitor.data)
+        visit = self.post("visitor-visits", {
+            "visitor": visitor.data["id"], "host": str(self.staff.pk),
+            "purpose": "Parent meeting",
+        })
+        self.assertEqual(visit.status_code, 201, visit.data)
+        checked_in = self.client.post(
+            BASE + f"visitor-visits/{visit.data['id']}/check_in/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(checked_in.status_code, 200, checked_in.data)
+        checked_out = self.client.post(
+            BASE + f"visitor-visits/{visit.data['id']}/check_out/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(checked_out.status_code, 200, checked_out.data)
+        self.assertEqual(checked_out.data["status"], "checked_out")
+
+    def test_operational_records_are_tenant_scoped_and_role_protected(self):
+        self.client.force_authenticate(user=self.teacher)
+        denied = self.client.get(BASE + "library-books/", **self.headers)
+        self.assertEqual(denied.status_code, 403)
+        self.client.force_authenticate(user=self.owner)
+        wrong_school = self.client.get(
+            BASE + "library-books/",
+            HTTP_X_SCHOOL_ID=str(self.other_school.pk),
+        )
+        self.assertEqual(wrong_school.status_code, 403)
+
+    def test_cross_school_student_cannot_be_linked_to_transport_allocation(self):
+        other_student = Student.objects.create(
+            school=self.other_school, admission_number="OTHER-001",
+            first_name="Other", last_name="Student",
+        )
+        vehicle = self.post("transport-vehicles", {
+            "registration": "BUS-OPS-02", "capacity": 10,
+        })
+        route = self.post("transport-routes", {
+            "name": "Local route", "code": "LOCAL-02", "vehicle": vehicle.data["id"],
+        })
+        response = self.post("transport-allocations", {
+            "route": route.data["id"], "student": str(other_student.pk),
+            "starts_on": date.today().isoformat(),
+        })
+        self.assertEqual(response.status_code, 400)
+
+    def test_every_state_change_creates_a_school_audit_event(self):
+        visitor = self.post("visitor-profiles", {"full_name": "Audit Visitor"})
+        visit = self.post("visitor-visits", {
+            "visitor": visitor.data["id"], "purpose": "Audit test",
+        })
+        self.client.post(
+            BASE + f"visitor-visits/{visit.data['id']}/check_in/",
+            {}, format="json", **self.headers,
+        )
+        self.assertTrue(AuditEvent.objects.filter(
+            school=self.school, actor=self.owner,
+            action="institute_ops_visitor_checked_in",
+            object_id=visit.data["id"],
+        ).exists())
