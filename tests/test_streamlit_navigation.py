@@ -161,6 +161,7 @@ class SidebarConfigurationTests(unittest.TestCase):
         school = {"id": "school-1", "name": "Example School", "role": "owner"}
         app.session_state["active_school"] = school
         app.session_state["api_schools"] = [school]
+        app.session_state["active_page"] = "Library"
         app.run()
 
         keys = [button.key for button in app.sidebar.button]
