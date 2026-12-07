@@ -54,10 +54,14 @@ class DeploymentConfigTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("CACHE_URL must use redis:// or rediss://", result.stdout)
 
-    def test_short_django_secret_is_still_rejected(self):
-        result = self.run_checker(DJANGO_SECRET_KEY="too-short")
+    def test_render_generated_256_bit_secret_length_is_accepted(self):
+        result = self.run_checker(DJANGO_SECRET_KEY="A" * 44)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_secret_shorter_than_render_generated_value_is_rejected(self):
+        result = self.run_checker(DJANGO_SECRET_KEY="A" * 43)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("DJANGO_SECRET_KEY must contain at least 50 characters", result.stdout)
+        self.assertIn("DJANGO_SECRET_KEY must contain at least 44 characters", result.stdout)
 
 
 if __name__ == "__main__":
