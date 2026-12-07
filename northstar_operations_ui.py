@@ -88,6 +88,7 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
             rows.append(_row(copy, "copy", copy.get("barcode"), f'{book.get("title", "Library copy")} · {copy.get("barcode", "")}', copy.get("status"), {
                 "book_reference": book.get("reference"), "barcode": copy.get("barcode"),
                 "shelf_location": copy.get("shelf_location"), "condition": copy.get("condition"),
+                "last_verified_on": copy.get("last_verified_on"),
             }))
         for loan in loans:
             copy = copy_map.get(str(loan.get("copy")), {})
@@ -696,7 +697,7 @@ def transition_workspace_record(module: str, record: dict, action: str, api_requ
         endpoint = f"library-loans/{record_id}/renew/"
     elif module == "library" and kind == "reservation" and action == "fulfil":
         endpoint = f"library-reservations/{record_id}/fulfil/"
-    elif module == "library" and kind == "copy" and action in {"send_to_repair", "mark_lost", "restore_available"}:
+    elif module == "library" and kind == "copy" and action in {"send_to_repair", "mark_lost", "restore_available", "verify"}:
         endpoint = f"library-copies/{record_id}/{action}/"
     elif module == "transport" and kind == "allocation":
         endpoint = f"transport-allocations/{record_id}/transition/"
