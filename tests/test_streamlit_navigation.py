@@ -151,6 +151,29 @@ class StreamlitSidebarIntegrationTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0, "\n".join(str(item) for item in app.exception))
 
 
+class LibraryWorkflowUiTests(unittest.TestCase):
+    def test_reservation_collection_and_cancellation_call_typed_api_actions(self):
+        from northstar_operations_ui import transition_workspace_record
+
+        calls = []
+
+        def fake_api_request(method, url, **kwargs):
+            calls.append((method, url, kwargs))
+            return {"ok": True}
+
+        record = {"id": "reservation-123", "record_type": "reservation"}
+        transition_workspace_record("library", record, "issue", fake_api_request)
+        transition_workspace_record("library", record, "cancel", fake_api_request)
+
+        self.assertEqual(
+            calls,
+            [
+                ("POST", "http://localhost:8000/api/institute-operations/library-reservations/reservation-123/issue/", {"json": {}}),
+                ("POST", "http://localhost:8000/api/institute-operations/library-reservations/reservation-123/cancel/", {"json": {}}),
+            ],
+        )
+
+
 class SidebarConfigurationTests(unittest.TestCase):
     def test_role_photography_uses_a_two_column_grid(self):
         source = APP_FILE.read_text(encoding="utf-8")
