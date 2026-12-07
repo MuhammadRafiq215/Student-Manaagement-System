@@ -626,8 +626,78 @@ def students_frame():
 
 
 def render_login():
-    heading("NORTHSTAR IDENTITY • ONE PLATFORM, EVERY SCHOOL", "Welcome to Northstar",
-            "A secure, multi-school workspace for school leaders, teachers, families and learners.")
+    heading(
+        "NORTHSTAR IDENTITY • ONE PLATFORM, EVERY SCHOOL",
+        "Welcome to Northstar",
+        "A secure, multi-school workspace for school leaders, teachers, families and learners.",
+    )
+
+    # School registration is deliberately placed before the sign-in area so it
+    # remains obvious on narrow mobile screens and is never hidden in a tab.
+    with st.container(border=True):
+        st.markdown("### 🏫 Register your school")
+        st.markdown("**Start your school's secure workspace.** The first verified account becomes its school owner.")
+        st.caption("For school owners and authorised institutional representatives.")
+        with st.form("northstar_signup_mobile_first"):
+            school_name = st.text_input("School or organisation name", placeholder="e.g. Northstar Academy")
+            new_username = st.text_input("Choose a username", placeholder="At least 3 characters")
+            email = st.text_input("Official email address", placeholder="you@school.edu")
+            new_password = st.text_input("Create a password", type="password")
+            confirm_password = st.text_input("Confirm password", type="password")
+            create = st.form_submit_button("Register school securely", type="primary", use_container_width=True)
+            if create:
+                if not API_BASE:
+                    st.error("School registration is not available yet because the Northstar identity service is not connected.")
+                elif not all([school_name.strip(), new_username.strip(), email.strip(), new_password]):
+                    st.error("Complete all fields to register your school.")
+                elif len(new_username.strip()) < 3:
+                    st.error("Choose a username with at least 3 characters.")
+                elif new_password != confirm_password:
+                    st.error("The passwords do not match.")
+                else:
+                    try:
+                        response = requests.post(
+                            f"{API_BASE}/api/signup/",
+                            json={
+                                "school_name": school_name.strip(),
+                                "username": new_username.strip(),
+                                "email": email.strip(),
+                                "password": new_password,
+                            },
+                            timeout=20,
+                        )
+                        if response.status_code == 400:
+                            errors = response.json()
+                            messages = [
+                                str(message)
+                                for value in errors.values()
+                                for message in (value if isinstance(value, list) else [value])
+                            ]
+                            st.error("Please review the registration details: " + " ".join(messages))
+                        elif response.status_code == 202:
+                            st.success(response.json().get(
+                                "detail",
+                                "Your school workspace is reserved. Check your email to verify the owner account.",
+                            ))
+                        else:
+                            response.raise_for_status()
+                            registration = response.json()
+                            token = registration.get("token")
+                            schools = registration.get("schools", [])
+                            if not token or not schools:
+                                st.error("Your registration was received. Verify your email, then sign in to continue.")
+                            else:
+                                st.session_state.api_token = token
+                                st.session_state.api_user = registration.get("username", new_username.strip())
+                                st.session_state.api_schools = schools
+                                st.session_state.active_school = schools[0]
+                                st.success("Your school workspace is ready. Let's configure its academic year.")
+                                st.rerun()
+                    except requests.RequestException:
+                        st.error("We could not complete registration. Check the school's email service configuration and try again.")
+                    except (KeyError, ValueError):
+                        st.error("The registration service returned an unexpected response.")
+
     left, right = st.columns([1.08, .92], gap="large")
     with left:
         st.markdown("""
@@ -642,21 +712,23 @@ def render_login():
           </div>
         </div>
         """, unsafe_allow_html=True)
-        st.markdown("")
         st.markdown("#### Designed for the whole school")
         feature_cols = st.columns(2)
         features = [
-            ("01 · School leadership","A clear command centre for day-to-day decisions."),
-            ("02 · Teachers","Classes, attendance, timetables and assessments."),
-            ("03 · Families","Connected guardian accounts and learner updates."),
-            ("04 · Learners","A consistent academic and school-life experience."),
+            ("01 · School leadership", "A clear command centre for day-to-day decisions."),
+            ("02 · Teachers", "Classes, attendance, timetables and assessments."),
+            ("03 · Families", "Connected guardian accounts and learner updates."),
+            ("04 · Learners", "A consistent academic and school-life experience."),
         ]
         for i, (title, desc) in enumerate(features):
             with feature_cols[i % 2]:
-                st.markdown(f'<div class="panel" style="min-height:112px;margin-bottom:10px"><b>{title}</b><div class="small-muted" style="margin-top:7px">{desc}</div></div>', unsafe_allow_html=True)
+                st.markdown(
+                    f'<div class="panel" style="min-height:112px;margin-bottom:10px"><b>{title}</b><div class="small-muted" style="margin-top:7px">{desc}</div></div>',
+                    unsafe_allow_html=True,
+                )
     with right:
         st.markdown('<div class="panel" style="padding:1.25rem">', unsafe_allow_html=True)
-        sign_in_tab, sign_up_tab, forgot_tab = st.tabs(["Sign in", "Create a school", "Forgot password"])
+        sign_in_tab, forgot_tab = st.tabs(["Sign in", "Account help"])
         with sign_in_tab:
             st.markdown("### Sign in to your workspace")
             with st.form("northstar_login"):
@@ -665,16 +737,24 @@ def render_login():
                 submit = st.form_submit_button("Sign in securely", type="primary", use_container_width=True)
                 if submit:
                     if not API_BASE:
-                        st.error("Account access is not online yet. Explore the public product preview while the school service is being deployed.")
+                        st.error("Account access is not online yet. The school identity service must be deployed and connected.")
                     elif not username.strip() or not password:
                         st.error("Enter both your username and password.")
                     else:
                         try:
-                            response = requests.post(f"{API_BASE}/api/token/", json={"username": username.strip(), "password": password}, timeout=15)
+                            response = requests.post(
+                                f"{API_BASE}/api/token/",
+                                json={"username": username.strip(), "password": password},
+                                timeout=15,
+                            )
                             response.raise_for_status()
                             st.session_state.api_token = response.json()["token"]
                             st.session_state.api_user = username.strip()
-                            schools_response = requests.get(f"{API_BASE}/api/schools/", headers={"Authorization": f"Token {st.session_state.api_token}"}, timeout=15)
+                            schools_response = requests.get(
+                                f"{API_BASE}/api/schools/",
+                                headers={"Authorization": f"Token {st.session_state.api_token}"},
+                                timeout=15,
+                            )
                             schools_response.raise_for_status()
                             st.session_state.api_schools = schools_response.json()
                             if not st.session_state.api_schools:
@@ -688,55 +768,9 @@ def render_login():
                             st.error("We could not sign you in. Check your details or try again shortly.")
                         except (KeyError, ValueError):
                             st.error("The account service returned an unexpected response.")
-        with sign_up_tab:
-            st.markdown("### Create your school workspace")
-            st.caption("Register your school and become its first workspace owner.")
-            with st.form("northstar_signup"):
-                school_name = st.text_input("School or organisation name", placeholder="e.g. Northstar Academy")
-                new_username = st.text_input("Choose a username", placeholder="At least 3 characters")
-                email = st.text_input("Email address", placeholder="you@school.edu")
-                new_password = st.text_input("Create a password", type="password")
-                confirm_password = st.text_input("Confirm password", type="password")
-                create = st.form_submit_button("Create school workspace", type="primary", use_container_width=True)
-                if create:
-                    if not API_BASE:
-                        st.error("New account registration will be available when the school service is online. Explore the public preview meanwhile.")
-                    elif not all([school_name.strip(), new_username.strip(), email.strip(), new_password]):
-                        st.error("Complete all fields to create your workspace.")
-                    elif len(new_username.strip()) < 3:
-                        st.error("Choose a username with at least 3 characters.")
-                    elif new_password != confirm_password:
-                        st.error("The passwords do not match.")
-                    else:
-                        try:
-                            response = requests.post(f"{API_BASE}/api/signup/", json={"school_name": school_name.strip(), "username": new_username.strip(), "email": email.strip(), "password": new_password}, timeout=20)
-                            if response.status_code == 400:
-                                errors = response.json()
-                                messages = [str(message) for value in errors.values() for message in (value if isinstance(value, list) else [value])]
-                                st.error("Please review the registration details: " + " ".join(messages))
-                            elif response.status_code == 202:
-                                st.success(response.json().get("detail", "Check your email to verify your address and activate the school-owner account."))
-                            else:
-                                response.raise_for_status()
-                                registration = response.json()
-                                token = registration.get("token")
-                                schools = registration.get("schools", [])
-                                if not token or not schools:
-                                    st.error("The registration service did not return a usable school workspace. Please try signing in.")
-                                else:
-                                    st.session_state.api_token = token
-                                    st.session_state.api_user = registration.get("username", new_username.strip())
-                                    st.session_state.api_schools = schools
-                                    st.session_state.active_school = schools[0]
-                                    st.success("Your school workspace has been created. Let's configure its academic year and first classes.")
-                                    st.rerun()
-                        except requests.RequestException:
-                            st.error("We could not complete registration. Check that email delivery is configured for this school service, then try again.")
-                        except (KeyError, ValueError):
-                            st.error("The account service returned an unexpected registration response.")
         with forgot_tab:
             st.markdown("### Reset your password")
-            st.caption("Enter the email address associated with your Northstar account. If it matches an active account, a one-time reset link will be sent.")
+            st.caption("Enter the email address associated with your Northstar account.")
             with st.form("northstar_password_reset_request"):
                 reset_email = st.text_input("Account email address", placeholder="you@school.edu")
                 request_reset = st.form_submit_button("Send password reset link", type="primary", use_container_width=True)
@@ -774,6 +808,7 @@ def render_login():
                             st.error("We could not process the request right now. Please try again shortly.")
         st.markdown('</div>', unsafe_allow_html=True)
     st.caption("Your password is sent to the school identity service over HTTPS and is not stored in the Streamlit session.")
+
 def overview_page():
     frame, live = students_frame()
     total = len(frame)
