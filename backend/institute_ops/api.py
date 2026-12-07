@@ -334,6 +334,13 @@ class LibraryLoanViewSet(DomainViewSet):
     queryset = domain.LibraryLoan.objects.select_related("copy", "student").all()
     serializer_class = serializer_for(domain.LibraryLoan)
 
+    @action(detail=False, methods=["get"])
+    def overdue(self, request):
+        loans = self.filter_queryset(self.get_queryset()).filter(
+            status="open", due_on__lt=timezone.localdate()
+        ).order_by("due_on")
+        return Response(self.get_serializer(loans, many=True).data)
+
     def perform_create(self, serializer):
         with transaction.atomic():
             school = self.get_school()
@@ -371,6 +378,22 @@ class LibraryLoanViewSet(DomainViewSet):
 class TransportAllocationViewSet(DomainViewSet):
     queryset = domain.TransportAllocation.objects.select_related("route", "student", "pickup_stop").all()
     serializer_class = serializer_for(domain.TransportAllocation)
+
+    @action(detail=True, methods=["post"])
+    def transition(self, request, pk=None):
+        allocation = self.get_object()
+        next_status = str(request.data.get("status", "")).lower()
+        allowed = {
+            "active": {"suspended", "ended"},
+            "suspended": {"active", "ended"},
+            "ended": set(),
+        }
+        if next_status not in allowed.get(allocation.status, set()):
+            raise ValidationError("This transport allocation transition is not allowed.")
+        allocation.status = next_status
+        allocation.save(update_fields=["status", "updated_at"])
+        self.audit(allocation, f"transport_allocation_{next_status}")
+        return Response(self.get_serializer(allocation).data)
 
     def perform_create(self, serializer):
         with transaction.atomic():
@@ -476,6 +499,15 @@ class InventoryMovementViewSet(DomainViewSet):
     queryset = domain.InventoryMovement.objects.select_related("item").all()
     serializer_class = serializer_for(domain.InventoryMovement)
 
+    def update(self, request, *args, **kwargs):
+        raise MethodNotAllowed("PUT", detail="Stock ledger entries are immutable. Record a correcting movement instead.")
+
+    def partial_update(self, request, *args, **kwargs):
+        raise MethodNotAllowed("PATCH", detail="Stock ledger entries are immutable. Record a correcting movement instead.")
+
+    def destroy(self, request, *args, **kwargs):
+        raise MethodNotAllowed("DELETE", detail="Stock ledger entries are retained for audit history.")
+
     def perform_create(self, serializer):
         with transaction.atomic():
             school = self.get_school()
@@ -580,6 +612,15 @@ class GoodsReceiptLineViewSet(DomainViewSet):
     ).all()
     serializer_class = serializer_for(domain.GoodsReceiptLine)
 
+    def update(self, request, *args, **kwargs):
+        raise MethodNotAllowed("PUT", detail="Goods receipt lines are immutable after posting.")
+
+    def partial_update(self, request, *args, **kwargs):
+        raise MethodNotAllowed("PATCH", detail="Goods receipt lines are immutable after posting.")
+
+    def destroy(self, request, *args, **kwargs):
+        raise MethodNotAllowed("DELETE", detail="Goods receipt lines are retained for stock reconciliation.")
+
     def perform_create(self, serializer):
         with transaction.atomic():
             school = self.get_school()
@@ -648,6 +689,13 @@ class LibraryReservationViewSet(DomainViewSet):
     queryset = domain.LibraryReservation.objects.select_related("book", "student").all()
     serializer_class = serializer_for(domain.LibraryReservation)
 
+    @action(detail=False, methods=["get"])
+    def queue(self, request):
+        reservations = self.filter_queryset(self.get_queryset()).filter(
+            status="pending"
+        ).order_by("requested_on", "created_at")
+        return Response(self.get_serializer(reservations, many=True).data)
+
     @action(detail=True, methods=["post"])
     def fulfil(self, request, pk=None):
         reservation = self.get_object()
@@ -684,21 +732,24 @@ class PayrollPayslipViewSet(DomainViewSet):
 def register_domain_routes(router):
     registry = [
         ("library-books", domain.LibraryBook, "library-book", None),
-        ("library-copies", domain.LibraryCopy, "library-copy", None),
+        ("library-copies", domain.LibraryCopy, "library-copy", LibraryCopyViewSet),
         ("library-loans", domain.LibraryLoan, "library-loan", LibraryLoanViewSet),
         ("library-reservations", domain.LibraryReservation, "library-reservation", LibraryReservationViewSet),
         ("transport-vehicles", domain.TransportVehicle, "transport-vehicle", None),
+        ("transport-drivers", domain.TransportDriver, "transport-driver", None),
         ("transport-routes", domain.TransportRoute, "transport-route", None),
         ("transport-stops", domain.TransportStop, "transport-stop", None),
         ("transport-allocations", domain.TransportAllocation, "transport-allocation", TransportAllocationViewSet),
-        ("transport-inspections", domain.TransportInspection, "transport-inspection", None),
-        ("staff-attendance", domain.StaffAttendance, "staff-attendance", None),
+        ("transport-inspections", domain.TransportInspection, "transport-inspection", TransportInspectionViewSet),
+        ("staff-attendance", domain.StaffAttendance, "staff-attendance", StaffAttendanceViewSet),
         ("leave-requests", domain.LeaveRequest, "leave-request", LeaveRequestViewSet),
         ("payroll-runs", domain.PayrollRun, "payroll-run", PayrollRunViewSet),
         ("payslips", domain.Payslip, "payslip", PayrollPayslipViewSet),
+        ("facility-buildings", domain.FacilityBuilding, "facility-building", None),
         ("facility-spaces", domain.FacilitySpace, "facility-space", None),
+        ("facility-assets", domain.FacilityAsset, "facility-asset", None),
         ("maintenance-work-orders", domain.MaintenanceWorkOrder, "maintenance-work-order", MaintenanceWorkOrderViewSet),
-        ("facility-inspections", domain.FacilityInspection, "facility-inspection", None),
+        ("facility-inspections", domain.FacilityInspection, "facility-inspection", FacilityInspectionViewSet),
         ("inventory-items", domain.InventoryItem, "inventory-item", None),
         ("inventory-movements", domain.InventoryMovement, "inventory-movement", InventoryMovementViewSet),
         ("suppliers", domain.Supplier, "supplier", None),
@@ -707,7 +758,7 @@ def register_domain_routes(router):
         ("purchase-order-lines", domain.PurchaseOrderLine, "purchase-order-line", None),
         ("goods-receipts", domain.GoodsReceipt, "goods-receipt", GoodsReceiptViewSet),
         ("goods-receipt-lines", domain.GoodsReceiptLine, "goods-receipt-line", GoodsReceiptLineViewSet),
-        ("visitor-profiles", domain.VisitorProfile, "visitor-profile", None),
+        ("visitor-profiles", domain.VisitorProfile, "visitor-profile", VisitorProfileViewSet),
         ("visitor-visits", domain.VisitorVisit, "visitor-visit", VisitorVisitViewSet),
     ]
     for path, model, basename, viewset in registry:
