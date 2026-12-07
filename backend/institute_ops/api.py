@@ -605,7 +605,7 @@ class LibraryLoanViewSet(DomainViewSet):
             loan.save(update_fields=["status", "returned_on", "returned_to", "updated_at"])
             reservation = domain.LibraryReservation.objects.select_for_update().filter(
                 school=loan.school, book=copy.book, status="pending"
-            ).order_by("created_at", "pk").first()
+            ).filter(models.Q(expires_on__isnull=True) | models.Q(expires_on__gte=timezone.localdate())).order_by("created_at", "pk").first()
             if reservation:
                 reservation.copy = copy
                 reservation.status = "ready"
@@ -876,7 +876,7 @@ class PurchaseOrderViewSet(DomainViewSet):
             if copy:
                 next_reservation = domain.LibraryReservation.objects.select_for_update().filter(
                     school=reservation.school, book_id=reservation.book_id, status="pending"
-                ).order_by("created_at", "pk").first()
+                ).filter(models.Q(expires_on__isnull=True) | models.Q(expires_on__gte=timezone.localdate())).order_by("created_at", "pk").first()
                 if next_reservation:
                     next_reservation.copy = copy
                     next_reservation.status = "ready"
@@ -1106,11 +1106,16 @@ class LibraryReservationViewSet(DomainViewSet):
             reservation = domain.LibraryReservation.objects.select_for_update().get(pk=reservation.pk)
             if reservation.status != "pending":
                 raise ValidationError("Only pending reservations can be allocated.")
+            if reservation.expires_on and reservation.expires_on < timezone.localdate():
+                reservation.status = "expired"
+                reservation.save(update_fields=["status", "updated_at"])
+                self.audit(reservation, "library_reservation_expired")
+                return Response(self.get_serializer(reservation).data)
             # Serialise allocations for this title so staff cannot skip an older request.
             domain.LibraryBook.objects.select_for_update().get(pk=reservation.book_id)
             first_in_queue = domain.LibraryReservation.objects.filter(
                 school=reservation.school, book_id=reservation.book_id, status="pending"
-            ).order_by("created_at", "pk").first()
+            ).filter(models.Q(expires_on__isnull=True) | models.Q(expires_on__gte=timezone.localdate())).order_by("created_at", "pk").first()
             if first_in_queue and first_in_queue.pk != reservation.pk:
                 raise ValidationError("Allocate the oldest pending reservation for this title first.")
             copy = domain.LibraryCopy.objects.select_for_update().filter(
@@ -1144,7 +1149,7 @@ class LibraryReservationViewSet(DomainViewSet):
             if copy:
                 next_reservation = domain.LibraryReservation.objects.select_for_update().filter(
                     school=reservation.school, book_id=reservation.book_id, status="pending"
-                ).order_by("created_at", "pk").first()
+                ).filter(models.Q(expires_on__isnull=True) | models.Q(expires_on__gte=timezone.localdate())).order_by("created_at", "pk").first()
                 if next_reservation:
                     next_reservation.copy = copy
                     next_reservation.status = "ready"
