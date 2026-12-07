@@ -225,6 +225,111 @@ def build_viewset(model):
     )
 
 
+class LibraryCopyViewSet(DomainViewSet):
+    queryset = domain.LibraryCopy.objects.select_related("book").all()
+    serializer_class = serializer_for(domain.LibraryCopy)
+
+    @action(detail=True, methods=["post"])
+    def send_to_repair(self, request, pk=None):
+        copy = self.get_object()
+        if copy.status != "available":
+            raise ValidationError("Only an available copy can be sent for repair.")
+        copy.status = "repair"
+        copy.save(update_fields=["status", "updated_at"])
+        self.audit(copy, "library_copy_sent_to_repair")
+        return Response(self.get_serializer(copy).data)
+
+    @action(detail=True, methods=["post"])
+    def mark_lost(self, request, pk=None):
+        copy = self.get_object()
+        if copy.status not in {"available", "on_loan", "repair"}:
+            raise ValidationError("This copy cannot be marked lost from its current state.")
+        copy.status = "lost"
+        copy.save(update_fields=["status", "updated_at"])
+        self.audit(copy, "library_copy_marked_lost")
+        return Response(self.get_serializer(copy).data)
+
+    @action(detail=True, methods=["post"])
+    def restore_available(self, request, pk=None):
+        copy = self.get_object()
+        if copy.status != "repair":
+            raise ValidationError("Only a copy under repair can be restored.")
+        copy.status = "available"
+        copy.save(update_fields=["status", "updated_at"])
+        self.audit(copy, "library_copy_restored")
+        return Response(self.get_serializer(copy).data)
+
+
+class StaffAttendanceViewSet(DomainViewSet):
+    queryset = domain.StaffAttendance.objects.select_related("staff").all()
+    serializer_class = serializer_for(domain.StaffAttendance)
+
+    @action(detail=True, methods=["post"])
+    def clock_out(self, request, pk=None):
+        attendance = self.get_object()
+        if attendance.attendance_status not in {"present", "late", "remote"} or not attendance.check_in:
+            raise ValidationError("Only an attendance entry with a valid check-in can be clocked out.")
+        if attendance.check_out:
+            raise ValidationError("This attendance entry already has a check-out time.")
+        attendance.check_out = timezone.localtime().time()
+        attendance.save(update_fields=["check_out", "updated_at"])
+        self.audit(attendance, "staff_clocked_out")
+        return Response(self.get_serializer(attendance).data)
+
+
+class TransportInspectionViewSet(DomainViewSet):
+    queryset = domain.TransportInspection.objects.select_related("vehicle", "inspector").all()
+    serializer_class = serializer_for(domain.TransportInspection)
+
+    @action(detail=False, methods=["get"])
+    def due_soon(self, request):
+        today = timezone.localdate()
+        inspections = self.filter_queryset(self.get_queryset()).filter(
+            next_due_on__isnull=False, next_due_on__lte=today + timezone.timedelta(days=30)
+        ).order_by("next_due_on")
+        return Response(self.get_serializer(inspections, many=True).data)
+
+
+class FacilityInspectionViewSet(DomainViewSet):
+    queryset = domain.FacilityInspection.objects.select_related("space", "inspector").all()
+    serializer_class = serializer_for(domain.FacilityInspection)
+
+    @action(detail=False, methods=["get"])
+    def due_soon(self, request):
+        today = timezone.localdate()
+        inspections = self.filter_queryset(self.get_queryset()).filter(
+            outcome="pending", scheduled_on__lte=today + timezone.timedelta(days=30)
+        ).order_by("scheduled_on")
+        return Response(self.get_serializer(inspections, many=True).data)
+
+
+class VisitorProfileViewSet(DomainViewSet):
+    queryset = domain.VisitorProfile.objects.all()
+    serializer_class = serializer_for(domain.VisitorProfile)
+
+    @action(detail=True, methods=["post"])
+    def anonymise(self, request, pk=None):
+        visitor = self.get_object()
+        if visitor.anonymised_at:
+            return Response(self.get_serializer(visitor).data)
+        visits = visitor.visits.all()
+        if visits.filter(status="checked_in").exists():
+            raise ValidationError("A visitor with an active visit cannot be anonymised.")
+        if visits.filter(
+            models.Q(retention_until__isnull=True) |
+            models.Q(retention_until__gt=timezone.localdate())
+        ).exists():
+            raise ValidationError("Visitor records must reach their configured retention date before anonymisation.")
+        visitor.full_name = "Anonymised visitor"
+        visitor.phone = ""
+        visitor.email = ""
+        visitor.organisation = ""
+        visitor.anonymised_at = timezone.now()
+        visitor.save(update_fields=["full_name", "phone", "email", "organisation", "anonymised_at", "updated_at"])
+        self.audit(visitor, "visitor_profile_anonymised", {"visit_count": visits.count()})
+        return Response(self.get_serializer(visitor).data)
+
+
 class LibraryLoanViewSet(DomainViewSet):
     queryset = domain.LibraryLoan.objects.select_related("copy", "student").all()
     serializer_class = serializer_for(domain.LibraryLoan)
