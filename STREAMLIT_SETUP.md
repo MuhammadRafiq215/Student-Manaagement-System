@@ -44,11 +44,12 @@ The sign-in screen calls `POST /api/token/`, then `GET /api/schools/`. It sends 
 - A fictional-data preview when no API is configured; preview records are temporary and must never be treated as school records
 - 26 school workspaces, grouped by school function, with a searchable sidebar and role-filtered navigation
 - Connected Django workflows for admissions, student records, guardian links, staff profiles and invitations, academic years/classes/subjects, timetable, attendance, assessments, gradebook, report cards, assignments, fees, communications and reporting
-- Department-focused operational registers for library, transport, HR/payroll, facilities, inventory, procurement and visitor management. These use the extensible operational-record model and are not a substitute for dedicated specialist systems.
+- Seven typed operational workspaces backed by relational models and the tenant-scoped `/api/institute-operations/` API: Library, Transport, HR & Payroll, Facilities, Inventory, Procurement and Visitor Management. They provide structured forms, lifecycle actions, audit history, filters and CSV exports. See [INSTITUTE_OPERATIONS.md](INSTITUTE_OPERATIONS.md) for the complete workflow map and boundaries.
+- Library circulation includes renewals, overdue visibility, reservations and physical copy verification. Procurement goods receiving posts inventory ledger movements atomically. Payroll calculations are validated by the API and require independent approval; marking a run paid is not proof of bank settlement.
 
 ## Sidebar and navigation verification
 
-The desktop sidebar uses Streamlit's native locked-open state. Narrow screens retain Streamlit's native sidebar toggle. The application does not hide Streamlit's toolbar or sidebar navigation controls with CSS. Navigation callbacks, role-specific menu boundaries, workspace search and every public workspace route are exercised by the AppTest regression suite:
+The desktop sidebar uses Streamlit's native locked-open state. Sidebar navigation and account controls remain interactive, and the authenticated sign-out action is placed above the long workspace list. Narrow screens retain Streamlit's native sidebar toggle. The application does not hide Streamlit's toolbar or sidebar navigation controls with CSS. Navigation callbacks, role-specific menu boundaries, workspace search, every public workspace route and sign-out return-to-login behavior are exercised by the AppTest regression suite:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -58,6 +59,6 @@ A passing automated test verifies that the Streamlit app renders the sidebar and
 
 ## Current limitations
 
-The public preview uses fictional, browser-session-only examples. Some operational workflows remain register-oriented foundations rather than dedicated, domain-complete systems: library barcode/copy circulation, transport routing and capacity enforcement, payroll calculations and compliance, facilities work-order scheduling, inventory purchasing/accounting integration, procurement approvals and visitor identity verification need further implementation. Production use also requires the institution's approved hosting, privacy, access-control, email, backup, monitoring and security processes.
+The public preview uses fictional, browser-session-only examples. The specialist workflows are implemented as school-scoped operational tools, but they do not replace regulated payroll/accounting systems, external payment settlement, vehicle GPS, barcode scanner hardware or visitor identity verification. Automatic email/SMS reminders and production integrations still require separate setup. A live Streamlit Community Cloud desktop/mobile smoke test and the institution's approved hosting, privacy, access-control, email, backup, monitoring and security processes remain production gates.
 
 Do not enter real student, parent or staff data in the public demo. The public preview is fictional and temporary. Only the connected Django API provides authentication and school-level authorization for live student operations. Complete privacy, security, backup, monitoring and operational reviews before production use.
