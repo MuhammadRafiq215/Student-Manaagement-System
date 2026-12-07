@@ -649,6 +649,8 @@ def transition_workspace_record(module: str, record: dict, action: str, api_requ
     body = {}
     if module == "library" and kind == "loan" and action == "return":
         endpoint = f"library-loans/{record_id}/return/"
+    elif module == "library" and kind == "loan" and action == "renew":
+        endpoint = f"library-loans/{record_id}/renew/"
     elif module == "library" and kind == "reservation" and action == "fulfil":
         endpoint = f"library-reservations/{record_id}/fulfil/"
     elif module == "library" and kind == "copy" and action in {"send_to_repair", "mark_lost", "restore_available"}:
