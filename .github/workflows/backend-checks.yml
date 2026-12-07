@@ -26,6 +26,7 @@ jobs:
         run: |
           bash -n backend/start.sh
           ruby -e 'require "yaml"; YAML.load_file("render.yaml")'
+          python -m unittest backend.test_deployment_config
       - name: Check Django configuration and migrations
         env:
           DJANGO_DEBUG: "true"
