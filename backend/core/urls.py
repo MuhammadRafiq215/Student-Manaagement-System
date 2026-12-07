@@ -28,7 +28,6 @@ router.register("enrollments", ClassEnrollmentViewSet, basename="class-enrollmen
 router.register("attendance", AttendanceRecordViewSet, basename="attendance")
 router.register("assessments", AssessmentViewSet, basename="assessment")
 router.register("grades", GradeEntryViewSet, basename="grade-entry")
-router.register("staff", StaffProfileViewSet, basename="staff-profile")
 router.register("fee-invoices", FeeInvoiceViewSet, basename="fee-invoice")
 router.register("fee-payments", FeePaymentViewSet, basename="fee-payment")
 router.register("notifications", SchoolNotificationViewSet, basename="school-notification")
