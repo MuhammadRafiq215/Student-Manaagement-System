@@ -1067,6 +1067,15 @@ def public_landing_page():
     </div>
     <p style="font-size:.68rem;color:#8792a7;margin:.45rem 0 0">Photography: <a href="https://unsplash.com/photos/school-building-with-modern-skyscrapers-in-background-IY6X1u6kAow" target="_blank" rel="noopener">Tsuyoshi Kozu</a>, <a href="https://unsplash.com/photos/students-study-in-a-beautiful-old-library-JcPr4irSk34" target="_blank" rel="noopener">Zoshua Colah</a> and <a href="https://unsplash.com/photos/modern-university-building-with-large-windows-n6jOSG-IYNg" target="_blank" rel="noopener">Julia Taubitz</a> via Unsplash. Images are illustrative and do not represent a Northstar customer institution.</p>
     """, unsafe_allow_html=True)
+    st.markdown('<div class="ns-section-heading">Designed around every school role.</div><div class="ns-section-sub">Purposeful spaces for the people who make a school work — from the classroom to the leadership office.</div>', unsafe_allow_html=True)
+    st.markdown("""
+    <div class="ns-role-gallery">
+      <article class="ns-role-card"><img src="https://images.unsplash.com/photo-1427504494785-3a9ca7044f45?auto=format&fit=crop&w=850&q=82" alt="Learners collaborating in a classroom" loading="lazy"><div class="ns-role-copy"><b>Student experience</b><span>Learning, attendance and progress</span></div></article>
+      <article class="ns-role-card"><img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&fit=crop&w=850&q=82" alt="Teacher supporting students in a classroom" loading="lazy"><div class="ns-role-copy"><b>Teacher workspace</b><span>Classes, planning and feedback</span></div></article>
+      <article class="ns-role-card"><img src="https://images.unsplash.com/photo-1511895426328-dc8714191300?auto=format&fit=crop&w=850&q=82" alt="Family spending time together" loading="lazy"><div class="ns-role-copy"><b>Family partnership</b><span>Updates and learner connection</span></div></article>
+      <article class="ns-role-card"><img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=850&q=82" alt="Digital analytics dashboard on a computer" loading="lazy"><div class="ns-role-copy"><b>Leadership insight</b><span>Clear school-wide visibility</span></div></article>
+    </div>
+    """, unsafe_allow_html=True)
     st.markdown("")
     st.markdown('<div class="panel" style="background:linear-gradient(110deg,#202a57,#394c91 58%,#167f7a);border:0;color:white;padding:1.35rem 1.5rem"><div style="font-size:.68rem;font-weight:850;letter-spacing:.14em;color:#cbd4ff">YOUR INSTITUTION. YOUR WORKSPACE.</div><div style="font:800 1.45rem Manrope,sans-serif;color:white;margin:.35rem 0">Give your school one place to move forward.</div><div style="color:#e0e8ff;font-size:.84rem">Register your institution to begin a verified school-owner onboarding journey.</div></div>', unsafe_allow_html=True)
     if st.button("Start school registration  →", type="primary", key="landing_bottom_register"):
@@ -4124,7 +4133,77 @@ def sidebar_navigation(available_pages):
                     f'content:"";display:inline-block;width:27px;height:27px;flex:0 0 27px;'
                     f'margin-right:9px;vertical-align:middle;border-radius:8px;'
                     f'background-image:url("{thumb_url}");background-size:cover;background-position:center;'
-                    f'box-shadow:0 2px 7px rgba(0,0,0,.16);}}</style>',
+                    f'box-shadow:0 2px 7px rgba(0,0,0,.16);}}
+/* Northstar interaction refresh — vivid, responsive, and accessible */
+.ns-public-copy{animation:ns-copy-arrive .72s cubic-bezier(.2,.75,.25,1) both}
+.ns-public-photo{isolation:isolate}
+.ns-public-photo>img{animation:ns-photo-breathe 18s ease-in-out infinite alternate;will-change:transform}
+.ns-public-photo:hover>img{transform:scale(1.075) rotate(.35deg);filter:saturate(1.12) contrast(1.02)}
+.ns-public-photo:after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.25);border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.ns-eyebrow{animation:ns-chip-arrive .6s .12s both}
+.ns-public-chip{transition:transform .22s ease,background .22s ease,box-shadow .22s ease}
+.ns-public-chip:hover{transform:translateY(-3px);background:#fff;box-shadow:0 8px 18px rgba(65,78,151,.12)}
+.ns-feature-tile{position:relative;overflow:hidden;transform:translateZ(0);animation:ns-card-arrive .6s both}
+.ns-feature-tile:nth-child(2){animation-delay:.07s}.ns-feature-tile:nth-child(3){animation-delay:.14s}.ns-feature-tile:nth-child(4){animation-delay:.21s}
+.ns-feature-tile:after{content:"";position:absolute;inset:-1px;background:linear-gradient(115deg,transparent 15%,rgba(255,255,255,.72) 48%,transparent 75%);transform:translateX(-130%);transition:transform .75s ease;pointer-events:none}
+.ns-feature-tile:hover:after{transform:translateX(130%)}
+.ns-feature-icon{transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s ease}
+.ns-feature-tile:hover .ns-feature-icon{transform:translateY(-3px) rotate(-6deg) scale(1.08);box-shadow:0 8px 18px rgba(89,101,232,.17)}
+.ns-image-strip figure{transform:translateZ(0);box-shadow:0 8px 22px rgba(29,43,81,.08);transition:transform .3s ease,box-shadow .3s ease}
+.ns-image-strip figure:hover{transform:translateY(-5px);box-shadow:0 16px 30px rgba(29,43,81,.15)}
+.ns-image-strip figure:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(14,24,48,.2));pointer-events:none}
+.ns-role-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.85rem;margin:.95rem 0 1.2rem}
+.ns-role-card{position:relative;min-height:190px;overflow:hidden;border:1px solid #e2e8f3;border-radius:18px;background:#25365c;box-shadow:0 8px 22px rgba(34,49,91,.08);isolation:isolate;animation:ns-card-arrive .62s both;transition:transform .28s ease,box-shadow .28s ease}
+.ns-role-card:nth-child(2){animation-delay:.08s}.ns-role-card:nth-child(3){animation-delay:.16s}.ns-role-card:nth-child(4){animation-delay:.24s}
+.ns-role-card img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .75s cubic-bezier(.2,.7,.2,1),filter .45s ease}
+.ns-role-card:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(15,26,52,.02) 20%,rgba(15,26,52,.82) 100%)}
+.ns-role-card:hover{transform:translateY(-6px);box-shadow:0 18px 34px rgba(31,46,88,.18)}
+.ns-role-card:hover img{transform:scale(1.09);filter:saturate(1.16)}
+.ns-role-copy{position:absolute;left:1rem;right:1rem;bottom:.9rem;color:#fff}
+.ns-role-copy b{display:block;font:800 .9rem 'Manrope',sans-serif;letter-spacing:-.02em}
+.ns-role-copy span{display:block;margin-top:.2rem;color:#e4eaff;font-size:.7rem;line-height:1.45}
+.ns-module-hero{animation:ns-card-arrive .65s cubic-bezier(.2,.75,.25,1) both}
+.ns-module-hero-image{animation:ns-hero-pan 22s ease-in-out infinite alternate}
+.ns-module-hero:hover .ns-module-hero-image{transform:scale(1.075)}
+.ns-module-hero-copy{animation:ns-copy-arrive .72s .08s both}
+.ns-module-kicker{display:inline-block;animation:ns-kicker-glow 4.5s ease-in-out infinite}
+.metric,.panel,.module-card,.action-panel,.next-step-panel{transform:translateZ(0);will-change:transform}
+.metric:hover .metric-icon{display:inline-block;animation:ns-icon-bob .55s ease}
+.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{position:relative;overflow:hidden;isolation:isolate}
+.stButton>button:before,.stDownloadButton>button:before,.stFormSubmitButton>button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.22) 48%,transparent 75%);transform:translateX(-130%);transition:transform .65s ease}
+.stButton>button:hover:before,.stDownloadButton>button:hover:before,.stFormSubmitButton>button:hover:before{transform:translateX(130%)}
+.stButton>button:focus-visible,.stDownloadButton>button:focus-visible,.stFormSubmitButton>button:focus-visible{outline:3px solid rgba(89,101,232,.42)!important;outline-offset:3px}
+.stTextInput input:focus,.stTextArea textarea:focus,.stNumberInput input:focus,[data-baseweb="select"]:focus-within{border-color:#7884ef!important;box-shadow:0 0 0 3px rgba(89,101,232,.13)!important;transition:box-shadow .2s ease,border-color .2s ease}
+.stTabs [data-baseweb="tab"]{position:relative;transition:transform .2s ease,background .2s ease}
+.stTabs [data-baseweb="tab"]:hover{transform:translateY(-2px)}
+.stTabs [data-baseweb="tab"][aria-selected="true"]{box-shadow:inset 0 -2px 0 #6573ed}
+[data-testid="stExpander"]{border:1px solid #e5eaf4!important;border-radius:14px!important;transition:border-color .22s ease,box-shadow .22s ease,transform .22s ease}
+[data-testid="stExpander"]:hover{border-color:#cbd4f5!important;box-shadow:0 8px 20px rgba(38,53,105,.07)}
+[data-testid="stExpander"] details[open] summary{color:#5364d9}
+[data-testid="stAlert"]{animation:ns-card-arrive .35s ease both;border-radius:13px}
+[data-testid="stProgress"]>div>div>div{background-size:200% 100%!important;animation:ns-progress-flow 2.8s linear infinite}
+[data-testid="stDataFrame"],[data-testid="stTable"]{transition:box-shadow .22s ease,border-color .22s ease}
+[data-testid="stDataFrame"]:hover,[data-testid="stTable"]:hover{border-color:#cbd5f1!important;box-shadow:0 9px 24px rgba(36,52,94,.07)}
+[data-testid="stSidebar"] .stButton>button{position:relative;overflow:hidden}
+[data-testid="stSidebar"] .stButton>button:after{content:"";position:absolute;left:0;top:20%;bottom:20%;width:3px;border-radius:0 5px 5px 0;background:linear-gradient(180deg,#8e9cff,#41c6b0);opacity:0;transform:scaleY(.4);transition:opacity .2s ease,transform .2s ease}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]:after{opacity:1;transform:scaleY(1)}
+[data-testid="stSidebar"] .stButton>button:hover:after{opacity:.7;transform:scaleY(1)}
+@keyframes ns-copy-arrive{from{opacity:0;transform:translateY(17px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ns-card-arrive{from{opacity:0;transform:translateY(13px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes ns-photo-breathe{from{transform:scale(1.015)}to{transform:scale(1.07)}}
+@keyframes ns-hero-pan{from{transform:scale(1.015) translateX(-.4%)}to{transform:scale(1.065) translateX(.4%)}}
+@keyframes ns-kicker-glow{0%,100%{text-shadow:0 0 0 rgba(198,211,255,0)}50%{text-shadow:0 0 14px rgba(198,211,255,.6)}}
+@keyframes ns-icon-bob{0%,100%{transform:translateY(0) rotate(0)}45%{transform:translateY(-4px) rotate(-7deg)}}
+@keyframes ns-progress-flow{from{background-position:100% 0}to{background-position:-100% 0}}
+@media(max-width:1050px){.ns-role-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}.ns-role-card{min-height:175px}}
+@media(max-width:560px){.ns-role-gallery{grid-template-columns:1fr 1fr;gap:.55rem}.ns-role-card{min-height:145px}.ns-role-copy{left:.7rem;right:.7rem;bottom:.65rem}.ns-role-copy b{font-size:.8rem}.ns-role-copy span{font-size:.65rem}}
+@media(prefers-reduced-motion:reduce){
+ .ns-public-copy,.ns-public-photo>img,.ns-eyebrow,.ns-feature-tile,.ns-image-strip figure,.ns-role-card,.ns-module-hero,.ns-module-hero-copy,.ns-module-hero-image,.ns-module-kicker,.metric:hover .metric-icon{animation:none!important}
+ .ns-public-photo>img,.ns-module-hero-image{transform:none!important}
+ .ns-role-card,.ns-image-strip figure,.ns-feature-tile,.ns-public-chip{transition:none!important}
+}
+
+</style>',
                     unsafe_allow_html=True,
                 )
             st.button(f"{icon}   {name}", key=f"northstar_nav_{nav_key}", type="primary" if current == name else "secondary", use_container_width=True, on_click=set_active_page, args=(name,))
