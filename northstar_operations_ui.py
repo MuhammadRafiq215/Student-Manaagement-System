@@ -344,12 +344,12 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         return api_request("POST", BASE + endpoint + "/", json=body)
 
     if module == "library" and kind == "book":
+        count = _integer(values.get("copies") or "1", "Number of physical copies", 1, 500)
         book = post("library-books", {
             "reference": values["accession"].strip(), "title": values["title"].strip(),
             "author": values.get("author", "").strip(), "isbn": values.get("isbn", "").strip(),
             "subject": values.get("category", "").strip(),
         })
-        count = _integer(values.get("copies") or "1", "Number of physical copies", 1, 500)
         for index in range(1, count + 1):
             post("library-copies", {
                 "book": book["id"], "barcode": f'{values["accession"].strip()}-{index:03d}',
@@ -618,7 +618,10 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
             )
         ]
         line = _need(candidates[0] if len(candidates) == 1 else None, "Match exactly one order line using its description or inventory SKU.")
-        quantity = Decimal(str(values["quantity_received"]).strip())
+        try:
+            quantity = Decimal(str(values["quantity_received"]).strip())
+        except (InvalidOperation, TypeError, ValueError):
+            raise RuntimeError("Received quantity must be a valid decimal number.")
         if quantity <= 0 or Decimal(str(line.get("received_quantity", "0"))) + quantity > Decimal(str(line["quantity"])):
             raise RuntimeError("Received quantity must be positive and cannot exceed the outstanding order quantity.")
         return api_request("POST", BASE + f"purchase-orders/{order['id']}/receive/", json={
