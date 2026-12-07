@@ -572,15 +572,15 @@ class CampusViewSet(SchoolScopedViewSet):
             queryset = queryset.filter(pk=membership.campus_id)
         return queryset
 
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        Campus.objects.filter(pk=instance.pk, school=instance.school).update(is_active=False, updated_at=timezone.now())
+    def perform_destroy(self, instance):
+        Campus.objects.filter(pk=instance.pk, school=instance.school).update(
+            is_active=False, updated_at=timezone.now()
+        )
         AuditEvent.objects.create(
-            school=instance.school, actor=request.user,
+            school=instance.school, actor=self.request.user,
             action="campus_deactivated", object_type="Campus",
             object_id=str(instance.pk),
         )
-        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class StaffProfileViewSet(SchoolScopedViewSet):
@@ -591,15 +591,15 @@ class StaffProfileViewSet(SchoolScopedViewSet):
     def get_queryset(self):
         return super().get_queryset().filter(is_active=True)
 
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        StaffProfile.objects.filter(pk=instance.pk, school=instance.school).update(is_active=False, updated_at=timezone.now())
+    def perform_destroy(self, instance):
+        StaffProfile.objects.filter(pk=instance.pk, school=instance.school).update(
+            is_active=False, updated_at=timezone.now()
+        )
         AuditEvent.objects.create(
-            school=instance.school, actor=request.user,
+            school=instance.school, actor=self.request.user,
             action="staff_profile_deactivated", object_type="StaffProfile",
             object_id=str(instance.pk),
         )
-        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class DepartmentViewSet(SchoolScopedViewSet):
@@ -609,15 +609,15 @@ class DepartmentViewSet(SchoolScopedViewSet):
     def get_queryset(self):
         return super().get_queryset().filter(is_active=True)
 
-    def destroy(self, request, *args, **kwargs):
-        instance = self.get_object()
-        Department.objects.filter(pk=instance.pk, school=instance.school).update(is_active=False, updated_at=timezone.now())
+    def perform_destroy(self, instance):
+        Department.objects.filter(pk=instance.pk, school=instance.school).update(
+            is_active=False, updated_at=timezone.now()
+        )
         AuditEvent.objects.create(
-            school=instance.school, actor=request.user,
+            school=instance.school, actor=self.request.user,
             action="department_deactivated", object_type="Department",
             object_id=str(instance.pk),
         )
-        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AcademicYearViewSet(SchoolScopedViewSet):
