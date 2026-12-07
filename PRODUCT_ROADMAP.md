@@ -40,6 +40,10 @@ These references inform feature coverage and workflow design. Northstar should k
 - [x] Official report-card foundation: reporting periods, school-defined grading scales, frozen subject snapshots, teacher feedback, independent administrator approval and controlled publication
 
 ### Phase 3 — Administration and community
+- [x] Multi-campus directory with unique site codes, main-campus control and school-scoped administration
+- [x] Staff directory API and campus assignment for employee profiles
+- [ ] Verified staff invitations, account activation and role assignment workflow
+- [ ] Department directory, campus-level permissions and campus-aware timetables
 - [ ] Fee plans, invoices, scholarships and payment reconciliation
 - [x] Family Portal v1: audited guardian-account linking, linked-child visibility, attendance summaries and family announcements
 - [x] Extended guardian portal v2: published official report cards, subject results, teacher/principal comments and PDF downloads
