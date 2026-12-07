@@ -238,10 +238,31 @@ class SchoolScopedViewSet(viewsets.ModelViewSet):
             if lookup:
                 if membership.campus_id:
                     queryset = queryset.filter(**{lookup: membership.campus_id})
-                    if model_name == "Student":
-                        queryset = queryset.distinct()
                 else:
-                    queryset = queryset.none()
+                    # A teacher may be assigned to classes before the school
+                    # has assigned them a physical campus. In that case,
+                    # scope academic records by their actual teaching
+                    # assignments instead of hiding all assigned records or
+                    # exposing the entire school's data.
+                    teacher_filters = {
+                        "StaffProfile": "user",
+                        "SchoolClass": "class_subjects__teacher",
+                        "ClassSubject": "teacher",
+                        "TimetableSlot": "class_subject__teacher",
+                        "ClassEnrollment": "school_class__class_subjects__teacher",
+                        "AttendanceRecord": "school_class__class_subjects__teacher",
+                        "Assessment": "class_subject__teacher",
+                        "Assignment": "class_subject__teacher",
+                        "GradeEntry": "assessment__class_subject__teacher",
+                        "Student": "class_enrollments__school_class__class_subjects__teacher",
+                    }
+                    teacher_lookup = teacher_filters.get(model_name)
+                    queryset = (
+                        queryset.filter(**{teacher_lookup: self.request.user})
+                        if teacher_lookup else queryset.none()
+                    )
+                if model_name in {"SchoolClass", "ClassSubject", "TimetableSlot", "ClassEnrollment", "AttendanceRecord", "Assessment", "Assignment", "GradeEntry", "Student"}:
+                    queryset = queryset.distinct()
         return queryset
 
     def get_serializer_context(self):
