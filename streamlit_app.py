@@ -20,6 +20,7 @@ from northstar_navigation import (
 )
 from northstar_operations_ui import (
     create_workspace_record,
+    load_workspace_history,
     load_workspace_records,
     transition_workspace_record,
 )
@@ -4134,6 +4135,21 @@ def operational_workspace(name, module, definitions):
                                 st.error(f"Workflow action failed: {exc}")
                     else:
                         st.info("No lifecycle action is available for this record in its current state.")
+                    with st.expander("Audit history for this record"):
+                        try:
+                            history = load_workspace_history(module, selected_row, api_request)
+                            if history:
+                                history_rows = [{
+                                    "When": item.get("created_at", ""),
+                                    "Action": str(item.get("action", "")).replace("_", " ").title(),
+                                    "By": item.get("actor", "System"),
+                                    "Details": str(item.get("details", {})),
+                                } for item in history]
+                                st.dataframe(pd.DataFrame(history_rows), use_container_width=True, hide_index=True)
+                            else:
+                                st.caption("No audit events have been recorded for this item yet.")
+                        except (requests.RequestException, RuntimeError) as exc:
+                            st.warning(f"Audit history is temporarily unavailable: {exc}")
     else:
         st.info("No records match this search. Add a record above or adjust the filters.")
     if visible:
