@@ -775,6 +775,102 @@ html{scroll-behavior:smooth}
  .ns-role-card,.ns-image-strip figure,.ns-feature-tile,.ns-public-chip{transition:none!important}
 }
 
+
+/* Northstar immersive school environment — slow photo motion, depth and touch feedback */
+html,body{background:#f5f7fb!important}
+body{position:relative}
+body:before{
+ content:"";position:fixed;inset:-3%;z-index:-1;pointer-events:none;opacity:.72;
+ background-image:
+  linear-gradient(115deg,rgba(246,248,255,.82),rgba(250,248,255,.84) 52%,rgba(241,250,248,.80)),
+  url("https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=2200&q=82"),
+  url("https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1500&q=78");
+ background-size:cover,115% auto,560px auto;
+ background-position:center,48% 48%,right 12% bottom 8%;
+ background-repeat:no-repeat;
+ animation:ns-campus-drift 42s ease-in-out infinite alternate;
+}
+.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],[data-testid="stMainBlockContainer"]{
+ background:transparent!important;background-color:transparent!important;
+}
+header[data-testid="stHeader"]{background:rgba(247,249,253,.74)!important;backdrop-filter:blur(14px)}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div:first-child{
+ background-image:linear-gradient(180deg,rgba(255,255,255,.94),rgba(250,252,255,.96)),url("https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=900&q=72")!important;
+ background-size:cover!important;background-position:center!important;
+}
+.ns-module-hero{min-height:258px;box-shadow:0 20px 48px rgba(26,40,82,.17);border:1px solid rgba(255,255,255,.22)}
+.ns-module-hero:after{
+ content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:linear-gradient(110deg,transparent 18%,rgba(255,255,255,.12) 47%,transparent 72%);
+ transform:translateX(-120%);animation:ns-hero-sheen 9s ease-in-out infinite;
+}
+.ns-module-hero-copy{z-index:2;max-width:70%;padding-right:1rem}
+.ns-module-hero-image{animation:ns-hero-cinema 28s ease-in-out infinite alternate;will-change:transform}
+.ns-module-hero:hover .ns-module-hero-image{animation-play-state:paused;transform:scale(1.09)}
+.ns-module-hero-shade{background:linear-gradient(90deg,rgba(13,25,54,.94) 0%,rgba(22,36,73,.83) 43%,rgba(31,43,76,.30) 100%),linear-gradient(0deg,rgba(12,23,49,.28),transparent 72%)}
+.ns-hero-collage{position:absolute;z-index:2;right:5.5%;top:50%;width:290px;height:195px;transform:translateY(-50%);pointer-events:none}
+.ns-hero-photo-card{position:absolute;margin:0;overflow:hidden;border:3px solid rgba(255,255,255,.88);border-radius:16px;background:#fff;box-shadow:0 16px 36px rgba(7,17,43,.28);width:166px;height:164px;transition:transform .45s ease,box-shadow .45s ease}
+.ns-hero-photo-card img{width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.05)}
+.ns-hero-photo-card figcaption{position:absolute;left:0;right:0;bottom:0;padding:.65rem .6rem .5rem;color:#fff;font-size:.63rem;font-weight:800;letter-spacing:.03em;background:linear-gradient(0deg,rgba(10,20,44,.78),transparent)}
+.ns-hero-photo-card-1{left:0;top:18px;transform:rotate(-7deg);animation:ns-photo-float-a 7s ease-in-out infinite}
+.ns-hero-photo-card-2{right:0;top:0;width:152px;height:145px;transform:rotate(7deg);animation:ns-photo-float-b 8s ease-in-out infinite}
+.ns-hero-photo-card:hover{transform:translateY(-8px) rotate(0deg) scale(1.04);box-shadow:0 22px 44px rgba(7,17,43,.34)}
+.ns-hero-glow{position:absolute;z-index:1;border-radius:50%;pointer-events:none;filter:blur(2px);border:1px solid rgba(255,255,255,.25)}
+.ns-hero-glow-one{width:190px;height:190px;right:10%;top:-72px;animation:ns-orbit 28s linear infinite}
+.ns-hero-glow-two{width:118px;height:118px;right:17%;bottom:-55px;animation:ns-orbit 19s linear infinite reverse}
+.metric,.panel,.module-card,.action-panel,.next-step-panel,[data-testid="stForm"],[data-testid="stExpander"]{
+ backdrop-filter:blur(8px);
+}
+.metric,.module-card,.action-panel,.next-step-panel{
+ box-shadow:0 12px 30px rgba(36,52,94,.07);
+ transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease,border-color .28s ease,background .28s ease;
+}
+.metric:hover,.module-card:hover,.action-panel:hover,.next-step-panel:hover{
+ transform:translateY(-6px) scale(1.012);box-shadow:0 22px 42px rgba(36,52,94,.13)!important;border-color:#d7def8;
+}
+.panel:hover{box-shadow:0 15px 34px rgba(36,52,94,.09);transition:box-shadow .25s ease}
+.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{
+ transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,filter .22s ease;
+}
+.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{
+ transform:translateY(-2px) scale(1.012);box-shadow:0 11px 24px rgba(73,88,180,.16);filter:saturate(1.12);
+}
+.stButton>button:active,.stDownloadButton>button:active,.stFormSubmitButton>button:active{transform:translateY(0) scale(.985)}
+.stTabs [data-baseweb="tab"]{transition:transform .22s ease,box-shadow .22s ease}
+.stTabs [data-baseweb="tab"]:hover{transform:translateY(-3px);box-shadow:0 7px 16px rgba(50,65,125,.10)}
+.stTextInput input,.stTextArea textarea,.stNumberInput input,[data-baseweb="select"]{
+ transition:border-color .2s ease,box-shadow .2s ease,background .2s ease;
+}
+[data-testid="stSidebar"] .stButton>button{transition:all .22s cubic-bezier(.2,.8,.2,1)}
+[data-testid="stSidebar"] .stButton>button:hover{transform:translateX(4px);box-shadow:0 8px 20px rgba(49,65,126,.08)}
+[data-testid="stDataFrame"],[data-testid="stTable"]{border-radius:16px;overflow:hidden;box-shadow:0 9px 24px rgba(36,52,94,.045)}
+[data-testid="stDataFrame"]:hover,[data-testid="stTable"]:hover{box-shadow:0 16px 32px rgba(36,52,94,.09);transition:box-shadow .25s ease}
+@keyframes ns-campus-drift{
+ 0%{background-position:center,46% 48%,right 8% bottom 5%;transform:scale(1)}
+ 100%{background-position:center,54% 54%,right 18% bottom 12%;transform:scale(1.035)}
+}
+@keyframes ns-hero-cinema{0%{transform:scale(1.015) translate3d(-.4%,0,0)}100%{transform:scale(1.105) translate3d(.6%,-.5%,0)}}
+@keyframes ns-hero-sheen{0%,58%,100%{transform:translateX(-120%)}72%{transform:translateX(120%)}}
+@keyframes ns-photo-float-a{0%,100%{transform:translateY(0) rotate(-7deg)}50%{transform:translateY(-10px) rotate(-4deg)}}
+@keyframes ns-photo-float-b{0%,100%{transform:translateY(0) rotate(7deg)}50%{transform:translateY(9px) rotate(4deg)}}
+@media(max-width:900px){
+ .ns-module-hero-copy{max-width:100%;padding-right:1.4rem}
+ .ns-hero-collage{right:2%;opacity:.32;transform:translateY(-50%) scale(.82)}
+ .ns-module-hero-shade{background:linear-gradient(90deg,rgba(13,25,54,.95),rgba(22,36,73,.78) 68%,rgba(31,43,76,.50))}
+}
+@media(max-width:620px){
+ body:before{opacity:.42;background-size:cover,auto 100%,360px auto}
+ .ns-module-hero{min-height:232px}
+ .ns-module-hero-copy{padding:1.4rem 1.2rem;max-width:100%}
+ .ns-hero-collage{right:-26px;opacity:.17;transform:translateY(-50%) scale(.7)}
+ .ns-module-hero-title{font-size:1.5rem}
+}
+@media(prefers-reduced-motion:reduce){
+ body:before,.ns-module-hero-image,.ns-module-hero:after,.ns-hero-photo-card,.ns-hero-glow{animation:none!important}
+ .ns-module-hero-image{transform:none!important}
+ .metric,.module-card,.action-panel,.next-step-panel,.stButton>button,.stTabs [data-baseweb="tab"]{transition:none!important}
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -847,6 +943,26 @@ def heading(kicker: str, title: str, subtitle: str):
             photo_id, photo_caption = candidate, caption
             break
     photo_url = f"https://images.unsplash.com/{photo_id}?auto=format&fit=crop&w=1800&q=85"
+    # A compact supporting photo collage makes every workspace feel connected
+    # to the real school environment, not just the public overview.
+    supporting_ids = []
+    for label, candidate in NAV_PHOTOS.items():
+        if label.lower() in context and candidate != photo_id:
+            supporting_ids.append(candidate)
+    supporting_ids.extend([
+        "photo-1498243691581-b145c3f54a5a",
+        "photo-1427504494785-3a9ca7044f45",
+        "photo-1509062522246-3755977927d7",
+    ])
+    supporting_ids = list(dict.fromkeys(item for item in supporting_ids if item != photo_id))[:2]
+    collage = "".join(
+        f'<figure class="ns-hero-photo-card ns-hero-photo-card-{index + 1}">'
+        f'<img src="https://images.unsplash.com/{candidate}?auto=format&fit=crop&w=560&q=78" '
+        f'alt="School environment supporting {html_escape(title)}" loading="lazy">'
+        f'<figcaption>{"Learning spaces" if index == 0 else "School community"}</figcaption>'
+        f'</figure>'
+        for index, candidate in enumerate(supporting_ids)
+    )
     st.markdown(
         f'<section class="ns-module-hero">'
         f'<img class="ns-module-hero-image" src="{photo_url}" alt="{html_escape(photo_caption)}" loading="lazy">'
@@ -854,7 +970,9 @@ def heading(kicker: str, title: str, subtitle: str):
         f'<div class="ns-module-hero-copy"><div class="ns-module-kicker">{html_escape(kicker)}</div>'
         f'<div class="ns-module-title">{html_escape(title)}</div>'
         f'<div class="ns-module-subtitle">{html_escape(subtitle)}</div></div>'
+        f'<div class="ns-hero-collage" aria-label="More school photography">{collage}</div>'
         f'<span class="ns-module-orbit ns-orbit-one"></span><span class="ns-module-orbit ns-orbit-two"></span>'
+        f'<span class="ns-hero-glow ns-hero-glow-one"></span><span class="ns-hero-glow ns-hero-glow-two"></span>'
         f'</section>',
         unsafe_allow_html=True,
     )
