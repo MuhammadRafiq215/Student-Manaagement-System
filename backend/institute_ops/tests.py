@@ -104,6 +104,45 @@ class InstituteOperationsAPITests(APITestCase):
         self.assertEqual(lost.status_code, 200, lost.data)
         self.assertEqual(lost.data["status"], "lost")
 
+    def test_library_catalogue_and_physical_copies_are_created_atomically(self):
+        from .models import LibraryBook
+
+        existing = self.post("library-books", {
+            "reference": "BOOK-EXISTING", "title": "Existing title",
+        })
+        self.assertEqual(existing.status_code, 201, existing.data)
+        self.post("library-copies", {
+            "book": existing.data["id"], "barcode": "ROLLBACK-001",
+        })
+
+        rejected = self.client.post(
+            BASE + "library-books/create_with_copies/",
+            {
+                "book": {"reference": "ROLLBACK-BOOK", "title": "Must roll back"},
+                "copy_count": 2, "barcode_prefix": "ROLLBACK",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(rejected.status_code, 400)
+        self.assertFalse(LibraryBook.objects.filter(
+            school=self.school, reference="ROLLBACK-BOOK"
+        ).exists())
+
+        created = self.client.post(
+            BASE + "library-books/create_with_copies/",
+            {
+                "book": {"reference": "BULK-BOOK", "title": "Atomic Catalogue"},
+                "copy_count": 2, "barcode_prefix": "BULK-BOOK",
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(created.status_code, 201, created.data)
+        self.assertEqual(len(created.data["copies"]), 2)
+        self.assertEqual(
+            [item["barcode"] for item in created.data["copies"]],
+            ["BULK-BOOK-001", "BULK-BOOK-002"],
+        )
+
     def test_library_renewal_limit_and_pending_reservation_priority(self):
         book = self.post("library-books", {
             "reference": "BOOK-RENEW-01", "title": "Renewal Policy",
