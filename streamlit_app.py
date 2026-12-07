@@ -4078,7 +4078,15 @@ def operational_workspace(name, module, definitions):
                             if renewals < 2:
                                 actions.insert(0, ("Renew for 14 days", "renew", ""))
                         elif kind == "reservation" and state == "pending":
-                            actions = [("Fulfil reservation", "fulfil", "")]
+                            actions = [
+                                ("Allocate the next available copy", "fulfil", ""),
+                                ("Cancel reservation", "cancel", ""),
+                            ]
+                        elif kind == "reservation" and state == "ready":
+                            actions = [
+                                ("Issue allocated copy to student", "issue", ""),
+                                ("Cancel reservation and release copy", "cancel", ""),
+                            ]
                         elif kind == "copy" and state == "available":
                             actions = [
                                 ("Verify physical copy", "verify", ""),
