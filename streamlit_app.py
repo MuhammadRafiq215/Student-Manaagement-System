@@ -4093,6 +4093,8 @@ def operational_workspace(name, module, definitions):
                             actions = [("Start work", "in_progress", ""), ("Cancel work order", "cancelled", "")]
                         elif state in {"in_progress", "blocked"}:
                             actions = [("Mark completed", "completed", ""), ("Mark blocked", "blocked", "")]
+                    elif module == "facilities" and kind == "inspection" and state == "pending":
+                        actions = [("Mark inspection passed", "complete", "passed"), ("Record follow-up required", "complete", "action_required")]
                     elif module == "hr":
                         if kind == "leave" and state == "pending_approval":
                             actions = [("Approve leave", "review", "approved"), ("Reject leave", "review", "rejected")]
