@@ -62,6 +62,18 @@ class ReadinessAPIView(APIView):
         )
 
 
+class LogoutAPIView(APIView):
+    """Revoke the authenticated API token used by the current client."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        token = request.auth
+        if isinstance(token, Token):
+            token.delete()
+        return Response({"detail": "You have been signed out."}, status=status.HTTP_200_OK)
+
+
 class SchoolSignupAPIView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
