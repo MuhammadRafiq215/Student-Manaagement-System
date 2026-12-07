@@ -57,3 +57,16 @@
 ## Data and history note
 
 The old tracked SQLite file is absent from the current branch, but deleting it in a new commit does not erase it from earlier Git history. If it ever held real personal information or credentials, treat that historical copy as exposed and arrange history cleanup and credential rotation before sharing the repository further.
+
+
+## Northstar Live milestone — in progress
+
+- Every major school workspace heading now uses a topic-specific school/learning photograph with a dark, accessible text overlay, responsive layout and subtle hover zoom.
+- Sidebar navigation items now have small, feature-relevant photographic thumbnails; the Overview module directory uses matching image cards.
+- Added restrained entrance, hover and floating/orbit motion. CSS honours `prefers-reduced-motion` so motion-sensitive visitors can opt out.
+- API readiness now checks database connectivity and the configured cache backend, and reports whether SMTP settings are present without exposing secrets.
+- Added `backend/check_deployment.py`, a fail-fast production configuration validator for the secret key, PostgreSQL runtime/migration URLs, shared Redis cache, SMTP settings, secure mail transport and public host configuration.
+- API startup runs the deployment validator before migrations. Render Blueprint now declares database, cache and SMTP settings as private environment variables.
+- README includes the deployment sequence, secret handling, email smoke test, API health/readiness checks and an institutional data-protection gate.
+- **Not yet live:** no cloud API host, Redis instance, SMTP account or production credentials have been provisioned from this repository session. The account's hosting-provider verification/billing requirements also remain unresolved. No real school records should be entered until an institution-approved deployment and backup/security controls are verified.
+- The current Render Free blueprint is a starter preview configuration, not a recommendation for real institutional records. A school or adult institution account holder must approve and own production hosting and service accounts.
