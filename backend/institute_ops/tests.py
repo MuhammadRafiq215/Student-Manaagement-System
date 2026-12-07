@@ -224,11 +224,11 @@ class InstituteOperationsAPITests(APITestCase):
         )
         first = self.post("library-reservations", {
             "book": book.data["id"], "student": str(self.student.pk),
-            "requested_on": (date.today() - timedelta(days=2)).isoformat(),
+            "requested_on": (date.today() - timedelta(days=1)).isoformat(),
         })
         second = self.post("library-reservations", {
             "book": book.data["id"], "student": str(second_student.pk),
-            "requested_on": (date.today() - timedelta(days=1)).isoformat(),
+            "requested_on": (date.today() - timedelta(days=2)).isoformat(),
         })
         self.assertEqual(first.status_code, 201, first.data)
         self.assertEqual(second.status_code, 201, second.data)
@@ -315,12 +315,12 @@ class InstituteOperationsAPITests(APITestCase):
         )
         first = self.post("library-reservations", {
             "book": book.data["id"], "student": str(self.student.pk),
-            "requested_on": (date.today() - timedelta(days=10)).isoformat(),
+            "requested_on": (date.today() - timedelta(days=2)).isoformat(),
             "expires_on": (date.today() - timedelta(days=1)).isoformat(),
         })
         second = self.post("library-reservations", {
             "book": book.data["id"], "student": str(second_student.pk),
-            "requested_on": (date.today() - timedelta(days=5)).isoformat(),
+            "requested_on": (date.today() - timedelta(days=10)).isoformat(),
         })
         self.assertEqual(first.status_code, 201, first.data)
         self.assertEqual(second.status_code, 201, second.data)
