@@ -709,7 +709,7 @@ html{scroll-behavior:smooth}
 .ns-public-copy{animation:ns-copy-arrive .72s cubic-bezier(.2,.75,.25,1) both}
 .ns-public-photo{isolation:isolate}
 .ns-public-photo>img{animation:ns-photo-breathe 18s ease-in-out infinite alternate;will-change:transform}
-.ns-public-photo:hover>img{transform:scale(1.075) rotate(.35deg);filter:saturate(1.12) contrast(1.02)}
+.ns-public-photo:hover>img{animation-play-state:paused;transform:scale(1.075) rotate(.35deg);filter:saturate(1.12) contrast(1.02)}
 .ns-public-photo:after{content:"";position:absolute;inset:0;border:1px solid rgba(255,255,255,.25);border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
 .ns-eyebrow{animation:ns-chip-arrive .6s .12s both}
 .ns-public-chip{transition:transform .22s ease,background .22s ease,box-shadow .22s ease}
@@ -735,7 +735,7 @@ html{scroll-behavior:smooth}
 .ns-role-copy span{display:block;margin-top:.2rem;color:#e4eaff;font-size:.7rem;line-height:1.45}
 .ns-module-hero{animation:ns-card-arrive .65s cubic-bezier(.2,.75,.25,1) both}
 .ns-module-hero-image{animation:ns-hero-pan 22s ease-in-out infinite alternate}
-.ns-module-hero:hover .ns-module-hero-image{transform:scale(1.075)}
+.ns-module-hero:hover .ns-module-hero-image{animation-play-state:paused;transform:scale(1.075)}
 .ns-module-hero-copy{animation:ns-copy-arrive .72s .08s both}
 .ns-module-kicker{display:inline-block;animation:ns-kicker-glow 4.5s ease-in-out infinite}
 .metric,.panel,.module-card,.action-panel,.next-step-panel{transform:translateZ(0);will-change:transform}
@@ -759,6 +759,7 @@ html{scroll-behavior:smooth}
 [data-testid="stSidebar"] .stButton>button:after{content:"";position:absolute;left:0;top:20%;bottom:20%;width:3px;border-radius:0 5px 5px 0;background:linear-gradient(180deg,#8e9cff,#41c6b0);opacity:0;transform:scaleY(.4);transition:opacity .2s ease,transform .2s ease}
 [data-testid="stSidebar"] .stButton>button[kind="primary"]:after{opacity:1;transform:scaleY(1)}
 [data-testid="stSidebar"] .stButton>button:hover:after{opacity:.7;transform:scaleY(1)}
+@keyframes ns-chip-arrive{from{opacity:0;transform:translateY(7px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes ns-copy-arrive{from{opacity:0;transform:translateY(17px)}to{opacity:1;transform:translateY(0)}}
 @keyframes ns-card-arrive{from{opacity:0;transform:translateY(13px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes ns-photo-breathe{from{transform:scale(1.015)}to{transform:scale(1.07)}}
