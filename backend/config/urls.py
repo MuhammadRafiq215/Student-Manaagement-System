@@ -3,7 +3,7 @@ from django.urls import include, path
 
 from core.auth import ThrottledObtainAuthToken
 from core.views import HealthAPIView, ReadinessAPIView
-from core.security import (SecureSchoolSignupAPIView, EmailVerificationAPIView, PasswordResetRequestAPIView, PasswordResetAPIView, StudentInvitationClaimAPIView, VerificationResendAPIView)
+from core.security import (SecureSchoolSignupAPIView, EmailVerificationAPIView, PasswordResetRequestAPIView, PasswordResetAPIView, StudentInvitationClaimAPIView, StaffInvitationClaimAPIView, VerificationResendAPIView)
 from core.learning import StudentPortalAPIView, FamilyMessageAPIView, AssignmentListCreateAPIView, AssignmentDetailAPIView, AssignmentSubmissionAPIView, AssignmentGradeAPIView
 
 urlpatterns = [
@@ -17,6 +17,7 @@ urlpatterns = [
     path("api/account/password-reset/request/", PasswordResetRequestAPIView.as_view(), name="account-password-reset-request"),
     path("api/account/password-reset/<str:token>/", PasswordResetAPIView.as_view(), name="account-password-reset"),
     path("api/student-invitations/claim/<str:token>/", StudentInvitationClaimAPIView.as_view(), name="student-invitation-claim"),
+    path("api/staff-invitations/claim/<str:token>/", StaffInvitationClaimAPIView.as_view(), name="staff-invitation-claim"),
     path("api/student-portal/", StudentPortalAPIView.as_view(), name="student-portal"),
     path("api/family-messages/", FamilyMessageAPIView.as_view(), name="family-messages"),
     path("api/assignments/", AssignmentListCreateAPIView.as_view(), name="assignment-list-create"),
