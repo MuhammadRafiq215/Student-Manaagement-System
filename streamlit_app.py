@@ -970,42 +970,68 @@ def overview_page():
             setup_years = api_records("/api/academic-years/")
             setup_classes = api_records("/api/classes/")
             setup_subjects = api_records("/api/subjects/")
-        except requests.RequestException:
-            setup_years, setup_classes, setup_subjects = None, None, None
-        if setup_years is not None and not setup_years:
-            with st.container(border=True):
-                st.markdown("### Welcome to your school workspace")
-                st.write("Start with the academic calendar. You can add classes, subjects and staff assignments as your school setup progresses.")
-                with st.form("northstar_first_academic_year"):
-                    st.text_input("Academic year name", value=f"{date.today().year}–{date.today().year + 1}", key="first_year_name")
-                    start_col, end_col = st.columns(2)
-                    first_start = start_col.date_input("Academic year begins", value=date(date.today().year, 8, 1), key="first_year_start")
-                    first_end = end_col.date_input("Academic year ends", value=date(date.today().year + 1, 6, 30), key="first_year_end")
-                    make_current = st.checkbox("Set as current academic year", value=True, key="first_year_current")
-                    create_year = st.form_submit_button("Create academic year and continue", type="primary", use_container_width=True)
-                if create_year:
-                    year_name = st.session_state.get("first_year_name", "").strip()
-                    if not year_name or first_end <= first_start:
-                        st.error("Enter an academic year name and make sure its end date is after its start date.")
-                    else:
-                        try:
-                            api_request("POST", "/api/academic-years/", json={"name": year_name, "starts_on": first_start.isoformat(), "ends_on": first_end.isoformat(), "is_current": make_current})
-                            st.success("Academic year created. Your school foundation is ready for classes and subjects.")
-                            st.rerun()
-                        except requests.RequestException as exc:
-                            st.error(f"Could not create the academic year: {exc}")
-                st.caption("You can continue configuring your school in Classes & Subjects. This setup is saved to your selected school's database.")
-        elif setup_years is not None:
+            setup_campuses = api_records("/api/campuses/")
+            setup_departments = api_records("/api/departments/")
+            setup_staff = api_records("/api/staff/")
+        except (requests.RequestException, RuntimeError) as exc:
+            setup_years = setup_classes = setup_subjects = None
+            setup_campuses = setup_departments = setup_staff = None
+            st.warning(f"The school launch checklist could not load every record. Refresh after checking the school service. ({exc})")
+
+        if setup_years is not None:
+            if not setup_years:
+                with st.container(border=True):
+                    st.markdown("### Start your school's academic year")
+                    st.write("Set the calendar first. Northstar will then help you organise classes, subjects and staff around it.")
+                    with st.form("northstar_first_academic_year"):
+                        st.text_input("Academic year name", value=f"{date.today().year}–{date.today().year + 1}", key="first_year_name")
+                        start_col, end_col = st.columns(2)
+                        first_start = start_col.date_input("Academic year begins", value=date(date.today().year, 8, 1), key="first_year_start")
+                        first_end = end_col.date_input("Academic year ends", value=date(date.today().year + 1, 6, 30), key="first_year_end")
+                        make_current = st.checkbox("Set as current academic year", value=True, key="first_year_current")
+                        create_year = st.form_submit_button("Create academic year and continue", type="primary", use_container_width=True)
+                    if create_year:
+                        year_name = st.session_state.get("first_year_name", "").strip()
+                        if not year_name or first_end <= first_start:
+                            st.error("Enter an academic year name and make sure its end date is after its start date.")
+                        else:
+                            try:
+                                api_request("POST", "/api/academic-years/", json={"name": year_name, "starts_on": first_start.isoformat(), "ends_on": first_end.isoformat(), "is_current": make_current})
+                                st.success("Academic year created. Your school's launch checklist has been updated.")
+                                st.rerun()
+                            except requests.RequestException as exc:
+                                st.error(f"Could not create the academic year: {exc}")
+
             checklist = [
-                ("Academic year", bool(setup_years), "Classes & Subjects"),
-                ("Class sections", bool(setup_classes), "Classes & Subjects"),
-                ("Subject catalogue", bool(setup_subjects), "Classes & Subjects"),
+                ("Academic year", bool(setup_years), "Classes & Subjects", "🗓️", "Set the dates and current teaching year"),
+                ("Main campus", bool(setup_campuses), "Staff & Teachers", "🏫", "Register the school's physical location"),
+                ("Departments", bool(setup_departments), "Staff & Teachers", "🏢", "Organise teams and responsibilities"),
+                ("Class sections", bool(setup_classes), "Classes & Subjects", "📚", "Create year groups and class sections"),
+                ("Subject catalogue", bool(setup_subjects), "Classes & Subjects", "✏️", "Add the subjects your school teaches"),
+                ("Staff directory", bool(setup_staff), "Staff & Teachers", "🧑‍🏫", "Add staff and prepare verified invitations"),
             ]
+            completed = sum(1 for _, ready, _, _, _ in checklist if ready)
+            progress = completed / len(checklist)
             with st.container(border=True):
-                st.markdown("### School setup")
-                st.caption("A short checklist for completing your school's academic foundation.")
-                for label, complete, destination in checklist:
-                    st.markdown(("✓" if complete else "○") + f" **{label}** · " + ("Configured" if complete else f"Next: {destination}"))
+                st.markdown("### Your school's launchpad")
+                st.caption("A guided foundation checklist for setting up a new institutional workspace.")
+                st.progress(progress, text=f"{completed} of {len(checklist)} foundations completed")
+                launch_cols = st.columns(3, gap="medium")
+                for index, (label, ready, destination, symbol, description) in enumerate(checklist):
+                    with launch_cols[index % 3]:
+                        status_label = "READY" if ready else "NEXT STEP"
+                        status_class = "tag-teal" if ready else "tag-violet"
+                        st.markdown(
+                            f'<div class="action-panel" style="min-height:148px"><div class="action-kicker">{symbol} · {status_label}</div><div class="action-title">{label}</div><div class="small-muted">{description}</div><span class="tag {status_class}">{"Configured" if ready else "Set up now"}</span></div>',
+                            unsafe_allow_html=True,
+                        )
+                        if st.button("Review setup →" if ready else "Set up →", key=f"northstar_launch_{label}", use_container_width=True):
+                            set_active_page(destination)
+                            st.rerun()
+                if completed == len(checklist):
+                    st.success("Your school's core foundation is in place. You can now invite your team and begin daily operations.")
+                else:
+                    st.caption("You can complete these steps in any order. Each change is saved to the selected school's own records.")
 
     cols = st.columns(4)
     with cols[0]: metric_card("Enrolled students" if live else "Sample student records", f"{total:,}", "Live school directory" if live else "Fictional preview data", "♧")
