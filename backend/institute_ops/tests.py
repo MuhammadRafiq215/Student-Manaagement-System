@@ -184,6 +184,34 @@ class InstituteOperationsAPITests(APITestCase):
         })
         self.assertEqual(full.status_code, 400)
 
+    def test_transport_route_requires_active_driver_with_unexpired_licence(self):
+        vehicle = self.post("transport-vehicles", {
+            "registration": "BUS-LICENCE-01", "capacity": 24,
+        })
+        route_data = {
+            "code": "LICENCE-ROUTE", "name": "Licence Route",
+            "vehicle": vehicle.data["id"], "driver": str(self.staff.pk),
+        }
+        without_driver_profile = self.post("transport-routes", route_data)
+        self.assertEqual(without_driver_profile.status_code, 400)
+
+        driver = self.post("transport-drivers", {
+            "staff": str(self.staff.pk), "licence_reference": "LIC-EXPIRED",
+            "licence_expires_on": (date.today() - timedelta(days=1)).isoformat(),
+        })
+        self.assertEqual(driver.status_code, 201, driver.data)
+        expired = self.post("transport-routes", route_data)
+        self.assertEqual(expired.status_code, 400)
+
+        renewed = self.client.patch(
+            BASE + f"transport-drivers/{driver.data['id']}/",
+            {"licence_expires_on": (date.today() + timedelta(days=365)).isoformat()},
+            format="json", **self.headers,
+        )
+        self.assertEqual(renewed.status_code, 200, renewed.data)
+        route = self.post("transport-routes", route_data)
+        self.assertEqual(route.status_code, 201, route.data)
+
     def test_leave_requests_require_a_valid_review_transition(self):
         leave = self.post("leave-requests", {
             "staff": str(self.staff.pk), "leave_type": "annual",
