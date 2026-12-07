@@ -3746,7 +3746,7 @@ def portal_overview_page(role):
 
 def sidebar_navigation(available_pages):
     groups = [
-        ("Start here", ["School Registration"]),
+        ("Start here", ["Sign in", "School Registration"]),
         ("Home", ["Overview"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
         ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
