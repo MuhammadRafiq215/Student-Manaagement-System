@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "rest_framework",
     "rest_framework.authtoken",
     "core",
+    "institute_ops",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
