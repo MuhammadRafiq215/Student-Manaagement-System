@@ -634,7 +634,9 @@ class PurchaseRequestViewSet(DomainViewSet):
         if purchase_request.status != "draft":
             raise ValidationError("Only draft requests can be submitted.")
         purchase_request.status = "submitted"
-        purchase_request.save(update_fields=["status", "updated_at"])
+        purchase_request.submitted_by = request.user
+        purchase_request.submitted_at = timezone.now()
+        purchase_request.save(update_fields=["status", "submitted_by", "submitted_at", "updated_at"])
         self.audit(purchase_request, "purchase_request_submitted")
         return Response(self.get_serializer(purchase_request).data)
 
@@ -644,6 +646,8 @@ class PurchaseRequestViewSet(DomainViewSet):
         decision = str(request.data.get("decision", "")).lower()
         if purchase_request.status != "submitted" or decision not in {"approved", "rejected"}:
             raise ValidationError("Only submitted requests can be approved or rejected.")
+        if purchase_request.submitted_by_id == request.user.pk:
+            raise ValidationError("A different authorised person must review a submitted purchase request.")
         purchase_request.status = decision
         purchase_request.reviewed_by = request.user
         purchase_request.reviewed_at = timezone.now()
