@@ -48,6 +48,11 @@ class Migration(migrations.Migration):
             name="staff_profile",
             field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name="account_action_tokens", to="core.staffprofile"),
         ),
+        migrations.AddField(
+            model_name="accountactiontoken",
+            name="invited_role",
+            field=models.CharField(blank=True, max_length=20),
+        ),
         migrations.AlterField(
             model_name="accountactiontoken",
             name="purpose",
