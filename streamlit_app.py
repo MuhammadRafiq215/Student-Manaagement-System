@@ -2831,6 +2831,11 @@ def operational_workspace(name, module, definitions):
         return (row.get("payload") or {}).get("source_fields") or {}
     def count_status(rows, statuses):
         return sum(1 for row in rows if row.get("status") in statuses)
+    def safe_number(value, default=0.0):
+        try:
+            return float(value or 0)
+        except (TypeError, ValueError):
+            return default
 
     if module == "library":
         books = by_type.get("book", [])
@@ -2861,7 +2866,7 @@ def operational_workspace(name, module, definitions):
                 qty = 0
             kind = str(source.get("movement_type", "")).lower()
             balances[code] = balances.get(code, 0) + (qty if kind == "received" else -qty if kind == "issued" else 0)
-        stats = [("Stock items", len(by_type.get("item", [])), "Registered catalogue", "📦"), ("Movement entries", len(movements), "Receipts and issues", "↕️"), ("Units on hand", f"{sum(max(0, v) for v in balances.values()):,.0f}", "Calculated from movement ledger", "📊"), ("Below reorder level", sum(1 for item in by_type.get("item", []) if balances.get(fields_of(item).get("code"), 0) <= float(fields_of(item).get("reorder_level", 0) or 0)), "Review purchasing needs", "⚠️")]
+        stats = [("Stock items", len(by_type.get("item", [])), "Registered catalogue", "📦"), ("Movement entries", len(movements), "Receipts and issues", "↕️"), ("Units on hand", f"{sum(max(0, v) for v in balances.values()):,.0f}", "Calculated from movement ledger", "📊"), ("Below reorder level", sum(1 for item in by_type.get("item", []) if balances.get(fields_of(item).get("code"), 0) <= safe_number(fields_of(item).get("reorder_level"))), "Review purchasing needs", "⚠️")]
     elif module == "procurement":
         requests_pending = [row for row in by_type.get("request", []) if row.get("status") == "pending_approval"]
         stats = [("Suppliers", len(by_type.get("supplier", [])), "Approved supplier register", "🏢"), ("Purchase requests", len(by_type.get("request", [])), "Department requests", "🧾"), ("Awaiting approval", len(requests_pending), "Decision required", "⏳"), ("Purchase orders", len(by_type.get("purchase_order", [])), "Order register", "📑")]
@@ -2983,7 +2988,7 @@ def operational_workspace(name, module, definitions):
         route_rows = []
         for route in by_type.get("route", []):
             source = fields_of(route)
-            capacity = int(float(source.get("capacity", 0) or 0))
+            capacity = int(safe_number(source.get("capacity")))
             used = sum(1 for row in by_type.get("allocation", []) if row.get("status") == "active" and fields_of(row).get("route_code") == source.get("route_code"))
             route_rows.append({"Route": route.get("title"), "Route code": source.get("route_code"), "Seats used": used, "Capacity": capacity, "Seats available": max(capacity - used, 0)})
         if route_rows:
