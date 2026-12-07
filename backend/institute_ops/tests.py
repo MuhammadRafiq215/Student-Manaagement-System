@@ -375,6 +375,11 @@ class InstituteOperationsAPITests(APITestCase):
             "expires_on": (date.today() - timedelta(days=1)).isoformat(),
         })
         self.assertEqual(expired_queue_entry.status_code, 201, expired_queue_entry.data)
+        renewed = self.client.post(
+            BASE + f"library-loans/{loan.data['id']}/renew/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(renewed.status_code, 200, renewed.data)
         returned = self.client.post(
             BASE + f"library-loans/{loan.data['id']}/return/",
             {}, format="json", **self.headers,
