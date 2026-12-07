@@ -10,5 +10,5 @@ font = "sans serif"
 headless = true
 
 [client]
-initial_sidebar_state = "expanded"
+initial_sidebar_state = "locked"
 toolbarMode = "viewer"
