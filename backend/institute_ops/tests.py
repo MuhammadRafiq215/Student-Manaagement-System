@@ -86,6 +86,23 @@ class InstituteOperationsAPITests(APITestCase):
         copy_record = LibraryCopy.objects.get(pk=copy.data["id"])
         self.assertEqual(copy_record.status, "available")
         self.assertEqual(returned.data["status"], "returned")
+        repair = self.client.post(
+            BASE + f"library-copies/{copy.data['id']}/send_to_repair/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(repair.status_code, 200, repair.data)
+        self.assertEqual(repair.data["status"], "repair")
+        restored = self.client.post(
+            BASE + f"library-copies/{copy.data['id']}/restore_available/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(restored.status_code, 200, restored.data)
+        lost = self.client.post(
+            BASE + f"library-copies/{copy.data['id']}/mark_lost/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(lost.status_code, 200, lost.data)
+        self.assertEqual(lost.data["status"], "lost")
 
     def test_library_renewal_limit_and_pending_reservation_priority(self):
         book = self.post("library-books", {
