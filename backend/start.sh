@@ -2,8 +2,11 @@
 set -euo pipefail
 
 # Free Render services do not support a separate pre-deploy command.
-# Apply schema migrations at startup for this single-instance starter deploy.
-# manage.py automatically selects DATABASE_URL_UNPOOLED for migrations.
+# Validate private environment settings before touching the production database.
+# The checker reports variable names only and never prints credential values.
+python check_deployment.py
+
+# Apply schema migrations with the direct/unpooled database endpoint.
 python manage.py migrate --noinput
 
 exec gunicorn config.wsgi:application \

@@ -23,6 +23,8 @@ class ServiceHealthTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], "ok")
         self.assertEqual(response.data["database"], "ok")
+        self.assertEqual(response.data["cache"], "ok")
+        self.assertIn(response.data["email_delivery"], {"configured", "not_configured"})
 
 
 class AuthenticationLifecycleTests(APITestCase):

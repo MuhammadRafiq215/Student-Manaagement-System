@@ -2,8 +2,10 @@ from uuid import UUID, uuid4
 from decimal import Decimal, InvalidOperation
 
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.core.cache import cache
 from django.db import DatabaseError, connection, transaction
 from django.utils.text import slugify
 from django.utils.dateparse import parse_date
@@ -54,11 +56,39 @@ class ReadinessAPIView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+        cache_probe = f"northstar-readiness-{uuid4().hex}"
+        try:
+            cache.set(cache_probe, "ok", timeout=10)
+            cache_status = "ok" if cache.get(cache_probe) == "ok" else "unavailable"
+            cache.delete(cache_probe)
+        except Exception:
+            cache_status = "unavailable"
+
+        email_configured = bool(
+            getattr(settings, "EMAIL_HOST", "")
+            and getattr(settings, "EMAIL_HOST_USER", "")
+            and getattr(settings, "EMAIL_HOST_PASSWORD", "")
+            and getattr(settings, "DEFAULT_FROM_EMAIL", "")
+        )
+        if cache_status != "ok":
+            return Response(
+                {
+                    "status": "error",
+                    "service": "northstar-api",
+                    "database": "ok",
+                    "cache": cache_status,
+                    "email_delivery": "configured" if email_configured else "not_configured",
+                },
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         return Response(
             {
                 "status": "ok",
                 "service": "northstar-api",
                 "database": "ok",
+                "cache": cache_status,
+                "email_delivery": "configured" if email_configured else "not_configured",
             }
         )
 
