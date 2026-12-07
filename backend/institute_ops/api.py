@@ -255,6 +255,14 @@ class LibraryCopyViewSet(DomainViewSet):
         copy = self.get_object()
         if copy.status not in {"available", "on_loan", "repair"}:
             raise ValidationError("This copy cannot be marked lost from its current state.")
+        if copy.status == "on_loan":
+            open_loan = domain.LibraryLoan.objects.select_for_update().filter(
+                copy=copy, status="open"
+            ).first()
+            if open_loan:
+                open_loan.status = "lost"
+                open_loan.save(update_fields=["status", "updated_at"])
+                self.audit(open_loan, "library_loan_marked_lost")
         copy.status = "lost"
         copy.save(update_fields=["status", "updated_at"])
         self.audit(copy, "library_copy_marked_lost")
@@ -282,7 +290,7 @@ class StaffAttendanceViewSet(DomainViewSet):
             raise ValidationError("Only an attendance entry with a valid check-in can be clocked out.")
         if attendance.check_out:
             raise ValidationError("This attendance entry already has a check-out time.")
-        attendance.check_out = timezone.localtime().time()
+        attendance.check_out = timezone.localtime().time().replace(tzinfo=None)
         attendance.save(update_fields=["check_out", "updated_at"])
         self.audit(attendance, "staff_clocked_out")
         return Response(self.get_serializer(attendance).data)
