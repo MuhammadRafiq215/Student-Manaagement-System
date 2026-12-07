@@ -1623,11 +1623,6 @@ class ReportCardSubjectCommentAPIView(APIView):
         return Response({"id": str(row.pk), "teacher_comment": row.teacher_comment})
 
 
-class StaffProfileViewSet(SchoolScopedViewSet):
-    queryset = StaffProfile.objects.all()
-    serializer_class = StaffProfileSerializer
-
-
 class FeeInvoiceViewSet(SchoolScopedViewSet):
     read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
     queryset = FeeInvoice.objects.select_related("student").all()
