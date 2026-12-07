@@ -6,11 +6,12 @@ from rest_framework.test import APITestCase
 
 from core.models import AuditEvent, Campus, School, SchoolMembership, StaffProfile, Student
 from institute_ops.models import (
-    FacilitySpace, InventoryItem, InventoryMovement, LeaveRequest,
-    LibraryBook, LibraryCopy, LibraryLoan, MaintenanceWorkOrder,
-    PayrollRun, Payslip, PurchaseOrder, PurchaseOrderLine, PurchaseRequest,
-    Supplier, TransportAllocation, TransportRoute, TransportVehicle,
-    VisitorProfile, VisitorVisit,
+    FacilityAsset, FacilityBuilding, FacilityInspection, FacilitySpace,
+    InventoryItem, InventoryMovement, LeaveRequest, LibraryBook, LibraryCopy,
+    LibraryLoan, MaintenanceWorkOrder, PayrollRun, Payslip, PurchaseOrder,
+    PurchaseOrderLine, PurchaseRequest, StaffAttendance, Supplier,
+    TransportAllocation, TransportDriver, TransportInspection, TransportRoute,
+    TransportVehicle, VisitorProfile, VisitorVisit,
 )
 
 User = get_user_model()
@@ -310,6 +311,136 @@ class InstituteOperationsAPITests(APITestCase):
         response = self.post("transport-allocations", {
             "route": route.data["id"], "student": str(other_student.pk),
             "starts_on": date.today().isoformat(),
+        })
+        self.assertEqual(response.status_code, 400)
+
+    def test_facility_buildings_spaces_assets_and_inspection_queue(self):
+        building = self.post("facility-buildings", {
+            "code": "BLK-OPS", "name": "Operations Block",
+        })
+        self.assertEqual(building.status_code, 201, building.data)
+        space = self.post("facility-spaces", {
+            "code": "OPS-ROOM-1", "name": "Operations Room",
+            "building_record": building.data["id"], "space_type": "office",
+        })
+        self.assertEqual(space.status_code, 201, space.data)
+        asset = self.post("facility-assets", {
+            "asset_tag": "OPS-ASSET-01", "name": "Projector",
+            "space": space.data["id"], "condition": "good",
+        })
+        self.assertEqual(asset.status_code, 201, asset.data)
+        inspection = self.post("facility-inspections", {
+            "space": space.data["id"], "scheduled_on": date.today().isoformat(),
+        })
+        self.assertEqual(inspection.status_code, 201, inspection.data)
+        due = self.client.get(BASE + "facility-inspections/due_soon/", **self.headers)
+        self.assertEqual(due.status_code, 200)
+        self.assertEqual(len(due.data), 1)
+
+    def test_transport_driver_and_inspection_due_queue(self):
+        driver = self.post("transport-drivers", {
+            "staff": str(self.staff.pk), "licence_reference": "LIC-OPS-001",
+        })
+        self.assertEqual(driver.status_code, 201, driver.data)
+        vehicle = self.post("transport-vehicles", {
+            "registration": "BUS-OPS-03", "capacity": 20,
+        })
+        self.assertEqual(vehicle.status_code, 201, vehicle.data)
+        inspection = self.post("transport-inspections", {
+            "vehicle": vehicle.data["id"], "inspected_on": date.today().isoformat(),
+            "next_due_on": (date.today() + timedelta(days=10)).isoformat(),
+            "outcome": "pass",
+        })
+        self.assertEqual(inspection.status_code, 201, inspection.data)
+        due = self.client.get(BASE + "transport-inspections/due_soon/", **self.headers)
+        self.assertEqual(due.status_code, 200)
+        self.assertEqual(len(due.data), 1)
+
+    def test_staff_attendance_clock_out_action(self):
+        attendance = self.post("staff-attendance", {
+            "staff": str(self.staff.pk), "attendance_date": date.today().isoformat(),
+            "attendance_status": "present", "check_in": "08:00:00",
+        })
+        self.assertEqual(attendance.status_code, 201, attendance.data)
+        result = self.client.post(
+            BASE + f"staff-attendance/{attendance.data['id']}/clock_out/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertTrue(result.data["check_out"])
+
+    def test_visitor_personal_data_is_anonymised_only_after_retention(self):
+        visitor = self.post("visitor-profiles", {
+            "full_name": "Retention Visitor", "phone": "+920000000",
+            "email": "visitor@example.test", "organisation": "Example Group",
+        })
+        self.assertEqual(visitor.status_code, 201, visitor.data)
+        visit = self.post("visitor-visits", {
+            "visitor": visitor.data["id"], "purpose": "Retention test",
+            "retention_until": (date.today() + timedelta(days=30)).isoformat(),
+        })
+        self.assertEqual(visit.status_code, 201, visit.data)
+        premature = self.client.post(
+            BASE + f"visitor-profiles/{visitor.data['id']}/anonymise/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(premature.status_code, 400)
+        from .models import VisitorVisit
+        VisitorVisit.objects.filter(pk=visit.data["id"]).update(
+            retention_until=date.today() - timedelta(days=1)
+        )
+        checked_in = self.client.post(
+            BASE + f"visitor-visits/{visit.data['id']}/check_in/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(checked_in.status_code, 200)
+        active_visit = self.client.post(
+            BASE + f"visitor-profiles/{visitor.data['id']}/anonymise/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(active_visit.status_code, 400)
+        self.client.post(
+            BASE + f"visitor-visits/{visit.data['id']}/check_out/",
+            {}, format="json", **self.headers,
+        )
+        anonymised = self.client.post(
+            BASE + f"visitor-profiles/{visitor.data['id']}/anonymise/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(anonymised.status_code, 200, anonymised.data)
+        self.assertEqual(anonymised.data["full_name"], "Anonymised visitor")
+        self.assertEqual(anonymised.data["phone"], "")
+        self.assertTrue(anonymised.data["anonymised_at"])
+
+    def test_stock_ledger_rows_cannot_be_edited_or_deleted(self):
+        item = self.post("inventory-items", {"sku": "LEDGER-001", "name": "Paper"})
+        movement = self.post("inventory-movements", {
+            "item": item.data["id"], "movement_type": "received", "quantity": "10.000",
+        })
+        self.assertEqual(movement.status_code, 201, movement.data)
+        edited = self.client.patch(
+            BASE + f"inventory-movements/{movement.data['id']}/",
+            {"quantity": "1.000"}, format="json", **self.headers,
+        )
+        self.assertEqual(edited.status_code, 405)
+        deleted = self.client.delete(
+            BASE + f"inventory-movements/{movement.data['id']}/", **self.headers,
+        )
+        self.assertEqual(deleted.status_code, 405)
+
+    def test_campus_membership_cannot_link_staff_from_another_campus(self):
+        other_campus = Campus.objects.create(
+            school=self.school, name="West Campus", code="WEST",
+        )
+        other_staff = StaffProfile.objects.create(
+            school=self.school, employee_number="EMP-WEST",
+            full_name="West Campus Staff", job_title="Teacher",
+            campus=other_campus,
+        )
+        response = self.post("leave-requests", {
+            "staff": str(other_staff.pk), "leave_type": "annual",
+            "starts_on": date.today().isoformat(),
+            "ends_on": (date.today() + timedelta(days=1)).isoformat(),
         })
         self.assertEqual(response.status_code, 400)
 
