@@ -18,7 +18,7 @@ class StudentSerializer(serializers.ModelSerializer):
 
 
 from .models import (
-    AcademicYear, AdmissionApplication, Assessment, AttendanceRecord,
+    AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, Campus,
     AuditEvent, ClassEnrollment, ClassSubject, FeeInvoice, FeePayment,
     GradeEntry, Guardian, SchoolClass, SchoolNotification, StaffProfile,
     StudentGuardian, Subject, TimetableSlot, SchoolAnnouncement, SchoolMembership, OperationalRecord,
@@ -57,6 +57,27 @@ def school_serializer(model):
         "read_only_fields": ("id", "school", "created_at", "updated_at"),
     })
     return type(f"{model.__name__}Serializer", (SchoolOwnedSerializer,), {"Meta": meta})
+
+
+class CampusSerializer(SchoolOwnedSerializer):
+    class Meta:
+        model = Campus
+        fields = "__all__"
+        read_only_fields = ("id", "school", "created_at", "updated_at")
+
+
+class StaffProfileSerializer(SchoolOwnedSerializer):
+    class Meta:
+        model = StaffProfile
+        fields = "__all__"
+        read_only_fields = ("id", "school", "user", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        campus = attrs.get("campus", self.instance.campus if self.instance else None)
+        if campus is not None and not campus.is_active:
+            raise serializers.ValidationError({"campus": "Choose an active campus."})
+        return attrs
 
 
 AcademicYearSerializer = school_serializer(AcademicYear)
@@ -174,7 +195,6 @@ class GuardianSerializer(SchoolOwnedSerializer):
         read_only_fields = ("id", "school", "created_at", "updated_at", "user")
 SchoolClassSerializer = school_serializer(SchoolClass)
 SchoolNotificationSerializer = school_serializer(SchoolNotification)
-StaffProfileSerializer = school_serializer(StaffProfile)
 StudentGuardianSerializer = school_serializer(StudentGuardian)
 SubjectSerializer = school_serializer(Subject)
 TimetableSlotSerializer = school_serializer(TimetableSlot)
