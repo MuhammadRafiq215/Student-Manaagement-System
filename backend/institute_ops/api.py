@@ -271,20 +271,22 @@ class LibraryCopyViewSet(DomainViewSet):
 
     @action(detail=True, methods=["post"])
     def mark_lost(self, request, pk=None):
-        copy = self.get_object()
-        if copy.status not in {"available", "on_loan", "repair"}:
-            raise ValidationError("This copy cannot be marked lost from its current state.")
-        if copy.status == "on_loan":
-            open_loan = domain.LibraryLoan.objects.select_for_update().filter(
-                copy=copy, status="open"
-            ).first()
-            if open_loan:
-                open_loan.status = "lost"
-                open_loan.save(update_fields=["status", "updated_at"])
-                self.audit(open_loan, "library_loan_marked_lost")
-        copy.status = "lost"
-        copy.save(update_fields=["status", "updated_at"])
-        self.audit(copy, "library_copy_marked_lost")
+        with transaction.atomic():
+            copy = self.get_object()
+            copy = domain.LibraryCopy.objects.select_for_update().get(pk=copy.pk)
+            if copy.status not in {"available", "on_loan", "repair"}:
+                raise ValidationError("This copy cannot be marked lost from its current state.")
+            if copy.status == "on_loan":
+                open_loan = domain.LibraryLoan.objects.select_for_update().filter(
+                    copy=copy, status="open"
+                ).first()
+                if open_loan:
+                    open_loan.status = "lost"
+                    open_loan.save(update_fields=["status", "updated_at"])
+                    self.audit(open_loan, "library_loan_marked_lost")
+            copy.status = "lost"
+            copy.save(update_fields=["status", "updated_at"])
+            self.audit(copy, "library_copy_marked_lost")
         return Response(self.get_serializer(copy).data)
 
     @action(detail=True, methods=["post"])
