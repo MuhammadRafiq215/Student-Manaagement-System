@@ -1032,102 +1032,44 @@ header[data-testid="stHeader"]{z-index:999990!important;background:rgba(241,246,
  left:.65rem!important;
  right:auto!important;
 }
-/* Sidebar recovery patch: never hide the host controls needed to reopen it. */
-header [data-testid="stHeaderActionElements"],
-header [data-testid="stHeaderActionElements"] *{
+/* Sidebar recovery: preserve Streamlit's native open/close state.
+   Keep the reopen control visible without forcing the sidebar open via CSS. */
+header [data-testid="stHeaderActionElements"]{
+ display:flex!important;
  visibility:visible!important;
+ opacity:1!important;
  pointer-events:auto!important;
 }
-[data-testid="stSidebar"],
-section[data-testid="stSidebar"],
-aside[data-testid="stSidebar"]{
- display:block!important;
+header [data-testid="stHeaderActionElements"] button,
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"]{
  visibility:visible!important;
  opacity:1!important;
-}
-[data-testid="stSidebar"]{
- width:min(19rem,88vw)!important;
- min-width:min(19rem,88vw)!important;
- max-width:min(19rem,88vw)!important;
- flex:0 0 min(19rem,88vw)!important;
- transform:translateX(0);
-}
-[data-testid="stSidebar"]>div,
-[data-testid="stSidebar"] [data-testid="stSidebarContent"],
-[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{
- visibility:visible!important;
- opacity:1!important;
-}
-[data-testid="stSidebar"] [data-testid="stVerticalBlock"],
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
-[data-testid="stSidebar"] .stButton{
- visibility:visible!important;
-}
-[data-testid="stSidebar"] .stButton>button{
- display:flex!important;
- width:100%!important;
- min-height:2.65rem!important;
- white-space:normal!important;
- opacity:1!important;
- visibility:visible!important;
- color:#f4f7ff!important;
+ pointer-events:auto!important;
 }
 [data-testid="stSidebarCollapsedControl"],
-[data-testid="stSidebarCollapseButton"],
-button[data-testid="stSidebarCollapsedControl"],
-button[data-testid="stSidebarCollapseButton"]{
- display:flex!important;
- visibility:visible!important;
- opacity:1!important;
- pointer-events:auto!important;
- z-index:2147483000!important;
- align-items:center!important;
- justify-content:center!important;
- width:3rem!important;
- height:3rem!important;
- min-width:3rem!important;
- min-height:3rem!important;
- border-radius:13px!important;
- background:linear-gradient(135deg,#536fe9,#805fdf 58%,#118d91)!important;
- border:2px solid #fff!important;
- box-shadow:0 8px 24px rgba(12,28,65,.4)!important;
-}
-[data-testid="stSidebarCollapsedControl"]{
- position:fixed!important;
- top:.7rem!important;
- left:.7rem!important;
- right:auto!important;
-}
 [data-testid="stSidebarCollapseButton"]{
- position:absolute!important;
- top:.65rem!important;
- right:.65rem!important;
- left:auto!important;
+ z-index:10000!important;
+ min-width:2.75rem!important;
+ min-height:2.75rem!important;
+ border:1px solid rgba(255,255,255,.9)!important;
+ border-radius:12px!important;
+ background:linear-gradient(135deg,#536fe9,#805fdf 58%,#118d91)!important;
+ box-shadow:0 5px 18px rgba(12,28,65,.32)!important;
 }
 [data-testid="stSidebarCollapsedControl"] svg,
 [data-testid="stSidebarCollapseButton"] svg{
- display:block!important;
- visibility:visible!important;
- opacity:1!important;
  color:#fff!important;
  fill:#fff!important;
  stroke:#fff!important;
 }
 header[data-testid="stHeader"]{
- display:block!important;
  visibility:visible!important;
  opacity:1!important;
- z-index:2147482000!important;
-}
-@media(max-width:800px){
- [data-testid="stSidebar"]{
-  width:min(19rem,88vw)!important;
-  min-width:min(19rem,88vw)!important;
-  max-width:min(19rem,88vw)!important;
- }
 }
 @media(prefers-reduced-motion:reduce){
- [data-testid="stSidebarCollapsedControl"],[data-testid="stSidebarCollapseButton"]{transition:none!important}
+ [data-testid="stSidebarCollapsedControl"],
+ [data-testid="stSidebarCollapseButton"]{transition:none!important}
 }
 
 </style>
