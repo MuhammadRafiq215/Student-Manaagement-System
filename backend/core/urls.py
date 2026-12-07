@@ -8,7 +8,7 @@ from .views import (
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
     GuardianViewSet, GuardianAccountLinkAPIView, GuardianPortalAPIView, MySchoolsAPIView, SchoolClassViewSet,
     SchoolNotificationViewSet, StudentGuardianViewSet, SchoolAnnouncementViewSet,
-    StudentViewSet, SubjectViewSet, TimetableSlotViewSet,
+    StudentViewSet, SubjectViewSet, TimetableSlotViewSet, LogoutAPIView,
 )
 
 router = DefaultRouter()
@@ -38,6 +38,7 @@ router.register("audit-events", AuditEventViewSet, basename="audit-event")
 from .security import StudentInvitationCreateAPIView, StaffInvitationCreateAPIView
 
 urlpatterns = [
+    path("logout/", LogoutAPIView.as_view(), name="api-logout"),
     path("schools/", MySchoolsAPIView.as_view(), name="my-schools"),
     path("students/<uuid:student_id>/invite/", StudentInvitationCreateAPIView.as_view(), name="student-invite"),
     path("staff/<uuid:staff_id>/invite/", StaffInvitationCreateAPIView.as_view(), name="staff-invite"),

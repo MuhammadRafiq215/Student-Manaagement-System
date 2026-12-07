@@ -4,6 +4,7 @@ from django.utils import timezone
 from django.test import override_settings
 from django.core import mail
 from rest_framework.test import APITestCase
+from rest_framework.authtoken.models import Token
 
 from .models import School, SchoolMembership, Student
 
@@ -22,6 +23,22 @@ class ServiceHealthTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["status"], "ok")
         self.assertEqual(response.data["database"], "ok")
+
+
+class AuthenticationLifecycleTests(APITestCase):
+    def test_sign_out_revokes_the_current_api_token(self):
+        user = User.objects.create_user(
+            username="logout-owner", password="test-password-123"
+        )
+        token = Token.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+
+        response = self.client.post("/api/logout/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Token.objects.filter(pk=token.pk).exists())
+        protected_response = self.client.get("/api/schools/")
+        self.assertEqual(protected_response.status_code, 401)
 
 
 class TenantBoundaryTests(APITestCase):

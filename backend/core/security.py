@@ -295,10 +295,16 @@ class StaffInvitationCreateAPIView(APIView):
         if staff.user_id:
             return Response({"detail": "This staff profile already has an active account link."}, status=409)
         role = str(request.data.get("role", SchoolMembership.Role.TEACHER)).strip().lower()
-        if role not in {SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}:
-            return Response({"detail": "Staff invitations may grant administrator or teacher access only."}, status=400)
-        if role == SchoolMembership.Role.ADMIN and membership.role != SchoolMembership.Role.OWNER:
-            return Response({"detail": "Only the school owner can invite another administrator."}, status=403)
+        allowed_roles = {
+            SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL,
+            SchoolMembership.Role.DEPARTMENT_HEAD, SchoolMembership.Role.TEACHER,
+        }
+        if role not in allowed_roles:
+            return Response({"detail": "Choose teacher, department head, principal or administrator access."}, status=400)
+        if role in {SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL} and membership.role != SchoolMembership.Role.OWNER:
+            return Response({"detail": "Only the school owner can invite a principal or another administrator."}, status=403)
+        if role == SchoolMembership.Role.DEPARTMENT_HEAD and staff.department_record_id is None:
+            return Response({"detail": "Assign this staff profile to a department before inviting a department head."}, status=400)
         if get_user_model().objects.filter(email__iexact=staff.email).exists():
             return Response({"detail": "An account already uses this email. Ask the owner to review the existing account."}, status=409)
         if not _email_ready():
@@ -374,12 +380,19 @@ class StaffInvitationClaimAPIView(APIView):
         except ValidationError as exc:
             return _page("Choose a stronger password", " ".join(exc.messages))
         role = record.invited_role
-        if role not in {SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}:
+        allowed_roles = {
+            SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL,
+            SchoolMembership.Role.DEPARTMENT_HEAD, SchoolMembership.Role.TEACHER,
+        }
+        if role not in allowed_roles:
             return _page("Invitation unavailable", "The assigned role is not valid. Ask your school owner to send a new invitation.")
+        if role == SchoolMembership.Role.DEPARTMENT_HEAD and staff.department_record_id is None:
+            return _page("Department assignment required", "Ask your school administrator to assign this staff profile to a department and send a new invitation.")
         user = User.objects.create_user(username=username, email=staff.email, password=password, is_active=True)
         SchoolMembership.objects.create(
             user=user, school=record.school, role=role,
-            campus=staff.campus if role == SchoolMembership.Role.TEACHER else None,
+            campus=staff.campus if role in {SchoolMembership.Role.TEACHER, SchoolMembership.Role.DEPARTMENT_HEAD} else None,
+            department=staff.department_record if role == SchoolMembership.Role.DEPARTMENT_HEAD else None,
         )
         staff.user = user
         staff.save(update_fields=["user", "updated_at"])

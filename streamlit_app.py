@@ -539,6 +539,81 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+
+/* Northstar public experience — school-first visual storytelling */
+.ns-public-hero{position:relative;display:grid;grid-template-columns:1.08fr .92fr;gap:1.2rem;align-items:stretch;padding:clamp(1.25rem,3vw,2.5rem);border:1px solid #dce3f4;border-radius:28px;background:linear-gradient(125deg,#fff 0%,#eef0ff 43%,#f5edff 72%,#e6f8f2 100%);box-shadow:0 18px 48px rgba(44,57,112,.09);overflow:hidden;animation:ns-enter .55s ease both}
+.ns-public-hero:before{content:"";position:absolute;width:340px;height:340px;border-radius:50%;right:33%;top:-250px;background:rgba(134,103,238,.12);pointer-events:none}
+.ns-public-copy{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.ns-eyebrow{display:inline-flex;align-items:center;gap:.45rem;padding:.38rem .7rem;border:1px solid #d9defc;border-radius:99px;background:rgba(255,255,255,.78);color:#5965d8;font-size:.68rem;font-weight:850;letter-spacing:.12em;text-transform:uppercase}
+.ns-public-title{font:850 clamp(2.1rem,4.6vw,4.15rem)/1.03 'Manrope',sans-serif;letter-spacing:-.065em;color:#182645;margin:1rem 0 .85rem}
+.ns-public-title span{background:linear-gradient(100deg,#5865e8 0%,#8957e8 55%,#0b9f91 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ns-public-lede{max-width:650px;color:#61708c;font-size:1rem;line-height:1.8}
+.ns-public-chips{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1.15rem}
+.ns-public-chip{padding:.4rem .7rem;border:1px solid #e0e5f1;border-radius:99px;background:rgba(255,255,255,.74);font-size:.72rem;font-weight:750;color:#53617d}
+.ns-public-photo{position:relative;min-height:360px;border-radius:22px;overflow:hidden;box-shadow:0 15px 38px rgba(28,42,80,.18);background:#dfe8f3}
+.ns-public-photo>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .8s cubic-bezier(.2,.75,.25,1)}
+.ns-public-photo:hover>img{transform:scale(1.055)}
+.ns-photo-overlay{position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,28,57,.03) 35%,rgba(15,28,57,.72) 100%)}
+.ns-photo-caption{position:absolute;left:1.15rem;right:1.15rem;bottom:1.05rem;color:#fff}
+.ns-photo-caption b{font-size:1.02rem}.ns-photo-caption small{display:block;color:#e2e8f7;margin-top:.2rem}
+.ns-floating-card{position:absolute;z-index:2;top:1.1rem;left:-.65rem;padding:.75rem .95rem;border:1px solid rgba(255,255,255,.8);border-radius:15px;background:rgba(255,255,255,.92);box-shadow:0 10px 30px rgba(24,38,77,.15);backdrop-filter:blur(12px);animation:ns-float 5s ease-in-out infinite}
+.ns-floating-card b{display:block;color:#1b2945;font-size:.86rem}.ns-floating-card small{color:#71809a;font-size:.69rem}
+.ns-section-heading{font:800 1.45rem 'Manrope',sans-serif;color:#1b2945;letter-spacing:-.04em;margin:.3rem 0}
+.ns-section-sub{color:#78869e;font-size:.85rem;line-height:1.7}
+.ns-feature-tile{height:100%;padding:1.05rem;border:1px solid #e4e9f3;border-radius:18px;background:linear-gradient(145deg,#fff,#f8f9ff);transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+.ns-feature-tile:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(44,57,112,.1);border-color:#cbd4f4}
+.ns-feature-icon{display:inline-flex;width:2.35rem;height:2.35rem;align-items:center;justify-content:center;border-radius:12px;background:linear-gradient(135deg,#e9edff,#f1eaff);font-size:1.15rem}
+.ns-feature-tile b{display:block;color:#1c2a46;margin:.7rem 0 .25rem}.ns-feature-tile p{color:#76839b;font-size:.78rem;line-height:1.65;margin:0}
+.ns-image-strip{display:grid;grid-template-columns:1.2fr 1fr;gap:.8rem}
+.ns-image-strip figure{position:relative;height:170px;margin:0;overflow:hidden;border-radius:16px;background:#e5eaf4}
+.ns-image-strip img{width:100%;height:100%;object-fit:cover;transition:transform .55s ease}
+.ns-image-strip figure:hover img{transform:scale(1.05)}
+.ns-image-strip figcaption{position:absolute;left:.8rem;bottom:.7rem;color:#fff;font-size:.74rem;font-weight:800;text-shadow:0 2px 9px rgba(0,0,0,.5)}
+@keyframes ns-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@media(max-width:850px){.ns-public-hero{grid-template-columns:1fr}.ns-public-photo{min-height:270px}.ns-floating-card{left:.7rem}.ns-public-title{font-size:2.5rem}.ns-image-strip{grid-template-columns:1fr 1fr}}
+@media(prefers-reduced-motion:reduce){.ns-public-hero,.ns-floating-card,.ns-public-photo>img,.ns-feature-tile,.ns-image-strip img{animation:none!important;transition:none!important}}
+
+/* Keep Streamlit's host/developer toolbar out of the product interface. */
+div[data-testid="stToolbar"],div[data-testid="stDecoration"],div[data-testid="stSidebarNav"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+header [data-testid="stHeaderActionElements"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+/* Northstar 2.1 — coherent colour, accessible contrast and restrained motion */
+:root{--ns-indigo:#5965e8;--ns-violet:#8957e8;--ns-teal:#0b9f91;--ns-coral:#e86d88;--ns-amber:#d9942d;--ns-sky:#319bd0;--ns-ink:#1b2945;--ns-muted:#6d7b95;--ns-line:#e5eaf4;}
+html{scroll-behavior:smooth}
+.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{background:radial-gradient(ellipse at 7% 2%,rgba(89,101,232,.13),transparent 30%),radial-gradient(ellipse at 95% 8%,rgba(11,159,145,.11),transparent 27%),radial-gradient(ellipse at 68% 96%,rgba(232,109,136,.07),transparent 30%),#f5f7fc!important;}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div:first-child{background:linear-gradient(165deg,#171d3b 0%,#202951 52%,#263b68 100%)!important;border-right:1px solid rgba(166,184,255,.2)!important;}
+[data-testid="stSidebar"] *{color:#eef2ff}
+[data-testid="stSidebar"] .sidebar-brand{color:#fff!important;font-size:1.35rem;letter-spacing:-.05em}
+[data-testid="stSidebar"] .sidebar-sub{color:#aab8e7!important}
+[data-testid="stSidebar"] .sidebar-section{color:#aab8ef!important;font-size:.66rem;letter-spacing:.14em;margin-top:1rem}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p{color:#c0cbed!important}
+[data-testid="stSidebar"] hr{border-color:rgba(204,215,255,.18)!important}
+[data-testid="stSidebar"] .workspace-identity{background:linear-gradient(135deg,rgba(111,130,255,.2),rgba(19,179,161,.13))!important;border:1px solid rgba(198,211,255,.2)!important;border-radius:15px!important;}
+[data-testid="stSidebar"] .identity-kicker{color:#b9c6f1!important}
+[data-testid="stSidebar"] .identity-name{color:#fff!important}
+[data-testid="stSidebar"] .identity-meta{color:#d0d9f4!important}
+[data-testid="stSidebar"] .stButton>button{color:#e9eeff!important;background:rgba(255,255,255,.045)!important;border:1px solid rgba(220,230,255,.09)!important;border-radius:11px!important;min-height:2.55rem;transition:transform .18s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease;}
+[data-testid="stSidebar"] .stButton>button:hover{color:#fff!important;background:rgba(130,151,255,.17)!important;border-color:rgba(184,198,255,.32)!important;transform:translateX(3px);}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{color:#fff!important;background:linear-gradient(105deg,#5968ef,#925be9)!important;border:1px solid rgba(255,255,255,.24)!important;box-shadow:0 7px 20px rgba(20,24,74,.28)!important;}
+[data-testid="stMainBlockContainer"]{max-width:1560px!important}
+.northstar-masthead{background:linear-gradient(110deg,#fff 0%,#eef0ff 37%,#f4edff 68%,#e7f8f3 100%)!important;background-size:180% 180%!important;animation:ns-gradient-drift 16s ease-in-out infinite alternate;border:1px solid #dfe5f4!important;box-shadow:0 8px 26px rgba(42,57,111,.055)!important;}
+.northstar-wordmark span{background:linear-gradient(135deg,var(--ns-indigo),var(--ns-violet),var(--ns-teal))!important}
+.hero{position:relative;overflow:hidden;background:linear-gradient(112deg,#fff 0%,#edf0ff 36%,#f5edff 70%,#e8faf5 100%)!important;border:1px solid #dfe5f5!important;box-shadow:0 12px 34px rgba(49,63,125,.07)!important;animation:ns-enter .42s ease both;}
+.hero:after{content:"";position:absolute;width:260px;height:260px;right:-110px;top:-155px;border-radius:50%;background:linear-gradient(135deg,rgba(89,101,232,.2),rgba(137,87,232,.12),rgba(11,159,145,.13));pointer-events:none;animation:ns-orbit 13s ease-in-out infinite alternate;}
+.metric,.module-card,.panel,.action-panel,.next-step-panel{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease!important;}
+.metric{border-top:3px solid var(--ns-indigo)!important;background:linear-gradient(145deg,#fff,#f7f8ff)!important}
+.metric:hover,.module-card:hover,.panel:hover,.action-panel:hover,.next-step-panel:hover{transform:translateY(-3px);box-shadow:0 13px 28px rgba(43,58,119,.105)!important;border-color:#cbd5f4!important;}
+.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease!important;}
+.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{transform:translateY(-1px);box-shadow:0 7px 17px rgba(64,78,157,.13)!important;filter:saturate(1.08);}
+.stButton>button:active,.stDownloadButton>button:active,.stFormSubmitButton>button:active{transform:scale(.985)}
+[data-testid="stMain"] .stButton>button[kind="primary"],[data-testid="stMain"] .stFormSubmitButton>button[kind="primary"]{background:linear-gradient(105deg,#5368e8 0%,#8759dc 58%,#0c9f91 130%)!important;border:0!important;color:#fff!important;box-shadow:0 6px 16px rgba(83,104,232,.2)!important;}
+.stTabs [data-baseweb="tab"][aria-selected="true"]{background:#eceeff!important;color:#4c59d3!important}
+[data-testid="stProgress"]>div>div>div{background:linear-gradient(90deg,var(--ns-indigo),var(--ns-violet),var(--ns-teal))!important}
+[data-testid="stDataFrame"],[data-testid="stTable"]{border:1px solid #e1e7f2!important;border-radius:13px!important;overflow:hidden}
+@keyframes ns-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ns-gradient-drift{0%{background-position:0% 45%}100%{background-position:100% 55%}}
+@keyframes ns-orbit{0%{transform:translate(0,0) scale(.92)}100%{transform:translate(-18px,14px) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -625,19 +700,18 @@ def students_frame():
     return st.session_state.demo_students.copy(), False
 
 
-def render_login():
+def render_school_registration():
     heading(
-        "NORTHSTAR IDENTITY • ONE PLATFORM, EVERY SCHOOL",
-        "Welcome to Northstar",
-        "A secure, multi-school workspace for school leaders, teachers, families and learners.",
+        "NORTHSTAR IDENTITY • START YOUR INSTITUTION",
+        "Register your school",
+        "Create a secure school workspace. Your owner account is activated only after your official email address is verified.",
     )
-
+    st.markdown("**For school owners and authorised institutional representatives.**")
     # School registration is deliberately placed before the sign-in area so it
     # remains obvious on narrow mobile screens and is never hidden in a tab.
     with st.container(border=True):
         st.markdown("### 🏫 Register your school")
         st.markdown("**Start your school's secure workspace.** The first verified account becomes its school owner.")
-        st.caption("For school owners and authorised institutional representatives.")
         with st.form("northstar_signup_mobile_first"):
             school_name = st.text_input("School or organisation name", placeholder="e.g. Northstar Academy")
             new_username = st.text_input("Choose a username", placeholder="At least 3 characters")
@@ -697,6 +771,20 @@ def render_login():
                         st.error("We could not complete registration. Check the school's email service configuration and try again.")
                     except (KeyError, ValueError):
                         st.error("The registration service returned an unexpected response.")
+
+    st.caption("Registration creates an inactive owner account until the email verification step is completed.")
+    if st.button("Already have an account? Sign in", key="registration_go_to_signin"):
+        set_active_page("Sign in")
+        st.rerun()
+
+
+def render_login():
+    heading(
+        "NORTHSTAR IDENTITY • ONE PLATFORM, EVERY SCHOOL",
+        "Sign in to Northstar",
+        "A secure, multi-school workspace for school leaders, teachers, families and learners.",
+    )
+    st.caption("New to Northstar? Choose **Register School** in the sidebar to create your institution's workspace.")
 
     left, right = st.columns([1.08, .92], gap="large")
     with left:
@@ -809,6 +897,67 @@ def render_login():
         st.markdown('</div>', unsafe_allow_html=True)
     st.caption("Your password is sent to the school identity service over HTTPS and is not stored in the Streamlit session.")
 
+
+def public_landing_page():
+    """Public, school-focused introduction for institutions evaluating Northstar."""
+    st.markdown("""
+    <section class="ns-public-hero">
+      <div class="ns-public-copy">
+        <span class="ns-eyebrow">✦ THE SCHOOL OPERATING SYSTEM</span>
+        <div class="ns-public-title">Every part of your school.<br><span>Moving forward together.</span></div>
+        <p class="ns-public-lede">One connected platform for school leadership, teachers, families and learners. Bring admissions, academics, attendance, communication and school operations into one secure institutional workspace.</p>
+        <div class="ns-public-chips">
+          <span class="ns-public-chip">🏫 Multi-school ready</span>
+          <span class="ns-public-chip">🔐 Role-based access</span>
+          <span class="ns-public-chip">📚 Learning focused</span>
+        </div>
+      </div>
+      <div class="ns-public-photo">
+        <img src="https://images.unsplash.com/photo-1759643740737-9ba5a2e62332?auto=format&fit=crop&w=1500&q=85" alt="Welcoming school campus with outdoor learning and recreation spaces">
+        <div class="ns-photo-overlay"></div>
+        <div class="ns-floating-card"><b>One school. One connected view.</b><small>People · Learning · Operations</small></div>
+        <div class="ns-photo-caption"><b>Built around the life of a school</b><small>From the first enquiry to every learner's next achievement</small></div>
+      </div>
+    </section>
+    """, unsafe_allow_html=True)
+    st.markdown("")
+    cta_left, cta_right, spacer = st.columns([1.15, 1.15, 3.7])
+    with cta_left:
+        if st.button("＋  Register your school", type="primary", use_container_width=True, key="landing_register_school"):
+            set_active_page("Register School")
+            st.rerun()
+    with cta_right:
+        if st.button("Sign in to your school", use_container_width=True, key="landing_signin"):
+            set_active_page("Sign in")
+            st.rerun()
+    st.markdown("")
+    st.markdown('<div class="ns-section-heading">A better-connected school starts here.</div><div class="ns-section-sub">Replace disconnected processes with clear, coordinated workflows — while each institution keeps control of its own people and records.</div>', unsafe_allow_html=True)
+    feature_data = [
+        ("🎓", "Student lifecycle", "Admissions, enrolment, student profiles, attendance and progress in one joined-up journey."),
+        ("🧑‍🏫", "Teaching & learning", "Classes, timetables, assignments, assessments and report cards for everyday teaching."),
+        ("👨‍👩‍👧", "Family partnership", "A dedicated family experience for school updates, linked learners and published progress."),
+        ("📊", "Leadership insight", "Operational dashboards and reports that help school teams understand what needs attention."),
+    ]
+    feature_cols = st.columns(4, gap="medium")
+    for col, (symbol, title, description) in zip(feature_cols, feature_data):
+        with col:
+            st.markdown(f'<div class="ns-feature-tile"><span class="ns-feature-icon">{symbol}</span><b>{title}</b><p>{description}</p></div>', unsafe_allow_html=True)
+    st.markdown("")
+    st.markdown('<div class="ns-section-heading">Spaces that inspire learning.</div><div class="ns-section-sub">A school platform should feel connected to the real places where learning happens.</div>', unsafe_allow_html=True)
+    st.markdown("""
+    <div class="ns-image-strip">
+      <figure><img src="https://images.unsplash.com/photo-1741707596397-efaae09503b5?auto=format&fit=crop&w=1200&q=80" alt="Students studying in a beautiful university library"><figcaption>Spaces for curiosity and discovery</figcaption></figure>
+      <figure><img src="https://images.unsplash.com/photo-1769284008279-46e4c97959db?auto=format&fit=crop&w=1000&q=80" alt="Modern university campus architecture"><figcaption>Institutions built for the future</figcaption></figure>
+    </div>
+    <p style="font-size:.68rem;color:#8792a7;margin:.45rem 0 0">Photography: <a href="https://unsplash.com/photos/school-building-with-modern-skyscrapers-in-background-IY6X1u6kAow" target="_blank" rel="noopener">Tsuyoshi Kozu</a>, <a href="https://unsplash.com/photos/students-study-in-a-beautiful-old-library-JcPr4irSk34" target="_blank" rel="noopener">Zoshua Colah</a> and <a href="https://unsplash.com/photos/modern-university-building-with-large-windows-n6jOSG-IYNg" target="_blank" rel="noopener">Julia Taubitz</a> via Unsplash. Images are illustrative and do not represent a Northstar customer institution.</p>
+    """, unsafe_allow_html=True)
+    st.markdown("")
+    st.markdown('<div class="panel" style="background:linear-gradient(110deg,#202a57,#394c91 58%,#167f7a);border:0;color:white;padding:1.35rem 1.5rem"><div style="font-size:.68rem;font-weight:850;letter-spacing:.14em;color:#cbd4ff">YOUR INSTITUTION. YOUR WORKSPACE.</div><div style="font:800 1.45rem Manrope,sans-serif;color:white;margin:.35rem 0">Give your school one place to move forward.</div><div style="color:#e0e8ff;font-size:.84rem">Register your institution to begin a verified school-owner onboarding journey.</div></div>', unsafe_allow_html=True)
+    if st.button("Start school registration  →", type="primary", key="landing_bottom_register"):
+        set_active_page("Register School")
+        st.rerun()
+
+
 def overview_page():
     frame, live = students_frame()
     total = len(frame)
@@ -822,42 +971,68 @@ def overview_page():
             setup_years = api_records("/api/academic-years/")
             setup_classes = api_records("/api/classes/")
             setup_subjects = api_records("/api/subjects/")
-        except requests.RequestException:
-            setup_years, setup_classes, setup_subjects = None, None, None
-        if setup_years is not None and not setup_years:
-            with st.container(border=True):
-                st.markdown("### Welcome to your school workspace")
-                st.write("Start with the academic calendar. You can add classes, subjects and staff assignments as your school setup progresses.")
-                with st.form("northstar_first_academic_year"):
-                    st.text_input("Academic year name", value=f"{date.today().year}–{date.today().year + 1}", key="first_year_name")
-                    start_col, end_col = st.columns(2)
-                    first_start = start_col.date_input("Academic year begins", value=date(date.today().year, 8, 1), key="first_year_start")
-                    first_end = end_col.date_input("Academic year ends", value=date(date.today().year + 1, 6, 30), key="first_year_end")
-                    make_current = st.checkbox("Set as current academic year", value=True, key="first_year_current")
-                    create_year = st.form_submit_button("Create academic year and continue", type="primary", use_container_width=True)
-                if create_year:
-                    year_name = st.session_state.get("first_year_name", "").strip()
-                    if not year_name or first_end <= first_start:
-                        st.error("Enter an academic year name and make sure its end date is after its start date.")
-                    else:
-                        try:
-                            api_request("POST", "/api/academic-years/", json={"name": year_name, "starts_on": first_start.isoformat(), "ends_on": first_end.isoformat(), "is_current": make_current})
-                            st.success("Academic year created. Your school foundation is ready for classes and subjects.")
-                            st.rerun()
-                        except requests.RequestException as exc:
-                            st.error(f"Could not create the academic year: {exc}")
-                st.caption("You can continue configuring your school in Classes & Subjects. This setup is saved to your selected school's database.")
-        elif setup_years is not None:
+            setup_campuses = api_records("/api/campuses/")
+            setup_departments = api_records("/api/departments/")
+            setup_staff = api_records("/api/staff/")
+        except (requests.RequestException, RuntimeError) as exc:
+            setup_years = setup_classes = setup_subjects = None
+            setup_campuses = setup_departments = setup_staff = None
+            st.warning(f"The school launch checklist could not load every record. Refresh after checking the school service. ({exc})")
+
+        if setup_years is not None:
+            if not setup_years:
+                with st.container(border=True):
+                    st.markdown("### Start your school's academic year")
+                    st.write("Set the calendar first. Northstar will then help you organise classes, subjects and staff around it.")
+                    with st.form("northstar_first_academic_year"):
+                        st.text_input("Academic year name", value=f"{date.today().year}–{date.today().year + 1}", key="first_year_name")
+                        start_col, end_col = st.columns(2)
+                        first_start = start_col.date_input("Academic year begins", value=date(date.today().year, 8, 1), key="first_year_start")
+                        first_end = end_col.date_input("Academic year ends", value=date(date.today().year + 1, 6, 30), key="first_year_end")
+                        make_current = st.checkbox("Set as current academic year", value=True, key="first_year_current")
+                        create_year = st.form_submit_button("Create academic year and continue", type="primary", use_container_width=True)
+                    if create_year:
+                        year_name = st.session_state.get("first_year_name", "").strip()
+                        if not year_name or first_end <= first_start:
+                            st.error("Enter an academic year name and make sure its end date is after its start date.")
+                        else:
+                            try:
+                                api_request("POST", "/api/academic-years/", json={"name": year_name, "starts_on": first_start.isoformat(), "ends_on": first_end.isoformat(), "is_current": make_current})
+                                st.success("Academic year created. Your school's launch checklist has been updated.")
+                                st.rerun()
+                            except requests.RequestException as exc:
+                                st.error(f"Could not create the academic year: {exc}")
+
             checklist = [
-                ("Academic year", bool(setup_years), "Classes & Subjects"),
-                ("Class sections", bool(setup_classes), "Classes & Subjects"),
-                ("Subject catalogue", bool(setup_subjects), "Classes & Subjects"),
+                ("Academic year", bool(setup_years), "Classes & Subjects", "🗓️", "Set the dates and current teaching year"),
+                ("Main campus", bool(setup_campuses), "Staff & Teachers", "🏫", "Register the school's physical location"),
+                ("Departments", bool(setup_departments), "Staff & Teachers", "🏢", "Organise teams and responsibilities"),
+                ("Class sections", bool(setup_classes), "Classes & Subjects", "📚", "Create year groups and class sections"),
+                ("Subject catalogue", bool(setup_subjects), "Classes & Subjects", "✏️", "Add the subjects your school teaches"),
+                ("Staff directory", bool(setup_staff), "Staff & Teachers", "🧑‍🏫", "Add staff and prepare verified invitations"),
             ]
+            completed = sum(1 for _, ready, _, _, _ in checklist if ready)
+            progress = completed / len(checklist)
             with st.container(border=True):
-                st.markdown("### School setup")
-                st.caption("A short checklist for completing your school's academic foundation.")
-                for label, complete, destination in checklist:
-                    st.markdown(("✓" if complete else "○") + f" **{label}** · " + ("Configured" if complete else f"Next: {destination}"))
+                st.markdown("### Your school's launchpad")
+                st.caption("A guided foundation checklist for setting up a new institutional workspace.")
+                st.progress(progress, text=f"{completed} of {len(checklist)} foundations completed")
+                launch_cols = st.columns(3, gap="medium")
+                for index, (label, ready, destination, symbol, description) in enumerate(checklist):
+                    with launch_cols[index % 3]:
+                        status_label = "READY" if ready else "NEXT STEP"
+                        status_class = "tag-teal" if ready else "tag-violet"
+                        st.markdown(
+                            f'<div class="action-panel" style="min-height:148px"><div class="action-kicker">{symbol} · {status_label}</div><div class="action-title">{label}</div><div class="small-muted">{description}</div><span class="tag {status_class}">{"Configured" if ready else "Set up now"}</span></div>',
+                            unsafe_allow_html=True,
+                        )
+                        if st.button("Review setup →" if ready else "Set up →", key=f"northstar_launch_{label}", use_container_width=True):
+                            set_active_page(destination)
+                            st.rerun()
+                if completed == len(checklist):
+                    st.success("Your school's core foundation is in place. You can now invite your team and begin daily operations.")
+                else:
+                    st.caption("You can complete these steps in any order. Each change is saved to the selected school's own records.")
 
     cols = st.columns(4)
     with cols[0]: metric_card("Enrolled students" if live else "Sample student records", f"{total:,}", "Live school directory" if live else "Fictional preview data", "♧")
@@ -1022,6 +1197,42 @@ def admissions_page():
                 frame=pd.DataFrame(records)
                 columns=[x for x in ["application_number","applicant_first_name","applicant_last_name","applying_for_grade","guardian_name","status","created_at"] if x in frame]
                 st.dataframe(frame[columns],use_container_width=True,hide_index=True)
+                st.markdown("#### Application review & enrolment")
+                for application in records:
+                    applicant = str(application.get("applicant_first_name", "")) + " " + str(application.get("applicant_last_name", ""))
+                    with st.expander(str(application.get("application_number", "Application")) + " · " + applicant.strip() + " · " + str(application.get("status", "draft")).replace("_", " ").title()):
+                        st.caption("Applying for " + str(application.get("applying_for_grade", "a place")) + " · Guardian: " + str(application.get("guardian_name", "")) + " · " + str(application.get("guardian_email", "")))
+                        current_status = application.get("status", "draft")
+                        next_steps = {
+                            "draft": [("Submit application", "submitted")],
+                            "submitted": [("Begin review", "under_review")],
+                            "under_review": [("Make offer", "offered"), ("Reject application", "rejected")],
+                            "offered": [("Accept offer", "accepted"), ("Reject application", "rejected")],
+                        }
+                        actions = next_steps.get(current_status, [])
+                        if current_status == "accepted" and not application.get("student"):
+                            if st.button("Complete enrolment & create student record", key="enrol_application_" + str(application["id"]), type="primary"):
+                                try:
+                                    result = api_request("POST", "/api/admissions/" + str(application["id"]) + "/enroll/", json={})
+                                    st.success("Enrolment complete. Admission number: " + str(result.get("admission_number", "")))
+                                    st.rerun()
+                                except requests.HTTPError as exc:
+                                    st.error("Enrolment could not be completed: " + exc.response.text[:300])
+                        elif actions:
+                            action_cols = st.columns(len(actions))
+                            for index, action in enumerate(actions):
+                                label, next_status = action
+                                if action_cols[index].button(label, key="admission_" + str(application["id"]) + "_" + next_status, type="primary" if next_status != "rejected" else "secondary"):
+                                    try:
+                                        api_request("PATCH", "/api/admissions/" + str(application["id"]) + "/", json={"status": next_status})
+                                        st.success("Application moved to " + next_status.replace("_", " ") + ".")
+                                        st.rerun()
+                                    except requests.HTTPError as exc:
+                                        st.error("Status was not changed: " + exc.response.text[:300])
+                        elif current_status == "enrolled":
+                            st.success("Enrolled · Student record " + str(application.get("student", "created")))
+                        else:
+                            st.caption("This application is in a closed state.")
             else:
                 st.info("No applications have been recorded for this school yet.")
             return
@@ -1176,8 +1387,8 @@ def people_page(kind):
                             selected_staff_label = st.selectbox("Staff member", list(candidate_options))
                             invitation_role = st.selectbox(
                                 "Account role",
-                                ["teacher", "admin"] if st.session_state.active_school.get("role") == "owner" else ["teacher"],
-                                format_func=lambda value: "Teacher" if value == "teacher" else "Administrator",
+                                ["teacher", "department_head", "principal", "admin"] if st.session_state.active_school.get("role") == "owner" else ["teacher", "department_head"],
+                                format_func=lambda value: {"teacher": "Teacher", "department_head": "Department head", "principal": "Principal", "admin": "Administrator"}[value],
                             )
                             send_invitation = st.form_submit_button("Send secure invitation", type="primary")
                             if send_invitation:
@@ -1190,6 +1401,42 @@ def people_page(kind):
                                     st.success(result.get("detail", "Invitation sent to the staff member's recorded work email."))
                                 except requests.HTTPError as exc:
                                     st.error(f"Invitation was not sent: {exc.response.text[:300]}")
+
+            if not is_guardian and st.session_state.active_school.get("role") in {"owner", "admin", "principal"}:
+                st.markdown("#### Account activation & onboarding")
+                activation_rows = [{
+                    "Staff member": item.get("full_name", ""),
+                    "Work email": item.get("email", ""),
+                    "Department": next((d.get("name", "") for d in departments if str(d.get("id")) == str(item.get("department_record"))), "Unassigned"),
+                    "Campus": next((c.get("name", "") for c in campuses if str(c.get("id")) == str(item.get("campus"))), "Unassigned"),
+                    "Account": item.get("account_status", "Not activated"),
+                    "Invitation": item.get("invitation_status", "Not invited"),
+                    "Profile": item.get("profile_status", "Needs completion"),
+                    "Profile complete": str(item.get("profile_completion", 0)) + "%",
+                    "Invitation expires": item.get("invitation_expires_at") or "—",
+                } for item in records]
+                if activation_rows:
+                    activation_frame = pd.DataFrame(activation_rows)
+                    st.dataframe(activation_frame, use_container_width=True, hide_index=True)
+                    active_count = sum(1 for item in records if item.get("account_status") == "Active")
+                    pending_count = sum(1 for item in records if item.get("invitation_status") == "Pending")
+                    st.caption(f"{active_count} activated accounts · {pending_count} invitations awaiting activation · {len(records) - active_count} profiles still to onboard")
+                else:
+                    st.info("Add staff profiles to begin account onboarding.")
+                if st.session_state.active_school.get("role") in {"owner", "admin", "principal"}:
+                    try:
+                        audit_rows = api_records("/api/audit-events/")[:8]
+                        if audit_rows:
+                            st.markdown("#### Recent administrative activity")
+                            audit_frame = pd.DataFrame([{
+                                "Action": row.get("action", "").replace("_", " ").title(),
+                                "Record": row.get("object_type", ""),
+                                "When": row.get("created_at", ""),
+                                "Actor": row.get("actor", "System"),
+                            } for row in audit_rows])
+                            st.dataframe(audit_frame, use_container_width=True, hide_index=True)
+                    except requests.RequestException:
+                        st.caption("Administrative activity history is temporarily unavailable.")
 
             st.markdown("#### " + ("Guardian directory" if is_guardian else "Staff directory"))
             if records:
@@ -2478,7 +2725,7 @@ def finance_page():
         billed += due
         collected += received
         outstanding += balance
-        label = "Paid" if balance <= 0 and due > 0 else ("Part paid" if received > 0 else invoice.get("status", "issued").replace("_", " ").title())
+        label = "Paid" if balance <= 0 and due > 0 else ("Overdue" if invoice.get("due_date") and invoice.get("due_date") < date.today().isoformat() and invoice.get("status") not in {"draft", "void"} else ("Part paid" if received > 0 else invoice.get("status", "issued").replace("_", " ").title()))
         invoice_rows.append({"Invoice": invoice.get("invoice_number", ""), "Student ID": str(invoice.get("student", "")), "Description": invoice.get("description", ""), "Due date": invoice.get("due_date", ""), "Billed (PKR)": due, "Paid (PKR)": received, "Balance (PKR)": balance, "Status": label, "_id": str(invoice.get("id", ""))})
     cols = st.columns(4)
     metrics = [("Total billed", f"PKR {billed:,.0f}", f"{len(invoices)} invoices", "🧾"), ("Payments received", f"PKR {collected:,.0f}", f"{len(payments)} receipts recorded", "✓"), ("Outstanding balance", f"PKR {outstanding:,.0f}", "Across current invoices", "◷"), ("Collection rate", f"{(collected / billed * 100):.1f}%" if billed else "—", "Received ÷ billed", "📊")]
@@ -2536,9 +2783,7 @@ def finance_page():
                 if record:
                     try:
                         api_request("POST", "/api/fee-payments/", json={"invoice": str(selected_invoice["id"]), "amount": f"{paid_amount:.2f}", "paid_on": paid_on.isoformat(), "method": method, "reference": reference.strip()})
-                        status_value = "paid" if paid_amount >= remaining else "part_paid"
-                        api_request("PATCH", f'/api/fee-invoices/{selected_invoice["id"]}/', json={"status": status_value})
-                        st.success("Payment receipt recorded. The invoice status has been updated.")
+                        st.success("Payment receipt recorded. The invoice balance and status were updated atomically.")
                         st.rerun()
                     except requests.HTTPError as exc:
                         st.error(f"Payment could not be recorded. Please verify the invoice and receipt details. ({exc.response.status_code})")
@@ -3660,6 +3905,8 @@ def role_workspace(role):
     access = {
         "owner": school_admin_pages,
         "admin": school_admin_pages,
+        "principal": school_admin_pages,
+        "department_head": ["Overview", "Staff & Teachers", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Assignments & Homework", "Events & Calendar"],
         "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
         "guardian": ["Overview", "Family Portal", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
         "student": ["Overview", "Learning Space", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
@@ -3673,7 +3920,7 @@ def portal_overview_page(role):
         "guardian": ("Your family portal", "A clear place for school communication and community updates."),
         "student": ("Your learning space", "A focused home for school life, communication and learning."),
     }
-    title, subtitle = role_titles.get(role, ("Your Northstar workspace", "Welcome to your school community."))
+    title, subtitle = role_titles.get(role, ("Your Northstar workspace", "Your school's learning, communication and progress workspace."))
     if role == "student":
         student_learning_page()
         return
@@ -3720,7 +3967,7 @@ def portal_overview_page(role):
 
 def sidebar_navigation(available_pages):
     groups = [
-        ("Home", ["Overview"]),
+        ("Get started", ["Overview", "Sign in", "Register School"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
         ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
         ("School operations", ["Fees & Finance", "Library", "Transport", "Inventory", "Procurement", "Visitor Management", "Events & Calendar"]),
@@ -3729,22 +3976,21 @@ def sidebar_navigation(available_pages):
     ]
     st.session_state.setdefault(
         "active_page",
-        "Sign in / Create school" if not st.session_state.api_token else "Overview",
+        "Overview" if not st.session_state.api_token else "Overview",
     )
+    if st.session_state.active_page == "Sign in / Create school":
+        st.session_state.active_page = "Overview"
     if st.session_state.active_page not in available_pages:
         st.session_state.active_page = "Overview"
     current = st.session_state.active_page
-    query = st.text_input("Search", key="sidebar_module_search", placeholder="Find a workspace…", label_visibility="collapsed")
     for group_name, group_pages in groups:
         visible = [name for name in group_pages if name in available_pages]
-        if query:
-            visible = [name for name in visible if query.casefold() in name.casefold()]
         if not visible:
             continue
         st.markdown(f'<div class="sidebar-section">{group_name}</div>', unsafe_allow_html=True)
         for name in visible:
             module = next((item for item in MODULES if item[0] == name), None)
-            icon = module[1] if module else "•"
+            icon = module[1] if module else {"Sign in": "🔐", "Register School": "🏫"}.get(name, "•")
             st.button(f"{icon}   {name}", key=f"northstar_nav_{name}", type="primary" if current == name else "secondary", use_container_width=True, on_click=set_active_page, args=(name,))
     return st.session_state.active_page
 
@@ -3754,11 +4000,12 @@ def main():
     available_pages = (
         role_workspace(role)
         if st.session_state.api_token
-        else ["Sign in / Create school"] + [item[0] for item in MODULES]
+        else ["Overview", "Sign in", "Register School"] + [item[0] for item in MODULES if item[0] != "Overview"]
     )
     pages = {
-        "Sign in / Create school": render_login,
-        "Overview": overview_page if role in {"owner", "admin", "visitor"} else lambda: portal_overview_page(role),
+        "Sign in": render_login,
+        "Register School": render_school_registration,
+        "Overview": public_landing_page if role == "visitor" else (overview_page if role in {"owner", "admin", "principal"} else lambda: portal_overview_page(role)),
         "Admissions": admissions_page,
         "Students": students_page,
         "Parents & Guardians": lambda: people_page("Parents & Guardians"),
@@ -3800,19 +4047,26 @@ def main():
                 role = st.session_state.active_school.get("role", "visitor")
                 available_pages = role_workspace(role)
         else:
-            st.markdown('<div class="preview-banner"><span class="preview-dot"></span><span><b>Welcome to your school community</b><small>Explore the tools that bring learning, people and school life together.</small></span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="workspace-identity"><div class="identity-kicker">NORTHSTAR FOR SCHOOLS</div><div class="identity-name">One connected school</div><div class="identity-meta">People · Learning · Operations</div></div>', unsafe_allow_html=True)
             st.caption("Explore the school workspaces and see how each team can work together.")
         st.divider()
         current = sidebar_navigation(available_pages)
         st.divider()
         if st.session_state.api_token:
             st.markdown('<div class="sidebar-section">Account</div>', unsafe_allow_html=True)
-            if st.button("Sign out", key="northstar_signout", use_container_width=True):
+            if st.button("Sign out securely", key="northstar_signout", use_container_width=True):
+                signout_error = None
+                try:
+                    api_request("POST", "/api/logout/")
+                except (requests.RequestException, RuntimeError) as exc:
+                    signout_error = exc
                 st.session_state.api_token = ""
                 st.session_state.api_user = ""
                 st.session_state.api_schools = []
                 st.session_state.active_school = None
-                st.session_state.active_page = "Overview"
+                st.session_state.active_page = "Sign in"
+                if signout_error:
+                    st.session_state["signout_warning"] = "You have been signed out of this browser, but server-side token revocation could not be confirmed."
                 st.rerun()
         else:
             st.caption("Explore the school workspaces and see how each team can work together.")
@@ -3825,8 +4079,11 @@ def main():
             st.session_state.active_page = current
     else:
         current = st.session_state.active_page
-    if current == "Overview" and role in {"teacher", "guardian", "student"}:
+    if current == "Overview" and role in {"teacher", "guardian", "student", "department_head"}:
         pages[current] = lambda: portal_overview_page(role)
+    signout_warning = st.session_state.pop("signout_warning", None)
+    if signout_warning:
+        st.warning(signout_warning)
     school_label = html_escape(st.session_state.active_school.get("name", "School workspace")) if st.session_state.active_school else "Your school, connected"
     st.markdown(f'<div class="topline"><span>WORKSPACE / {current}</span><span>{role.replace("_"," ").title() if role != "visitor" else "School community"}</span></div><div class="northstar-masthead"><div><div class="northstar-wordmark"><span>✦</span>NORTHSTAR</div><div class="northstar-tagline">A connected workspace for the whole school</div></div><div class="northstar-school">{school_label}<br><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div></div>', unsafe_allow_html=True)
     try:

@@ -6,6 +6,14 @@
 ## Implemented
 
 - Streamlit presentation preview with administrator, teacher and student workspace previews.
+- Public visitor Overview redesigned as a school-first institutional landing page with responsive school/campus photography, school registration and sign-in calls to action, feature storytelling and reduced-motion-aware interactions.
+- Owner/admin Overview now includes a live six-part school launchpad for academic year, main campus, departments, class sections, subjects and staff, with completion progress and direct workflow links.
+- Corrected teacher record scoping when a teacher has no campus assignment: academic records are restricted to the teacher's actual class/subject assignments rather than returning no assigned records or exposing school-wide data.
+- Public sidebar now leads with Overview, Register School and Sign in; the generic school-community welcome banner is removed.
+- Streamlit's viewer toolbar mode is configured to hide developer actions from ordinary viewers.
+- Dedicated School Registration navigation alongside a separate sign-in journey; registration continues to use the verified school-owner signup API.
+- Sidebar workspace search removed; refreshed Northstar colour surfaces and restrained CSS micro-interactions respect reduced-motion preferences.
+- Secure sign-out revokes the current Django REST Framework API token, with a regression test.
 - Fictional student/faculty data, student search and filters, attendance and academic charts, announcements and CSV export.
 - Django 5.2 LTS + Django REST Framework backend foundation.
 - School and school-membership models, tenant-scoped student records and per-school admission-number uniqueness.
