@@ -25,6 +25,8 @@ class HasSchoolMembershipAndRole(BasePermission):
                 {
                     SchoolMembership.Role.OWNER,
                     SchoolMembership.Role.ADMIN,
+                    SchoolMembership.Role.PRINCIPAL,
+                    SchoolMembership.Role.DEPARTMENT_HEAD,
                     SchoolMembership.Role.TEACHER,
                 },
             )
@@ -32,6 +34,6 @@ class HasSchoolMembershipAndRole(BasePermission):
         allowed_roles = getattr(
             view,
             "write_roles",
-            {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN},
+            {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL},
         )
         return membership.role in allowed_roles
