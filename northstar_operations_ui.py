@@ -100,8 +100,10 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
         allocations = _list(api_request, BASE + "transport-allocations/")
         inspections = _list(api_request, BASE + "transport-inspections/")
         staff = _list(api_request, "/api/staff/")
+        students = _list(api_request, "/api/students/")
         vehicle_map = {str(item["id"]): item for item in vehicles}
         staff_map = {str(item["id"]): item for item in staff}
+        student_map = {str(item["id"]): item for item in students}
         route_map = {str(item["id"]): item for item in routes}
         rows = []
         for vehicle in vehicles:
@@ -126,7 +128,7 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
             }))
         for allocation in allocations:
             route = route_map.get(str(allocation.get("route")), {})
-            student = _one(_list(api_request, "/api/students/"), "id", allocation.get("student"))
+            student = student_map.get(str(allocation.get("student")), {})
             stop = next((item for item in stops if str(item["id"]) == str(allocation.get("pickup_stop"))), {})
             rows.append(_row(allocation, "allocation", allocation.get("reference"), student.get("admission_number", "Student allocation") if student else "Student allocation", allocation.get("status"), {
                 "student_id": student.get("admission_number") if student else "",
@@ -413,6 +415,16 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
             "condition": values.get("condition", "good").strip().lower().replace(" ", "_"),
         })
 
+    if module == "transport" and kind == "inspection":
+        vehicles = _list(api_request, BASE + "transport-vehicles/")
+        vehicle = _need(_one(vehicles, "registration", values.get("registration")), "Vehicle registration was not found.")
+        return post("transport-inspections", {
+            "vehicle": vehicle["id"], "inspected_on": values["inspected_on"],
+            "next_due_on": values.get("next_due") or None,
+            "outcome": values.get("outcome", "pass").strip().lower(),
+            "notes": values.get("notes", "").strip(),
+        })
+
     if module == "facilities" and kind == "maintenance":
         spaces = _list(api_request, BASE + "facility-spaces/")
         space = _one(spaces, "name", values.get("location"))
@@ -423,6 +435,16 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
             "reference": values.get("ticket", "").strip(), "space": space["id"] if space else None,
             "title": values.get("description", "Maintenance request").strip()[:180],
             "description": values.get("description", "").strip(), "priority": priority,
+        })
+
+    if module == "facilities" and kind == "inspection":
+        spaces = _list(api_request, BASE + "facility-spaces/")
+        space = _need(_one(spaces, "name", values.get("location")), "Facility space was not found.")
+        staff = _list(api_request, "/api/staff/")
+        inspector = _one(staff, "employee_number", values.get("inspector_employee_number"))
+        return post("facility-inspections", {
+            "space": space["id"], "inspector": inspector["id"] if inspector else None,
+            "scheduled_on": values["scheduled_on"], "notes": values.get("notes", "").strip(),
         })
 
     if module == "hr" and kind == "employee":
@@ -457,6 +479,18 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
             "reference": values.get("reference", "").strip(),
             "period_starts_on": values["period_starts_on"],
             "period_ends_on": values["period_ends_on"],
+        })
+
+    if module == "hr" and kind == "payslip":
+        staff = _list(api_request, "/api/staff/")
+        person = _need(_one(staff, "employee_number", values.get("employee_number")), "Employee number was not found.")
+        runs = _list(api_request, BASE + "payroll-runs/")
+        run = _need(_one(runs, "reference", values.get("payroll_reference")), "Payroll reference was not found.")
+        return post("payslips", {
+            "reference": values.get("reference", "").strip(), "payroll_run": run["id"],
+            "staff": person["id"], "base_pay": values["base_pay"],
+            "allowances": values.get("allowances") or "0",
+            "deductions": values.get("deductions") or "0",
         })
 
     if module == "hr" and kind == "payslip":
