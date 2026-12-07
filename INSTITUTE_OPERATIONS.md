@@ -97,7 +97,7 @@ This document describes the specialist workflows implemented by Northstar's Stre
 **Streamlit workflow:** register suppliers; create department purchase requests; submit and approve/reject requests; create a purchase order and its first line atomically from an approved request; issue the order; record goods received against an outstanding order line; review receipts and their linked inventory movements.
 
 **Lifecycle and safeguards:**
-- Only draft requests can be submitted; only submitted requests can be approved or rejected.
+- Only draft requests can be submitted; only submitted requests can be approved or rejected by a different authorised account from the submitter.
 - A purchase order created from the Streamlit workflow must reference an approved purchase request.
 - The order and first line are created in one database transaction. Invalid line data rolls back the order.
 - An order must be issued before goods can be received.
