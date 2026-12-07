@@ -173,11 +173,11 @@ class StudentViewSet(viewsets.ModelViewSet):
 from .models import (
     AcademicYear, AdmissionApplication, Assessment, AttendanceRecord,
     AuditEvent, ClassEnrollment, ClassSubject, FeeInvoice, FeePayment,
-    GradeEntry, Guardian, SchoolClass, SchoolNotification, StaffProfile,
+    GradeEntry, Guardian, SchoolClass, SchoolNotification, StaffProfile, Campus,
     StudentGuardian, Subject, TimetableSlot, SchoolAnnouncement,
 )
 from .serializers import (
-    AcademicYearSerializer, AdmissionApplicationSerializer, AssessmentSerializer,
+    AcademicYearSerializer, AdmissionApplicationSerializer, AssessmentSerializer, CampusSerializer,
     AttendanceRecordSerializer, AuditEventSerializer, ClassEnrollmentSerializer,
     ClassSubjectSerializer, FeeInvoiceSerializer, FeePaymentSerializer,
     GradeEntrySerializer, GuardianSerializer, SchoolClassSerializer,
@@ -529,6 +529,40 @@ class GuardianPortalAPIView(APIView):
             "children": children,
             "announcements": announcements,
         })
+
+
+class CampusViewSet(SchoolScopedViewSet):
+    queryset = Campus.objects.all()
+    serializer_class = CampusSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().filter(is_active=True)
+
+    def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save(update_fields=["is_active", "updated_at"])
+        AuditEvent.objects.create(
+            school=instance.school, actor=self.request.user,
+            action="campus_deactivated", object_type="Campus",
+            object_id=str(instance.pk),
+        )
+
+
+class StaffProfileViewSet(SchoolScopedViewSet):
+    queryset = StaffProfile.objects.select_related("campus").all()
+    serializer_class = StaffProfileSerializer
+
+    def get_queryset(self):
+        return super().get_queryset().filter(is_active=True)
+
+    def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save(update_fields=["is_active", "updated_at"])
+        AuditEvent.objects.create(
+            school=instance.school, actor=self.request.user,
+            action="staff_profile_deactivated", object_type="StaffProfile",
+            object_id=str(instance.pk),
+        )
 
 
 class AcademicYearViewSet(SchoolScopedViewSet):
