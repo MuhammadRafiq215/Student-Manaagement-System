@@ -3906,7 +3906,7 @@ def role_workspace(role):
         "owner": school_admin_pages,
         "admin": school_admin_pages,
         "principal": school_admin_pages,
-        "department_head": ["Overview", "Staff & Teachers", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Assignments & Homework", "Events & Calendar", "Reports & Analytics"],
+        "department_head": ["Overview", "Staff & Teachers", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Assignments & Homework", "Events & Calendar"],
         "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
         "guardian": ["Overview", "Family Portal", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
         "student": ["Overview", "Learning Space", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
