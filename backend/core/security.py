@@ -19,20 +19,24 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import AccountActionToken, AuditEvent, School, SchoolMembership, Student
+from .models import AccountActionToken, AuditEvent, School, SchoolMembership, Student, StaffProfile
 
 
-def _new_action_token(purpose, *, user=None, student=None, school=None, hours=24):
+def _new_action_token(purpose, *, user=None, student=None, staff_profile=None, school=None, invited_role="", hours=24):
     if user is not None:
         AccountActionToken.objects.filter(user=user, purpose=purpose, consumed_at__isnull=True).delete()
     if student is not None:
         AccountActionToken.objects.filter(student=student, purpose=purpose, consumed_at__isnull=True).delete()
+    if staff_profile is not None:
+        AccountActionToken.objects.filter(staff_profile=staff_profile, purpose=purpose, consumed_at__isnull=True).delete()
     raw = secrets.token_urlsafe(32)
     record = AccountActionToken.objects.create(
         purpose=purpose,
         user=user,
         student=student,
+        staff_profile=staff_profile,
         school=school,
+        invited_role=invited_role,
         token_hash=hashlib.sha256(raw.encode("utf-8")).hexdigest(),
         expires_at=timezone.now() + timedelta(hours=hours),
     )
@@ -43,7 +47,7 @@ def _valid_token(raw, purpose):
     if not raw or len(raw) > 200:
         return None
     digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
-    return AccountActionToken.objects.select_related("user", "student", "school").filter(
+    return AccountActionToken.objects.select_related("user", "student", "staff_profile", "staff_profile__campus", "school").filter(
         token_hash=digest,
         purpose=purpose,
         consumed_at__isnull=True,
@@ -264,6 +268,129 @@ class PasswordResetAPIView(APIView):
             from rest_framework.authtoken.models import Token
             Token.objects.filter(user=record.user).delete()
         return _page("Password updated", "Your password has been changed. Sign in again using your new password.", success=True)
+
+
+class StaffInvitationCreateAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "student_invite"
+
+    @transaction.atomic
+    def post(self, request, staff_id):
+        school_id = request.headers.get("X-School-ID")
+        membership = SchoolMembership.objects.filter(
+            user=request.user, school_id=school_id, is_active=True,
+            school__is_active=True,
+            role__in=[SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN],
+        ).select_related("school").first()
+        if membership is None:
+            return Response({"detail": "Only school owners and administrators can invite staff."}, status=403)
+        staff = StaffProfile.objects.select_for_update().select_related("campus").filter(
+            pk=staff_id, school=membership.school, is_active=True
+        ).first()
+        if staff is None:
+            return Response({"detail": "Active staff profile not found in this school."}, status=404)
+        if not staff.email.strip():
+            return Response({"detail": "Add the staff member's verified work email before sending an invitation."}, status=400)
+        if staff.user_id:
+            return Response({"detail": "This staff profile already has an active account link."}, status=409)
+        role = str(request.data.get("role", SchoolMembership.Role.TEACHER)).strip().lower()
+        if role not in {SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}:
+            return Response({"detail": "Staff invitations may grant administrator or teacher access only."}, status=400)
+        if role == SchoolMembership.Role.ADMIN and membership.role != SchoolMembership.Role.OWNER:
+            return Response({"detail": "Only the school owner can invite another administrator."}, status=403)
+        if get_user_model().objects.filter(email__iexact=staff.email).exists():
+            return Response({"detail": "An account already uses this email. Ask the owner to review the existing account."}, status=409)
+        if not _email_ready():
+            return Response({"detail": "Staff invitations are unavailable until school email delivery is configured."}, status=503)
+        raw, _ = _new_action_token(
+            AccountActionToken.Purpose.STAFF_INVITATION,
+            staff_profile=staff, school=membership.school, invited_role=role, hours=48,
+        )
+        invite_url = request.build_absolute_uri(reverse("staff-invitation-claim", kwargs={"token": raw}))
+        try:
+            _send_action_email(
+                "Your Northstar staff account invitation",
+                f"Hello {staff.full_name},\n\n{membership.school.name} has invited you to activate a Northstar staff account with the role: {role}. Use this one-time link within 48 hours:\n{invite_url}\n\nThis invitation is tied to the work email address recorded by your school.",
+                staff.email,
+            )
+        except RuntimeError:
+            return Response({"detail": "The staff invitation could not be delivered. Check the school's email configuration and try again."}, status=503)
+        AuditEvent.objects.create(
+            school=membership.school, actor=request.user, action="staff_invitation_sent",
+            object_type="StaffProfile", object_id=str(staff.pk),
+            details={"role": role, "campus_id": str(staff.campus_id) if staff.campus_id else None},
+        )
+        return Response({"detail": "A one-time staff activation invitation has been sent to the recorded work email."}, status=202)
+
+
+class StaffInvitationClaimAPIView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "student_invite"
+
+    def get(self, request, token):
+        record = _valid_token(token, AccountActionToken.Purpose.STAFF_INVITATION)
+        if record is None or record.staff_profile_id is None:
+            return _page("Invitation unavailable", "This invitation is invalid, expired or has already been used.")
+        staff = record.staff_profile
+        form = """<form method="post"><label for="username">Choose a username</label>
+<input id="username" name="username" minlength="3" maxlength="150" required autocomplete="username">
+<label for="password">Create a password</label><input id="password" name="password" type="password" required autocomplete="new-password">
+<label for="confirm_password">Confirm password</label><input id="confirm_password" name="confirm_password" type="password" required autocomplete="new-password">
+<button type="submit">Activate my staff account</button></form>"""
+        return _page(
+            "Activate your Northstar staff account",
+            f"Welcome {staff.full_name}. This one-time invitation is tied to the work email address recorded by your school ({staff.email}). Your school has assigned the role {record.invited_role}.",
+            form=form,
+        )
+
+    @transaction.atomic
+    def post(self, request, token):
+        record = _valid_token(token, AccountActionToken.Purpose.STAFF_INVITATION)
+        if record is None or record.staff_profile_id is None or record.school_id is None:
+            return _page("Invitation unavailable", "This invitation is invalid, expired or has already been used.")
+        record = AccountActionToken.objects.select_for_update().select_related("staff_profile", "school").get(pk=record.pk)
+        staff = StaffProfile.objects.select_for_update().select_related("campus").get(
+            pk=record.staff_profile_id, school_id=record.school_id
+        )
+        if record.consumed_at or record.expires_at <= timezone.now() or staff.user_id or not staff.is_active:
+            return _page("Invitation unavailable", "This invitation is invalid, expired or has already been used.")
+        User = get_user_model()
+        username = str(request.data.get("username", "")).strip()
+        password = str(request.data.get("password", ""))
+        confirmation = str(request.data.get("confirm_password", ""))
+        if len(username) < 3 or len(username) > 150:
+            return _page("Choose a valid username", "Your username must contain between 3 and 150 characters.")
+        if User.objects.filter(username__iexact=username).exists():
+            return _page("Username unavailable", "That username is already in use. Choose another username.")
+        if not staff.email.strip() or User.objects.filter(email__iexact=staff.email).exists():
+            return _page("Account needs school support", "The recorded work email is unavailable. Ask your school administrator to review this invitation.")
+        if password != confirmation:
+            return _page("Passwords do not match", "Please go back and enter the same password in both fields.")
+        try:
+            validate_password(password)
+        except ValidationError as exc:
+            return _page("Choose a stronger password", " ".join(exc.messages))
+        role = record.invited_role
+        if role not in {SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}:
+            return _page("Invitation unavailable", "The assigned role is not valid. Ask your school owner to send a new invitation.")
+        user = User.objects.create_user(username=username, email=staff.email, password=password, is_active=True)
+        SchoolMembership.objects.create(
+            user=user, school=record.school, role=role,
+            campus=staff.campus if role == SchoolMembership.Role.TEACHER else None,
+        )
+        staff.user = user
+        staff.save(update_fields=["user", "updated_at"])
+        record.consumed_at = timezone.now()
+        record.save(update_fields=["consumed_at"])
+        AuditEvent.objects.create(
+            school=record.school, actor=user, action="staff_account_activated",
+            object_type="StaffProfile", object_id=str(staff.pk),
+            details={"role": role, "campus_id": str(staff.campus_id) if staff.campus_id else None},
+        )
+        return _page("Staff account activated", "Your account is active and securely linked to your school's staff profile. You can now sign in to Northstar.", success=True)
 
 
 class StudentInvitationCreateAPIView(APIView):
