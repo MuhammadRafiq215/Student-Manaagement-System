@@ -1366,6 +1366,26 @@ def people_page(kind):
                                 except requests.HTTPError as exc:
                                     st.error(f"Invitation was not sent: {exc.response.text[:300]}")
 
+            if not is_guardian and st.session_state.active_school.get("role") in {"owner", "admin", "principal"}:
+                st.markdown("#### Account activation & onboarding")
+                activation_rows = [{
+                    "Staff member": item.get("full_name", ""),
+                    "Work email": item.get("email", ""),
+                    "Department": next((d.get("name", "") for d in departments if str(d.get("id")) == str(item.get("department_record"))), "Unassigned"),
+                    "Campus": next((c.get("name", "") for c in campuses if str(c.get("id")) == str(item.get("campus"))), "Unassigned"),
+                    "Account": item.get("account_status", "Not activated"),
+                    "Invitation": item.get("invitation_status", "Not invited"),
+                    "Invitation expires": item.get("invitation_expires_at") or "—",
+                } for item in records]
+                if activation_rows:
+                    activation_frame = pd.DataFrame(activation_rows)
+                    st.dataframe(activation_frame, use_container_width=True, hide_index=True)
+                    active_count = sum(1 for item in records if item.get("account_status") == "Active")
+                    pending_count = sum(1 for item in records if item.get("invitation_status") == "Pending")
+                    st.caption(f"{active_count} activated accounts · {pending_count} invitations awaiting activation · {len(records) - active_count} profiles still to onboard")
+                else:
+                    st.info("Add staff profiles to begin account onboarding.")
+
             st.markdown("#### " + ("Guardian directory" if is_guardian else "Staff directory"))
             if records:
                 frame = pd.DataFrame(records)
