@@ -349,6 +349,7 @@ class GuardianSerializer(SchoolOwnedSerializer):
             if membership and membership.role == SchoolMembership.Role.TEACHER:
                 assigned = Student.objects.filter(
                     pk=student.pk,
+                    status=Student.Status.ACTIVE,
                     class_enrollments__is_active=True,
                     class_enrollments__school_class__class_subjects__teacher=request.user,
                 )
