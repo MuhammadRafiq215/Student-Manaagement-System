@@ -65,6 +65,25 @@ class CampusSerializer(SchoolOwnedSerializer):
         fields = "__all__"
         read_only_fields = ("id", "school", "created_at", "updated_at")
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        school_id = self.context.get("school_id")
+        code = attrs.get("code", self.instance.code if self.instance else "").strip().upper()
+        is_main = attrs.get("is_main", self.instance.is_main if self.instance else False)
+        duplicate_code = Campus.objects.filter(school_id=school_id, code__iexact=code)
+        if self.instance:
+            duplicate_code = duplicate_code.exclude(pk=self.instance.pk)
+        if duplicate_code.exists():
+            raise serializers.ValidationError({"code": "This campus code is already in use by this school."})
+        if is_main:
+            other_main = Campus.objects.filter(school_id=school_id, is_main=True)
+            if self.instance:
+                other_main = other_main.exclude(pk=self.instance.pk)
+            if other_main.exists():
+                raise serializers.ValidationError({"is_main": "This school already has a main campus. Update the existing main campus first."})
+        attrs["code"] = code
+        return attrs
+
 
 class StaffProfileSerializer(SchoolOwnedSerializer):
     class Meta:
