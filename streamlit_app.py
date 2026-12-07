@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from html import escape as html_escape
 from datetime import date, datetime, timedelta
 from uuid import uuid4
@@ -70,6 +71,59 @@ MODULES = [
     ("Procurement","🧾","Purchasing & suppliers","violet"),
     ("Visitor Management","🪪","Reception & visitor log","blue"),
     ("Settings","⚙️","School configuration","violet"),
+]
+
+# Small, topic-specific thumbnails keep the sidebar visual without making it noisy.
+NAV_PHOTOS = {
+    "Overview": "photo-1580582932707-520aed937b7b",
+    "Admissions": "photo-1509062522246-3755977927d7",
+    "Students": "photo-1427504494785-3a9ca7044f45",
+    "Parents & Guardians": "photo-1472162072942-cd5147eb3902",
+    "Family Portal": "photo-1511895426328-dc8714191300",
+    "Staff & Teachers": "photo-1503676260728-1c00da094a0b",
+    "Classes & Subjects": "photo-1498243691581-b145c3f54a5a",
+    "Timetable": "photo-1506784983877-45594efa4cbe",
+    "Attendance": "photo-1509062522246-3755977927d7",
+    "Exams & Gradebook": "photo-1434030216411-0b793f4b4173",
+    "Report Cards": "photo-1523050854058-8df90110c9f1",
+    "Learning Space": "photo-1509062522246-3755977927d7",
+    "Assignments & Homework": "photo-1434030216411-0b793f4b4173",
+    "Fees & Finance": "photo-1554224155-6726b3ff858f",
+    "Library": "photo-1507842217343-583bb7270b66",
+    "Transport": "photo-1544620347-c4fd4a3d5957",
+    "Communications": "photo-1529390079861-591de354faf5",
+    "Community Learning Hub": "photo-1529390079861-591de354faf5",
+    "Events & Calendar": "photo-1461896836934-ffe607ba8211",
+    "Reports & Analytics": "photo-1460925895917-afdab827c52f",
+    "HR & Payroll": "photo-1521737711867-e3b97375f902",
+    "Facilities": "photo-1562774053-701939374585",
+    "Inventory": "photo-1587654780291-39c9404d746b",
+    "Procurement": "photo-1454165804606-c3d57bc86b40",
+    "Visitor Management": "photo-1497366754035-f200968a6e72",
+    "Settings": "photo-1497366811353-6870744d04b2",
+    "Sign in": "photo-1562774053-701939374585",
+    "Register School": "photo-1580582932707-520aed937b7b",
+}
+
+MODULE_HEROES = [
+    (("admission", "enrolment"), "photo-1509062522246-3755977927d7", "A welcoming start to every learner journey"),
+    (("student", "learner"), "photo-1427504494785-3a9ca7044f45", "Every learner, supported to thrive"),
+    (("parent", "guardian", "family"), "photo-1472162072942-cd5147eb3902", "Stronger school and family partnerships"),
+    (("staff", "teacher", "people", "hr"), "photo-1503676260728-1c00da094a0b", "The people who make learning possible"),
+    (("class", "subject", "academic"), "photo-1498243691581-b145c3f54a5a", "Bright spaces for deeper learning"),
+    (("timetable", "schedule"), "photo-1506784983877-45594efa4cbe", "A well-organised day for every class"),
+    (("attendance",), "photo-1509062522246-3755977927d7", "Every school day counts"),
+    (("exam", "gradebook", "assessment", "report"), "photo-1434030216411-0b793f4b4173", "Recognising progress and achievement"),
+    (("learning", "assignment", "homework"), "photo-1509062522246-3755977927d7", "Curiosity turns into lifelong learning"),
+    (("fee", "finance", "payroll"), "photo-1554224155-6726b3ff858f", "Clear, accountable school operations"),
+    (("library",), "photo-1507842217343-583bb7270b66", "A world of ideas, ready to explore"),
+    (("transport",), "photo-1544620347-c4fd4a3d5957", "Safer, more coordinated journeys"),
+    (("communication", "message"), "photo-1529390079861-591de354faf5", "Keeping the whole school connected"),
+    (("community", "event", "calendar"), "photo-1461896836934-ffe607ba8211", "Making room for school life"),
+    (("analytics",), "photo-1460925895917-afdab827c52f", "Turning school information into insight"),
+    (("facility", "campus", "school"), "photo-1562774053-701939374585", "A campus where everyone belongs"),
+    (("inventory", "procurement"), "photo-1587654780291-39c9404d746b", "Every resource in the right place"),
+    (("visitor", "setting", "register"), "photo-1497366754035-f200968a6e72", "A thoughtful welcome at every door"),
 ]
 
 if "demo_students" not in st.session_state:
@@ -614,6 +668,33 @@ html{scroll-behavior:smooth}
 @keyframes ns-gradient-drift{0%{background-position:0% 45%}100%{background-position:100% 55%}}
 @keyframes ns-orbit{0%{transform:translate(0,0) scale(.92)}100%{transform:translate(-18px,14px) scale(1.08)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Photo-led module headers, gentle movement and accessible motion controls */
+.ns-module-hero{position:relative;isolation:isolate;overflow:hidden;min-height:238px;margin:0 0 1.25rem;border-radius:24px;background:#24345b;box-shadow:0 15px 38px rgba(27,42,79,.13);animation:ns-rise-in .55s ease both}
+.ns-module-hero-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 46%;z-index:-2;transform:scale(1.015);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
+.ns-module-hero:hover .ns-module-hero-image{transform:scale(1.055)}
+.ns-module-hero-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(17,29,58,.91) 0%,rgba(24,38,75,.78) 47%,rgba(31,43,76,.18) 100%),linear-gradient(0deg,rgba(20,30,55,.22),transparent 70%)}
+.ns-module-hero-copy{position:relative;max-width:780px;padding:2rem 2.15rem 2.1rem}
+.ns-module-kicker{font-size:.69rem;font-weight:850;letter-spacing:.17em;text-transform:uppercase;color:#c6d3ff;margin-bottom:.5rem}
+.ns-module-title{font:800 clamp(1.65rem,3.2vw,2.45rem) 'Manrope',sans-serif;letter-spacing:-.045em;line-height:1.12;color:#fff!important;margin-bottom:.6rem;text-shadow:0 2px 14px rgba(0,0,0,.14)}
+.ns-module-subtitle{max-width:650px;font-size:.91rem;line-height:1.65;color:#f0f4ff!important}
+.ns-module-orbit{position:absolute;right:7%;top:16%;width:145px;height:145px;border:1px solid rgba(255,255,255,.34);border-radius:50%;pointer-events:none;animation:ns-orbit 18s linear infinite}
+.ns-orbit-two{right:11%;top:28%;width:82px;height:82px;border-color:rgba(255,255,255,.2);animation-direction:reverse;animation-duration:13s}
+.ns-public-photo img,.ns-image-strip img{transition:transform .7s cubic-bezier(.2,.7,.2,1),filter .5s ease}
+.ns-public-photo:hover img,.ns-image-strip figure:hover img{transform:scale(1.045);filter:saturate(1.08)}
+.ns-feature-tile,.action-panel,.module-card,.metric{transition:transform .22s ease,box-shadow .22s ease,border-color .22s ease}
+.ns-feature-tile:hover,.action-panel:hover,.module-card:hover,.metric:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(36,52,94,.10)!important}
+[data-testid="stSidebar"] .stButton>button{display:flex!important;align-items:center!important;gap:.15rem!important}
+[data-testid="stSidebar"] .stButton>button::before{transition:transform .2s ease,filter .2s ease}
+[data-testid="stSidebar"] .stButton>button:hover::before{transform:scale(1.08) rotate(-2deg);filter:saturate(1.15)}
+.ns-public-hero{animation:ns-rise-in .65s ease both}
+.ns-floating-card{animation:ns-float 5s ease-in-out infinite}
+@keyframes ns-rise-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ns-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+@keyframes ns-orbit{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@media(max-width:800px){.ns-module-hero{min-height:220px;border-radius:18px}.ns-module-hero-copy{padding:1.45rem}.ns-module-orbit{right:-3%;opacity:.45}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.ns-module-hero-image{transform:none!important}}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -666,9 +747,24 @@ def api_readiness():
 
 
 def heading(kicker: str, title: str, subtitle: str):
+    """A distinct, photo-led banner for each school workflow."""
+    context = f"{kicker} {title}".lower()
+    photo_id = "photo-1580582932707-520aed937b7b"
+    photo_caption = "A connected school community"
+    for keywords, candidate, caption in MODULE_HEROES:
+        if any(word in context for word in keywords):
+            photo_id, photo_caption = candidate, caption
+            break
+    photo_url = f"https://images.unsplash.com/{photo_id}?auto=format&fit=crop&w=1800&q=85"
     st.markdown(
-        f'<div class="hero"><div class="kicker">{kicker}</div>'
-        f'<div class="hero-title">{title}</div><div class="hero-sub">{subtitle}</div></div>',
+        f'<section class="ns-module-hero">'
+        f'<img class="ns-module-hero-image" src="{photo_url}" alt="{html_escape(photo_caption)}" loading="lazy">'
+        f'<div class="ns-module-hero-shade"></div>'
+        f'<div class="ns-module-hero-copy"><div class="ns-module-kicker">{html_escape(kicker)}</div>'
+        f'<div class="ns-module-title">{html_escape(title)}</div>'
+        f'<div class="ns-module-subtitle">{html_escape(subtitle)}</div></div>'
+        f'<span class="ns-module-orbit ns-orbit-one"></span><span class="ns-module-orbit ns-orbit-two"></span>'
+        f'</section>',
         unsafe_allow_html=True,
     )
 
@@ -3991,7 +4087,19 @@ def sidebar_navigation(available_pages):
         for name in visible:
             module = next((item for item in MODULES if item[0] == name), None)
             icon = module[1] if module else {"Sign in": "🔐", "Register School": "🏫"}.get(name, "•")
-            st.button(f"{icon}   {name}", key=f"northstar_nav_{name}", type="primary" if current == name else "secondary", use_container_width=True, on_click=set_active_page, args=(name,))
+            nav_key = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+            photo_id = NAV_PHOTOS.get(name)
+            if photo_id:
+                thumb_url = f"https://images.unsplash.com/{photo_id}?auto=format&fit=crop&w=96&h=96&q=70"
+                st.markdown(
+                    f'<style>div[class*="st-key-northstar_nav_{nav_key}"] button::before{{'
+                    f'content:"";display:inline-block;width:27px;height:27px;flex:0 0 27px;'
+                    f'margin-right:9px;vertical-align:middle;border-radius:8px;'
+                    f'background-image:url("{thumb_url}");background-size:cover;background-position:center;'
+                    f'box-shadow:0 2px 7px rgba(0,0,0,.16);}}</style>',
+                    unsafe_allow_html=True,
+                )
+            st.button(f"{icon}   {name}", key=f"northstar_nav_{nav_key}", type="primary" if current == name else "secondary", use_container_width=True, on_click=set_active_page, args=(name,))
     return st.session_state.active_page
 
 
