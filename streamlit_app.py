@@ -1050,6 +1050,7 @@ def people_page(kind):
         try:
             records = api_records(endpoint)
             campuses = [] if is_guardian else api_records("/api/campuses/")
+            departments = [] if is_guardian else api_records("/api/departments/")
             a, b, c = st.columns(3)
             with a:
                 metric_card("Records", str(len(records)), "Active school records", "♡" if is_guardian else "♙")
@@ -1059,6 +1060,27 @@ def people_page(kind):
                 metric_card("Workspace", st.session_state.active_school["name"], "Selected institution", "✦")
 
             if not is_guardian and st.session_state.active_school.get("role") in {"owner", "admin"}:
+                with st.expander("＋ Create a department", expanded=False):
+                    with st.form("northstar_create_department"):
+                        department_name = st.text_input("Department name")
+                        department_code = st.text_input("Department code")
+                        department_description = st.text_input("Department purpose (optional)")
+                        save_department = st.form_submit_button("Create department", type="primary")
+                        if save_department:
+                            if not department_name.strip() or not department_code.strip():
+                                st.error("Department name and code are required.")
+                            else:
+                                try:
+                                    api_request("POST", "/api/departments/", json={
+                                        "name": department_name.strip(),
+                                        "code": department_code.strip().upper(),
+                                        "description": department_description.strip(),
+                                    })
+                                    st.success("Department created.")
+                                    st.rerun()
+                                except requests.HTTPError as exc:
+                                    st.error(f"Department was not created: {exc.response.text[:300]}")
+
                 with st.expander("＋ Register a campus", expanded=not campuses):
                     with st.form("northstar_create_campus"):
                         campus_name = st.text_input("Campus name")
@@ -1103,7 +1125,9 @@ def people_page(kind):
                         employee_number = st.text_input("Employee number")
                         full_name = st.text_input("Full name")
                         email = st.text_input("Work email")
-                        department = st.text_input("Department")
+                        department_options = {"Select a department": None}
+                        department_options.update({item["name"]: item["id"] for item in departments})
+                        department_label = st.selectbox("Department", list(department_options))
                         job_title = st.text_input("Job title")
                         campus_options = {"Unassigned": None}
                         campus_options.update({
@@ -1115,7 +1139,9 @@ def people_page(kind):
                         save = st.form_submit_button("Save staff record", type="primary")
                         payload = {
                             "employee_number": employee_number.strip(), "full_name": full_name.strip(),
-                            "email": email.strip(), "department": department.strip(),
+                            "email": email.strip(),
+                            "department": next((item["name"] for item in departments if item["id"] == department_options[department_label]), ""),
+                            "department_record": department_options[department_label],
                             "job_title": job_title.strip(), "campus": campus_options[campus_label],
                             "joined_on": joined_on.isoformat() if joined_on else None,
                         }
@@ -1138,9 +1164,39 @@ def people_page(kind):
                     st.dataframe(campus_frame[preferred], use_container_width=True, hide_index=True)
                 else:
                     st.info("Register your first campus to establish the school's physical locations.")
+            if not is_guardian and st.session_state.active_school.get("role") in {"owner", "admin"}:
+                invite_candidates = [item for item in records if not item.get("user") and str(item.get("email", "")).strip()]
+                if invite_candidates:
+                    with st.expander("✉ Invite a staff member to activate their account"):
+                        candidate_options = {
+                            f'{item.get("full_name", "Staff member")} · {item.get("email", "")}': item
+                            for item in invite_candidates
+                        }
+                        with st.form("northstar_staff_invitation"):
+                            selected_staff_label = st.selectbox("Staff member", list(candidate_options))
+                            invitation_role = st.selectbox(
+                                "Account role",
+                                ["teacher", "admin"] if st.session_state.active_school.get("role") == "owner" else ["teacher"],
+                                format_func=lambda value: "Teacher" if value == "teacher" else "Administrator",
+                            )
+                            send_invitation = st.form_submit_button("Send secure invitation", type="primary")
+                            if send_invitation:
+                                try:
+                                    result = api_request(
+                                        "POST",
+                                        f'/api/staff/{candidate_options[selected_staff_label]["id"]}/invite/',
+                                        json={"role": invitation_role},
+                                    )
+                                    st.success(result.get("detail", "Invitation sent to the staff member's recorded work email."))
+                                except requests.HTTPError as exc:
+                                    st.error(f"Invitation was not sent: {exc.response.text[:300]}")
+
             st.markdown("#### " + ("Guardian directory" if is_guardian else "Staff directory"))
             if records:
                 frame = pd.DataFrame(records)
+                if not is_guardian and "department_record" in frame.columns:
+                    department_names = {str(item["id"]): item["name"] for item in departments}
+                    frame["department_record"] = frame["department_record"].map(lambda value: department_names.get(str(value), "Unassigned") if value else "Unassigned")
                 if not is_guardian and "campus" in frame.columns:
                     campus_names = {str(item["id"]): item["name"] for item in campuses}
                     frame["campus"] = frame["campus"].map(lambda value: campus_names.get(str(value), "Unassigned") if value else "Unassigned")
