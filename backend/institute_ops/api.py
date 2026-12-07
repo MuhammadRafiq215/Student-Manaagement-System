@@ -201,6 +201,25 @@ class DomainViewSet(viewsets.ModelViewSet):
             details=details or {},
         )
 
+    @action(detail=True, methods=["get"])
+    def history(self, request, pk=None):
+        instance = self.get_object()
+        events = AuditEvent.objects.filter(
+            school=instance.school,
+            object_type=instance.__class__.__name__,
+            object_id=str(instance.pk),
+        ).select_related("actor").order_by("-created_at")[:100]
+        return Response([{
+            "id": event.pk,
+            "action": event.action,
+            "details": event.details,
+            "created_at": event.created_at.isoformat(),
+            "actor": (
+                event.actor.get_full_name() or event.actor.get_username()
+                if event.actor else "System"
+            ),
+        } for event in events])
+
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
         if not any(field.name == "status" for field in instance._meta.fields):
