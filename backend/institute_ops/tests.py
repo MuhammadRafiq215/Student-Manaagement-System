@@ -350,6 +350,39 @@ class InstituteOperationsAPITests(APITestCase):
         })
         self.assertEqual(invalid_dates.status_code, 400)
 
+    def test_returned_copy_does_not_auto_allocate_to_an_expired_pending_reservation(self):
+        book = self.post("library-books", {
+            "reference": "BOOK-STALE-QUEUE", "title": "Expired Queue Entry",
+        })
+        copy = self.post("library-copies", {
+            "book": book.data["id"], "barcode": "STALE-QUEUE-COPY",
+        })
+        loan = self.post("library-loans", {
+            "copy": copy.data["id"], "student": str(self.student.pk),
+            "due_on": (date.today() + timedelta(days=7)).isoformat(),
+        })
+        second_student = Student.objects.create(
+            school=self.school, admission_number="OPS-STALE-02",
+            first_name="Mina", last_name="Example",
+        )
+        expired_queue_entry = self.post("library-reservations", {
+            "book": book.data["id"], "student": str(second_student.pk),
+            "requested_on": (date.today() - timedelta(days=10)).isoformat(),
+            "expires_on": (date.today() - timedelta(days=1)).isoformat(),
+        })
+        self.assertEqual(expired_queue_entry.status_code, 201, expired_queue_entry.data)
+        returned = self.client.post(
+            BASE + f"library-loans/{loan.data['id']}/return/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(returned.status_code, 200, returned.data)
+        from .models import LibraryCopy, LibraryReservation
+        copy_record = LibraryCopy.objects.get(pk=copy.data["id"])
+        reservation_record = LibraryReservation.objects.get(pk=expired_queue_entry.data["id"])
+        self.assertEqual(copy_record.status, "available")
+        self.assertEqual(reservation_record.status, "pending")
+        self.assertIsNone(reservation_record.copy_id)
+
     def test_transport_route_capacity_and_duplicate_student_protection(self):
         vehicle = self.post("transport-vehicles", {
             "registration": "BUS-OPS-01", "capacity": 1, "vehicle_type": "bus",
