@@ -75,8 +75,9 @@ class InstituteOperationsAPITests(APITestCase):
             {}, format="json", **self.headers,
         )
         self.assertEqual(returned.status_code, 200, returned.data)
-        copy.refresh_from_db()
-        self.assertEqual(copy.status, "available")
+        from .models import LibraryCopy
+        copy_record = LibraryCopy.objects.get(pk=copy.data["id"])
+        self.assertEqual(copy_record.status, "available")
         self.assertEqual(returned.data["status"], "returned")
 
     def test_transport_route_capacity_and_duplicate_student_protection(self):
@@ -257,8 +258,9 @@ class InstituteOperationsAPITests(APITestCase):
             "quantity_received": "6.000",
         })
         self.assertEqual(received.status_code, 201, received.data)
-        order.refresh_from_db()
-        self.assertEqual(order.status, "partially_received")
+        from .models import PurchaseOrder
+        order_record = PurchaseOrder.objects.get(pk=order.data["id"])
+        self.assertEqual(order_record.status, "partially_received")
         self.assertEqual(InventoryMovement.objects.filter(item_id=item.data["id"], movement_type="received").count(), 1)
 
     def test_visitor_check_in_and_check_out_are_explicit_actions(self):
