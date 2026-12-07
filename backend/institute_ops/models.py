@@ -71,6 +71,8 @@ class LibraryLoan(DomainEntity):
     issued_on = models.DateField(default=timezone.localdate)
     due_on = models.DateField()
     returned_on = models.DateField(null=True, blank=True)
+    renewal_count = models.PositiveSmallIntegerField(default=0)
+    renewed_at = models.DateTimeField(null=True, blank=True)
     issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     returned_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
