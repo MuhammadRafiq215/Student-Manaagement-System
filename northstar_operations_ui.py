@@ -100,7 +100,7 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
             rows.append(_row(loan, "loan", loan.get("reference"), book.get("title", "Library loan"), state, {
                 "book_reference": book.get("reference"), "borrower_id": student.get("admission_number") or loan.get("borrower_name"),
                 "issued_on": loan.get("issued_on"), "due_on": loan.get("due_on"),
-                "barcode": copy.get("barcode"),
+                "renewal_count": loan.get("renewal_count", 0), "barcode": copy.get("barcode"),
             }))
         for reservation in reservations:
             book = book_map.get(str(reservation.get("book")), {})
