@@ -1028,7 +1028,7 @@ header[data-testid="stHeader"]{
   backdrop-filter:blur(14px);
 }
 @media(max-width:800px){
-  [data-testid="stSidebar"][aria-expanded="true"]{min-width:min(88vw,340px)!important;}
+  [data-testid="stSidebar"][aria-expanded="true"]{width:min(88vw,340px)!important;min-width:min(88vw,340px)!important;}
   .ns-explore-tile{min-height:120px;}
 }
 @media(prefers-reduced-motion:reduce){
