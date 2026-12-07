@@ -669,6 +669,13 @@ html{scroll-behavior:smooth}
 @keyframes ns-orbit{0%{transform:translate(0,0) scale(.92)}100%{transform:translate(-18px,14px) scale(1.08)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation:none!important;transition:none!important}}
 
+
+.module-card{overflow:hidden;padding:0 0 1rem!important}
+.module-photo{height:104px;overflow:hidden;border-radius:13px 13px 0 0;margin:-1px -1px .8rem}
+.module-photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .65s cubic-bezier(.2,.7,.2,1),filter .45s ease}
+.module-card:hover .module-photo img{transform:scale(1.07);filter:saturate(1.12)}
+.module-card .module-icon,.module-card .module-title,.module-card .module-sub{margin-left:1rem;margin-right:1rem}
+
 /* Photo-led module headers, gentle movement and accessible motion controls */
 .ns-module-hero{position:relative;isolation:isolate;overflow:hidden;min-height:238px;margin:0 0 1.25rem;border-radius:24px;background:#24345b;box-shadow:0 15px 38px rgba(27,42,79,.13);animation:ns-rise-in .55s ease both}
 .ns-module-hero-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 46%;z-index:-2;transform:scale(1.015);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
@@ -740,10 +747,21 @@ def api_readiness():
         payload = response.json()
         return {
             "configured": True,
-            "ready": payload.get("status") == "ok" and payload.get("database") == "ok",
+            "ready": (
+                payload.get("status") == "ok"
+                and payload.get("database") == "ok"
+                and payload.get("cache", "ok") == "ok"
+            ),
+            "database": payload.get("database", "unknown"),
+            "cache": payload.get("cache", "unknown"),
+            "email_delivery": payload.get("email_delivery", "unknown"),
         }
     except (requests.RequestException, ValueError):
-        return {"configured": True, "ready": False}
+        return {
+            "configured": True, "ready": False,
+            "database": "unavailable", "cache": "unavailable",
+            "email_delivery": "unknown",
+        }
 
 
 def heading(kicker: str, title: str, subtitle: str):
@@ -1168,7 +1186,15 @@ def overview_page():
     cols = st.columns(3, gap="large")
     for i,(name,icon,desc,color) in enumerate(MODULES):
         with cols[i%3]:
-            st.markdown(f'<div class="module-card module-{color}"><div class="module-icon">{icon}</div><div class="module-title">{name}</div><div class="module-sub">{desc}</div></div>',unsafe_allow_html=True)
+            photo_id = NAV_PHOTOS.get(name, NAV_PHOTOS["Overview"])
+            photo_url = f"https://images.unsplash.com/{photo_id}?auto=format&fit=crop&w=760&h=360&q=80"
+            st.markdown(
+                f'<div class="module-card module-{color}">'
+                f'<div class="module-photo"><img src="{photo_url}" alt="{html_escape(name)} workspace illustration" loading="lazy"></div>'
+                f'<div class="module-icon">{icon}</div><div class="module-title">{html_escape(name)}</div>'
+                f'<div class="module-sub">{html_escape(desc)}</div></div>',
+                unsafe_allow_html=True,
+            )
             if st.button("Open workspace  →", key=f"overview_open_{name}", use_container_width=True):
                 set_active_page(name)
                 st.rerun()
