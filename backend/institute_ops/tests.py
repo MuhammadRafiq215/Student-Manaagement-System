@@ -487,6 +487,15 @@ class InstituteOperationsAPITests(APITestCase):
         due = self.client.get(BASE + "facility-inspections/due_soon/", **self.headers)
         self.assertEqual(due.status_code, 200)
         self.assertEqual(len(due.data), 1)
+        completed = self.client.post(
+            BASE + f"facility-inspections/{inspection.data['id']}/complete/",
+            {"outcome": "passed"}, format="json", **self.headers,
+        )
+        self.assertEqual(completed.status_code, 200, completed.data)
+        self.assertEqual(completed.data["outcome"], "passed")
+        self.assertTrue(completed.data["completed_on"])
+        due_after = self.client.get(BASE + "facility-inspections/due_soon/", **self.headers)
+        self.assertEqual(due_after.data, [])
 
     def test_transport_driver_and_inspection_due_queue(self):
         driver = self.post("transport-drivers", {
