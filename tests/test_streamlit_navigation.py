@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 import unittest
 from pathlib import Path
@@ -68,6 +69,31 @@ class NavigationRulesTests(unittest.TestCase):
 
 
 class StreamlitSidebarIntegrationTests(unittest.TestCase):
+    def test_app_workspace_registry_and_page_dispatch_match_navigation_contract(self):
+        tree = ast.parse(APP_FILE.read_text(encoding="utf-8"))
+        module_assignment = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "MODULES" for target in node.targets)
+        )
+        app_module_names = tuple(ast.literal_eval(item.elts[0]) for item in module_assignment.value.elts)
+        self.assertEqual(app_module_names, MODULE_NAMES)
+
+        main_function = next(
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name == "main"
+        )
+        pages_assignment = next(
+            node
+            for node in ast.walk(main_function)
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "pages" for target in node.targets)
+        )
+        route_names = {ast.literal_eval(key) for key in pages_assignment.value.keys}
+        self.assertTrue(set(MODULE_NAMES).issubset(route_names))
+        self.assertTrue({"Sign in", "Register School"}.issubset(route_names))
+
     def test_sidebar_is_rendered_and_every_public_workspace_route_opens(self):
         from streamlit.testing.v1 import AppTest
 
