@@ -372,9 +372,13 @@ class PurchaseOrderViewSet(DomainViewSet):
             raise ValidationError("A purchase order needs at least one line and must be in draft.")
         if order.purchase_request_id and order.purchase_request.status != "approved":
             raise ValidationError("The linked purchase request must be approved first.")
+        order.subtotal = sum(
+            (line.quantity * line.unit_price for line in order.lines.all()),
+            Decimal("0"),
+        )
         order.status = "issued"
         order.issued_at = timezone.now()
-        order.save(update_fields=["status", "issued_at", "updated_at"])
+        order.save(update_fields=["subtotal", "status", "issued_at", "updated_at"])
         self.audit(order, "purchase_order_issued")
         return Response(self.get_serializer(order).data)
 
