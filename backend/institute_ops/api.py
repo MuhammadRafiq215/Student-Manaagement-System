@@ -69,6 +69,10 @@ class DomainSerializer(serializers.ModelSerializer):
         if model is domain.LibraryReservation:
             book = attrs.get("book", getattr(self.instance, "book", None))
             student = attrs.get("student", getattr(self.instance, "student", None))
+            requested_on = attrs.get("requested_on", getattr(self.instance, "requested_on", timezone.localdate()))
+            expires_on = attrs.get("expires_on", getattr(self.instance, "expires_on", None))
+            if expires_on and expires_on < requested_on:
+                raise serializers.ValidationError({"expires_on": "Expiry date cannot be earlier than the reservation date."})
             active = domain.LibraryReservation.objects.filter(
                 school_id=school_id, book=book, student=student,
                 status__in=["pending", "ready"],
