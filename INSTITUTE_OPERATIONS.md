@@ -22,7 +22,7 @@ This document describes the specialist workflows implemented by Northstar's Stre
 - Issue dates and due dates are validated; due dates cannot precede issue dates.
 - Renewals extend the due date by 14 days and are capped at two per loan.
 - A pending or ready reservation is unique per student/title. A database constraint protects this invariant against concurrent requests.
-- Reservations are allocated in FIFO order; staff cannot skip an older pending request. The queue shows pending and ready-for-collection reservations.
+- Reservations are allocated in immutable creation-time FIFO order; editable request dates cannot be used to jump the queue. The queue shows pending and ready-for-collection reservations.
 - A ready reservation can be issued directly to the student, creating the loan and updating the copy/reservation states in one transaction. Cancelling or expiring a ready reservation releases its copy to the next waiting student. Expiry dates are optional, validated against the request date and enforced through an explicit expiry action in the register.
 - Any pending or ready reservation for a title blocks renewal so the next reader is prioritised.
 - Returning a loan restores its copy to available or automatically allocates it to the oldest pending reservation. Marking an on-loan copy lost also marks its open loan lost.
