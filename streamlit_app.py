@@ -18,6 +18,11 @@ from northstar_navigation import (
     normalize_active_page,
     role_workspace_pages,
 )
+from northstar_operations_ui import (
+    create_workspace_record,
+    load_workspace_records,
+    transition_workspace_record,
+)
 
 st.set_page_config(
     page_title="Northstar | School OS",
@@ -3885,8 +3890,8 @@ def operational_workspace(name, module, definitions):
         return
     if live:
         try:
-            records = api_records(f"/api/operations/?module={module}")
-        except requests.RequestException as exc:
+            records = load_workspace_records(module, api_request)
+        except (requests.RequestException, RuntimeError) as exc:
             st.error(f"Could not load this school's {name.lower()} records: {exc}")
             return
     else:
@@ -3933,7 +3938,9 @@ def operational_workspace(name, module, definitions):
             except (TypeError, ValueError):
                 qty = 0
             kind = str(source.get("movement_type", "")).lower()
-            balances[code] = balances.get(code, 0) + (qty if kind == "received" else -qty if kind == "issued" else 0)
+            direction = str(source.get("adjustment_direction", "increase")).lower()
+            delta = qty if kind == "received" or (kind == "adjustment" and direction == "increase") else -qty if kind == "issued" or (kind == "adjustment" and direction == "decrease") else 0
+            balances[code] = balances.get(code, 0) + delta
         stats = [("Stock items", len(by_type.get("item", [])), "Registered catalogue", "📦"), ("Movement entries", len(movements), "Receipts and issues", "↕️"), ("Units on hand", f"{sum(max(0, v) for v in balances.values()):,.0f}", "Calculated from movement ledger", "📊"), ("Below reorder level", sum(1 for item in by_type.get("item", []) if balances.get(fields_of(item).get("code"), 0) <= safe_number(fields_of(item).get("reorder_level"))), "Review purchasing needs", "⚠️")]
     elif module == "procurement":
         requests_pending = [row for row in by_type.get("request", []) if row.get("status") == "pending_approval"]
@@ -3975,12 +3982,18 @@ def operational_workspace(name, module, definitions):
             with st.form(f"operation_{module}_{kind}_form", clear_on_submit=True):
                 values = {}
                 field_cols = st.columns(2) if len(fields) > 3 else [st.container()]
-                for index, (field_key, field_label, placeholder) in enumerate(fields):
+                for index, field in enumerate(fields):
+                    field_key, field_label, placeholder = field[:3]
+                    optional = len(field) > 3 and bool(field[3])
                     with field_cols[index % len(field_cols)]:
-                        values[field_key] = st.text_input(field_label, placeholder=placeholder)
+                        label_text = field_label + (" · optional" if optional else "")
+                        values[field_key] = st.text_input(label_text, placeholder=placeholder)
                 submitted = st.form_submit_button(f"Save {label.lower()}", type="primary", use_container_width=True)
             if submitted:
-                required = [field_label for field_key, field_label, placeholder in fields if not values[field_key].strip()]
+                required = [
+                    field[1] for field in fields
+                    if not (len(field) > 3 and bool(field[3])) and not values[field[0]].strip()
+                ]
                 if required:
                     st.warning("Please complete: " + ", ".join(required))
                 else:
@@ -3992,15 +4005,15 @@ def operational_workspace(name, module, definitions):
                         ("hr", "leave"): "pending_approval",
                         ("hr", "payroll"): "draft",
                         ("procurement", "request"): "pending_approval",
-                        ("procurement", "purchase_order"): "pending_approval",
-                        ("facilities", "maintenance"): "in_progress",
-                        ("visitors", "visit"): "checked_in",
+                        ("procurement", "purchase_order"): "draft",
+                        ("facilities", "maintenance"): "open",
+                        ("visitors", "visit"): "scheduled",
                     }.get((module, kind), "active")
                     body = {"module": module, "record_type": kind, "reference": reference.strip(), "title": record_title.strip(), "status": initial_status, "payload": payload}
                     try:
                         if live:
-                            api_request("POST", "/api/operations/", json=body)
-                            st.success(f"{label} saved to the school's records.")
+                            create_workspace_record(module, kind, values, api_request)
+                            st.success(f"{label} saved to the school's dedicated workflow records.")
                         else:
                             records.append({"id": uuid4().hex, **body})
                             st.success(f"{label} added to this temporary demonstration session.")
@@ -4021,28 +4034,71 @@ def operational_workspace(name, module, definitions):
             rows.append({"Reference": row.get("reference", ""), "Record": row.get("title", ""), "Type": row.get("record_type", "").replace("_", " ").title(), "Status": row.get("status", "").replace("_", " ").title(), "Details": " · ".join(str(value) for value in source.values() if value)})
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
         if live:
-            with st.expander("Review and update a workflow status"):
-                options = {f'{row.get("reference")} · {row.get("title")}': row for row in visible}
+            with st.expander("Workflow actions & approvals"):
+                options = {f'{row.get("reference")} · {row.get("title")} · {row.get("record_type")}': row for row in visible}
                 if options:
-                    selected_label = st.selectbox("Select record", list(options), key=f"{module}_status_record")
+                    selected_label = st.selectbox("Select a record", list(options), key=f"{module}_status_record")
                     selected_row = options[selected_label]
-                    allowed_statuses = {
-                        "library": ["on_loan", "returned", "overdue", "archived"],
-                        "transport": ["active", "scheduled", "completed", "archived"],
-                        "facilities": ["in_progress", "completed", "active", "archived"],
-                        "hr": ["pending_approval", "approved", "rejected", "on_leave", "draft", "archived"],
-                        "inventory": ["active", "received", "issued", "archived"],
-                        "procurement": ["draft", "pending_approval", "approved", "rejected", "completed", "archived"],
-                        "visitors": ["checked_in", "checked_out", "archived"],
-                    }.get(module, ["active", "completed", "archived"])
-                    new_status = st.selectbox("New status", allowed_statuses, key=f"{module}_status_value")
-                    if st.button("Save status update", key=f"{module}_update_status", type="primary"):
-                        try:
-                            api_request("PATCH", f"/api/operations/{selected_row['id']}/", json={"status": new_status})
-                            st.success("Workflow status updated.")
-                            st.rerun()
-                        except requests.RequestException as exc:
-                            st.error(f"Status update failed: {exc}")
+                    kind = selected_row.get("record_type")
+                    state = selected_row.get("status")
+                    actions = []
+                    if module == "library":
+                        if kind == "loan" and state == "on_loan":
+                            actions = [("Return copy", "return", "")]
+                        elif kind == "reservation" and state == "pending":
+                            actions = [("Fulfil reservation", "fulfil", "")]
+                    elif module == "transport" and kind == "allocation":
+                        if state == "active":
+                            actions = [("Suspend allocation", "suspended", ""), ("End allocation", "ended", "")]
+                        elif state == "suspended":
+                            actions = [("Reactivate allocation", "active", ""), ("End allocation", "ended", "")]
+                    elif module == "facilities" and kind == "maintenance":
+                        if state == "open":
+                            actions = [("Start work", "in_progress", ""), ("Cancel work order", "cancelled", "")]
+                        elif state in {"in_progress", "blocked"}:
+                            actions = [("Mark completed", "completed", ""), ("Mark blocked", "blocked", "")]
+                    elif module == "hr":
+                        if kind == "leave" and state == "pending_approval":
+                            actions = [("Approve leave", "review", "approved"), ("Reject leave", "review", "rejected")]
+                        elif kind == "payroll":
+                            if state == "draft":
+                                actions = [("Submit payroll for review", "submit", "")]
+                            elif state == "submitted":
+                                actions = [("Approve payroll", "approve", "")]
+                            elif state == "approved":
+                                actions = [("Mark payroll paid", "mark_paid", "")]
+                        elif kind == "attendance" and fields_of(selected_row).get("check_in") and not fields_of(selected_row).get("check_out"):
+                            actions = [("Clock out", "clock_out", "")]
+                    elif module == "procurement":
+                        if kind == "request" and state == "draft":
+                            actions = [("Submit request", "submit", "")]
+                        elif kind == "request" and state == "pending_approval":
+                            actions = [("Approve request", "review", "approved"), ("Reject request", "review", "rejected")]
+                        elif kind == "purchase_order" and state == "draft":
+                            actions = [("Issue purchase order", "issue", "")]
+                    elif module == "visitors":
+                        if kind == "visit" and state == "scheduled":
+                            actions = [("Check visitor in", "check_in", "")]
+                        elif kind == "visit" and state == "checked_in":
+                            actions = [("Check visitor out", "check_out", "")]
+                        elif kind == "visitor" and not fields_of(selected_row).get("anonymised"):
+                            actions = [("Anonymise after retention", "anonymise", "")]
+                    if actions:
+                        action_labels = [item[0] for item in actions]
+                        selected_action = st.selectbox("Available action", action_labels, key=f"{module}_action_value")
+                        action_tuple = next(item for item in actions if item[0] == selected_action)
+                        if st.button("Confirm workflow action", key=f"{module}_update_status", type="primary"):
+                            try:
+                                transition_workspace_record(
+                                    module, selected_row, action_tuple[1], api_request,
+                                    decision=action_tuple[2],
+                                )
+                                st.success(f"{selected_action} completed.")
+                                st.rerun()
+                            except (requests.RequestException, RuntimeError) as exc:
+                                st.error(f"Workflow action failed: {exc}")
+                    else:
+                        st.info("No lifecycle action is available for this record in its current state.")
     else:
         st.info("No records match this search. Add a record above or adjust the filters.")
     if visible:
