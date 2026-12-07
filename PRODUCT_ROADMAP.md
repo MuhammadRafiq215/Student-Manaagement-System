@@ -42,8 +42,11 @@ These references inform feature coverage and workflow design. Northstar should k
 ### Phase 3 — Administration and community
 - [x] Multi-campus directory with unique site codes, main-campus control and school-scoped administration
 - [x] Staff directory API and campus assignment for employee profiles
-- [ ] Verified staff invitations, account activation and role assignment workflow
-- [ ] Department directory, campus-level permissions and campus-aware timetables
+- [x] Verified staff invitations, one-time account activation and role assignment for teachers and administrators
+- [x] Department directory and staff-to-department assignment
+- [x] Campus assignment on staff memberships and academic classes, with campus-filtered academic records for assigned teachers
+- [ ] Invitation expiry/resend/revocation administration and delivery monitoring
+- [ ] Department-level permissions, multi-campus delegated administration and campus-aware timetable conflict tools
 - [ ] Fee plans, invoices, scholarships and payment reconciliation
 - [x] Family Portal v1: audited guardian-account linking, linked-child visibility, attendance summaries and family announcements
 - [x] Extended guardian portal v2: published official report cards, subject results, teacher/principal comments and PDF downloads
