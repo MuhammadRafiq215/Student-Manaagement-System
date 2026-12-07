@@ -514,6 +514,31 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 [data-testid="stSidebar"] [data-testid="stTextInput"] label{color:#dce6fa!important}
 .northstar-masthead{background:linear-gradient(110deg,#eaf0ff 0%,#f1edff 48%,#e4f7f2 100%)!important;border:1px solid #d9e3f2!important}
 .northstar-tagline{color:#52627e!important;font-weight:600!important}.northstar-school{color:#34445f!important}.role-pill{background:#e1eaff!important;color:#3d54b5!important}
+/* Responsive polish, keyboard visibility and consistent operational spacing */
+.stApp{min-height:100vh}
+.block-container{padding-left:clamp(1rem,3vw,2.8rem)!important;padding-right:clamp(1rem,3vw,2.8rem)!important}
+.hero{position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:230px;height:230px;right:-90px;top:-125px;border-radius:50%;background:linear-gradient(135deg,rgba(82,108,242,.12),rgba(32,169,148,.10));pointer-events:none}
+.metric,.panel,.module-card{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.metric:hover,.module-card:hover{transform:translateY(-2px);box-shadow:0 13px 30px rgba(32,49,91,.09);border-color:#d7e0f2}
+.stButton>button:focus-visible,.stDownloadButton>button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #8a63e8!important;outline-offset:2px!important}
+[data-testid="stSidebar"] .stButton>button{white-space:normal!important;line-height:1.3!important}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{background:linear-gradient(100deg,#526cf2,#8061e8)!important;border:1px solid rgba(255,255,255,.24)!important;color:#fff!important;box-shadow:0 5px 15px rgba(82,108,242,.25)!important}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover{transform:translateX(2px)}
+[data-testid="stDataFrame"]{max-width:100%}
+@media(max-width:760px){
+ .block-container{padding-top:1rem!important;padding-bottom:2rem!important}
+ .hero{padding:1.15rem!important;border-radius:17px!important}
+ .hero-title{font-size:1.55rem!important;line-height:1.2!important}
+ .hero-sub{font-size:.84rem!important;line-height:1.55!important}
+ .northstar-masthead{gap:.7rem!important;padding:.8rem!important;flex-wrap:wrap!important}
+ .northstar-school{text-align:left!important}
+ .metric{min-height:104px!important;padding:.8rem!important}
+ .metric-value{font-size:1.45rem!important}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+}
 </style>
 """, unsafe_allow_html=True)
 
