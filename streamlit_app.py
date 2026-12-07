@@ -1613,9 +1613,10 @@ def public_landing_page():
                 f'<b>{html_escape(page)}</b><p>{html_escape(description)}</p></div>',
                 unsafe_allow_html=True,
             )
+            page_key = re.sub("[^a-z0-9]+", "_", page.lower()).strip("_")
             if st.button(
                 f"Explore {page}  →",
-                key=f"landing_explore_{re.sub(r'[^a-z0-9]+', '_', page.lower()).strip('_')}",
+                key=f"landing_explore_{page_key}",
                 use_container_width=True,
             ):
                 set_active_page(page)
