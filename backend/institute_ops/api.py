@@ -5,7 +5,7 @@ from django.db import models, transaction
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import MethodNotAllowed, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -41,12 +41,18 @@ class DomainSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         attrs = super().validate(attrs)
         school_id = self.context.get("school_id")
+        campus_id = self.context.get("campus_id")
         for field_name, value in attrs.items():
             if isinstance(value, models.Model):
                 related_school_id = getattr(value, "school_id", None)
                 if related_school_id is not None and str(related_school_id) != str(school_id):
                     raise serializers.ValidationError({
                         field_name: "This record must belong to the active school."
+                    })
+                related_campus_id = getattr(value, "campus_id", None)
+                if campus_id and related_campus_id and str(related_campus_id) != str(campus_id):
+                    raise serializers.ValidationError({
+                        field_name: "This record must belong to the active campus."
                     })
 
         model = self.Meta.model
@@ -154,6 +160,8 @@ class DomainViewSet(viewsets.ModelViewSet):
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context["school_id"] = self.request.headers.get("X-School-ID")
+        membership = self.membership()
+        context["campus_id"] = membership.campus_id if membership else None
         return context
 
     def perform_create(self, serializer):
@@ -231,7 +239,7 @@ class LibraryLoanViewSet(DomainViewSet):
                 raise ValidationError({"copy": "This physical copy is not available for loan."})
             instance = serializer.save(
                 school=school, issued_by=self.request.user,
-                status="open", campus=copy.campus,
+                status="open", campus=copy.campus, created_by=self.request.user,
             )
             copy.status = "on_loan"
             copy.save(update_fields=["status", "updated_at"])
@@ -279,7 +287,7 @@ class TransportAllocationViewSet(DomainViewSet):
             stop = serializer.validated_data.get("pickup_stop")
             if stop and stop.route_id != route.pk:
                 raise ValidationError({"pickup_stop": "Choose a pickup stop on the selected route."})
-            instance = serializer.save(school=school, campus=route.campus, status="active")
+            instance = serializer.save(school=school, campus=route.campus, status="active", created_by=self.request.user)
             self.audit(instance, "allocated", {"route": str(route.pk), "student": str(student.pk)})
 
 
@@ -457,7 +465,7 @@ class GoodsReceiptViewSet(DomainViewSet):
             )
             if order.status not in {"issued", "partially_received"}:
                 raise ValidationError("Goods can only be received against an issued purchase order.")
-            receipt = serializer.save(school=school, campus=order.campus)
+            receipt = serializer.save(school=school, campus=order.campus, created_by=self.request.user)
             self.audit(receipt, "goods_receipt_opened", {"purchase_order": str(order.pk)})
 
 
@@ -482,7 +490,7 @@ class GoodsReceiptLineViewSet(DomainViewSet):
             quantity = serializer.validated_data["quantity_received"]
             if quantity <= 0 or line.received_quantity + quantity > line.quantity:
                 raise ValidationError("Received quantity must be positive and cannot exceed the remaining ordered quantity.")
-            instance = serializer.save(school=school, campus=receipt.campus)
+            instance = serializer.save(school=school, campus=receipt.campus, created_by=self.request.user)
             line.received_quantity += quantity
             line.save(update_fields=["received_quantity", "updated_at"])
             if line.item_id:
@@ -561,7 +569,10 @@ class PayrollPayslipViewSet(DomainViewSet):
         supplied = data.get("net_pay", calculated)
         if supplied != calculated:
             raise ValidationError({"net_pay": "Net pay must equal base pay plus allowances minus deductions."})
-        serializer.save(school=self.get_school(), net_pay=calculated)
+        run = data["payroll_run"]
+        if run.status != "draft":
+            raise ValidationError("Payslips can only be added while the payroll run is in draft.")
+        serializer.save(school=self.get_school(), campus=run.campus, created_by=self.request.user, net_pay=calculated)
         self.audit(serializer.instance, "payslip_created", {"net_pay": str(calculated)})
 
 
