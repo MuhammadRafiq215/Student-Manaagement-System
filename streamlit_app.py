@@ -676,6 +676,8 @@ html{scroll-behavior:smooth}
 .module-card:hover .module-photo img{transform:scale(1.07);filter:saturate(1.12)}
 .module-card .module-icon,.module-card .module-title,.module-card .module-sub{margin-left:1rem;margin-right:1rem}
 
+.ns-service-ribbon{display:flex;flex-wrap:wrap;gap:.55rem 1.1rem;align-items:center;padding:.65rem .9rem;margin:-.2rem 0 1rem;border:1px solid #dfe6f2;border-radius:13px;background:linear-gradient(100deg,#fff,#f0f3ff 55%,#edf9f6);color:#50617e;font-size:.75rem}
+.ns-service-ribbon span{white-space:nowrap}.ns-service-ribbon b{color:#273958;margin-right:.2rem}
 /* Photo-led module headers, gentle movement and accessible motion controls */
 .ns-module-hero{position:relative;isolation:isolate;overflow:hidden;min-height:238px;margin:0 0 1.25rem;border-radius:24px;background:#24345b;box-shadow:0 15px 38px rgba(27,42,79,.13);animation:ns-rise-in .55s ease both}
 .ns-module-hero-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 46%;z-index:-2;transform:scale(1.015);transition:transform .8s cubic-bezier(.2,.7,.2,1)}
@@ -4220,6 +4222,23 @@ def main():
         st.warning(signout_warning)
     school_label = html_escape(st.session_state.active_school.get("name", "School workspace")) if st.session_state.active_school else "Your school, connected"
     st.markdown(f'<div class="topline"><span>WORKSPACE / {current}</span><span>{role.replace("_"," ").title() if role != "visitor" else "School community"}</span></div><div class="northstar-masthead"><div><div class="northstar-wordmark"><span>✦</span>NORTHSTAR</div><div class="northstar-tagline">A connected workspace for the whole school</div></div><div class="northstar-school">{school_label}<br><span class="role-pill">{role.replace("_"," ").title() if role != "visitor" else "Product preview"}</span></div></div>', unsafe_allow_html=True)
+    if st.session_state.api_token and role in {"owner", "admin", "principal"}:
+        service = api_readiness()
+        api_label = "Connected" if service.get("ready") else "Unavailable"
+        db_label = service.get("database", "not checked").replace("_", " ").title()
+        cache_label = service.get("cache", "not checked").replace("_", " ").title()
+        email_label = service.get("email_delivery", "not checked").replace("_", " ").title()
+        st.markdown(
+            f'<div class="ns-service-ribbon"><span><b>API</b> {html_escape(api_label)}</span>'
+            f'<span><b>Database</b> {html_escape(db_label)}</span>'
+            f'<span><b>Shared cache</b> {html_escape(cache_label)}</span>'
+            f'<span><b>Email</b> {html_escape(email_label)}</span></div>',
+            unsafe_allow_html=True,
+        )
+        if service.get("email_delivery") == "not_configured":
+            st.info("Email delivery is not configured. School verification, password recovery and staff/student invitations will remain unavailable until the institution configures its SMTP provider.")
+        if not service.get("ready"):
+            st.warning("The API is not fully ready. Check the deployment's database and shared-cache services before entering school records.")
     try:
         pages[current]()
     except requests.HTTPError as exc:
