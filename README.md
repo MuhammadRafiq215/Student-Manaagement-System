@@ -115,3 +115,12 @@ Python · Streamlit · Django 5.2 LTS · Django REST Framework · PostgreSQL · 
 - Leadership reports now aggregate the selected school's student directory, attendance register, admissions, fee invoices/payments and operational records, with CSV exports for enrolment, attendance, fee reconciliation and operations summaries. Access is restricted to school owners and administrators.
 - The communications workspace includes the signed-in member's school notification feed alongside audience-scoped announcements and the existing private family–teacher messaging workflow.
 - Online payment gateway checkout, automated recurring invoices, parent-initiated payment, notification read-state updates, audited statutory financial statements and full report-card transcript bundles remain future work.
+
+
+### Operational workspace design milestone
+
+The Library, Transport, Facilities, HR & Payroll, Inventory, Procurement and Visitor Management workspaces now use department-focused operational dashboards. Each dashboard presents relevant register counts and exception queues, structured record-entry forms, searchable and status-filtered registers, and CSV exports. Transport includes route-capacity summaries; Inventory calculates stock balances from movement records and highlights reorder needs; Library highlights overdue loans; HR and Procurement surface pending approvals; Visitor Management highlights visits still checked in.
+
+Operational registers are available only to school owners and administrators in the interface, with the Django API remaining the enforcement layer. Preview entries remain temporary and fictional. These operational records use the extensible operational-record model; they are not yet a substitute for dedicated accounting, payroll, HR compliance, physical library barcode, vehicle GPS, or visitor identity-verification systems. Administrators must validate source data and approval evidence before treating a workflow status as an official decision.
+
+The UI follows Streamlit's documented layout guidance: containers group related content, columns are used for compact KPI and form layouts, and tabs separate distinct register workflows. See the [Streamlit layout guide](https://docs.streamlit.io/develop/concepts/design/layouts-and-containers) and [Streamlit design best practices](https://docs.streamlit.io/develop/concepts/design/best-practices). Server-side authorization remains essential; see [Django REST Framework permissions](https://www.django-rest-framework.org/api-guide/permissions/).
