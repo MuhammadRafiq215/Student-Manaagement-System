@@ -258,7 +258,7 @@ class InstituteOperationsAPITests(APITestCase):
         )
         self.assertEqual(issued.status_code, 200, issued.data)
         self.assertEqual(issued.data["reservation"]["status"], "fulfilled")
-        self.assertEqual(issued.data["loan"]["student"], str(self.student.pk))
+        self.assertEqual(str(issued.data["loan"]["student"]), str(self.student.pk))
         self.assertEqual(issued.data["loan"]["status"], "open")
 
     def test_cancelling_ready_library_reservation_reassigns_copy_to_next_student(self):
