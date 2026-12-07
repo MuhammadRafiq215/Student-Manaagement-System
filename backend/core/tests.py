@@ -1428,3 +1428,105 @@ class CampusAndStaffAdministrationTests(APITestCase):
             school=self.school, actor=self.owner, action="staff_profile_deactivated",
             object_id=str(profile.pk),
         ).exists())
+
+    def test_owner_can_create_department_and_duplicate_code_is_rejected(self):
+        first = self.client.post(
+            "/api/departments/",
+            {"name": "Science", "code": "SCI", "description": "Science faculty"},
+            format="json", **self.headers,
+        )
+        self.assertEqual(first.status_code, 201, first.data)
+        duplicate = self.client.post(
+            "/api/departments/",
+            {"name": "Another Science", "code": "SCI"},
+            format="json", **self.headers,
+        )
+        self.assertEqual(duplicate.status_code, 400)
+
+    @override_settings(
+        EMAIL_HOST="localhost",
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="Northstar <accounts@example.test>",
+    )
+    def test_staff_invitation_activates_account_with_assigned_role_and_campus(self):
+        from .models import Campus, StaffProfile, AccountActionToken
+        mail.outbox = []
+        campus = Campus.objects.create(school=self.school, name="Central", code="CENTRAL", is_main=True)
+        profile = StaffProfile.objects.create(
+            school=self.school, employee_number="EMP-INV-1",
+            full_name="Invited Teacher", email="invite-teacher@example.edu",
+            job_title="Teacher", campus=campus,
+        )
+        response = self.client.post(
+            f"/api/staff/{profile.pk}/invite/", {"role": "teacher"},
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 202, response.data)
+        self.assertEqual(len(mail.outbox), 1)
+        import re
+        match = re.search(r"/api/staff-invitations/claim/([^/]+)/", mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        raw_token = match.group(1)
+        claim = self.client.post(
+            f"/api/staff-invitations/claim/{raw_token}/",
+            {"username": "invited-teacher", "password": "A-Strong-Test-Password-739!", "confirm_password": "A-Strong-Test-Password-739!"},
+        )
+        self.assertEqual(claim.status_code, 200)
+        profile.refresh_from_db()
+        self.assertIsNotNone(profile.user_id)
+        membership = SchoolMembership.objects.get(user=profile.user, school=self.school)
+        self.assertEqual(membership.role, SchoolMembership.Role.TEACHER)
+        self.assertEqual(membership.campus_id, campus.pk)
+        token = AccountActionToken.objects.get(purpose=AccountActionToken.Purpose.STAFF_INVITATION)
+        self.assertIsNotNone(token.consumed_at)
+        replay = self.client.post(
+            f"/api/staff-invitations/claim/{raw_token}/",
+            {"username": "another-user", "password": "A-Strong-Test-Password-739!", "confirm_password": "A-Strong-Test-Password-739!"},
+        )
+        self.assertEqual(replay.status_code, 200)
+        self.assertFalse(User.objects.filter(username="another-user").exists())
+
+    @override_settings(
+        EMAIL_HOST="localhost",
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        DEFAULT_FROM_EMAIL="Northstar <accounts@example.test>",
+    )
+    def test_only_owner_can_invite_another_administrator(self):
+        from .models import StaffProfile
+        profile = StaffProfile.objects.create(
+            school=self.school, employee_number="EMP-INV-2",
+            full_name="Future Admin", email="future-admin@example.edu",
+            job_title="Administrator",
+        )
+        admin_user = User.objects.create_user(username="campus-admin", password="test-password-123")
+        SchoolMembership.objects.create(user=admin_user, school=self.school, role=SchoolMembership.Role.ADMIN)
+        self.client.force_authenticate(user=admin_user)
+        response = self.client.post(
+            f"/api/staff/{profile.pk}/invite/", {"role": "admin"},
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_teacher_class_list_is_limited_to_assigned_campus(self):
+        from .models import Campus, AcademicYear, SchoolClass
+        central = Campus.objects.create(school=self.school, name="Central", code="CENTRAL", is_main=True)
+        north = Campus.objects.create(school=self.school, name="North", code="NORTH")
+        year = AcademicYear.objects.create(
+            school=self.school, name="2026-27",
+            starts_on="2026-08-01", ends_on="2027-06-30", is_current=True,
+        )
+        SchoolClass.objects.create(
+            school=self.school, name="Central Year 1", grade_level="1",
+            academic_year=year, campus=central,
+        )
+        SchoolClass.objects.create(
+            school=self.school, name="North Year 1", grade_level="1",
+            academic_year=year, campus=north,
+        )
+        SchoolMembership.objects.filter(user=self.teacher, school=self.school).update(campus=central)
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.get("/api/classes/", **self.headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["name"], "Central Year 1")
