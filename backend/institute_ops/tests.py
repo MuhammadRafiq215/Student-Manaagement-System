@@ -143,12 +143,15 @@ class InstituteOperationsAPITests(APITestCase):
             ["BULK-BOOK-001", "BULK-BOOK-002"],
         )
 
-    def test_library_renewal_limit_and_pending_reservation_priority(self):
+    def test_library_renewal_limit_and_active_reservation_priority(self):
         book = self.post("library-books", {
             "reference": "BOOK-RENEW-01", "title": "Renewal Policy",
         })
         copy = self.post("library-copies", {
             "book": book.data["id"], "barcode": "COPY-RENEW-01",
+        })
+        self.post("library-copies", {
+            "book": book.data["id"], "barcode": "COPY-RENEW-02",
         })
         second_student = Student.objects.create(
             school=self.school, admission_number="OPS-RENEW-02",
@@ -163,6 +166,12 @@ class InstituteOperationsAPITests(APITestCase):
             "due_on": (date.today() + timedelta(days=7)).isoformat(),
         })
         self.assertEqual(loan.status_code, 201, loan.data)
+        allocated = self.client.post(
+            BASE + f"library-reservations/{reservation.data['id']}/fulfil/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(allocated.status_code, 200, allocated.data)
+        self.assertEqual(allocated.data["status"], "ready")
         blocked = self.client.post(
             BASE + f"library-loans/{loan.data['id']}/renew/",
             {}, format="json", **self.headers,
