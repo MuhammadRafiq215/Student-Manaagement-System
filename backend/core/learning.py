@@ -337,6 +337,8 @@ class AssignmentListCreateAPIView(APIView):
             rows = rows.filter(class_subject__school_class_id__in=class_ids, status__in=[Assignment.Status.PUBLISHED, Assignment.Status.CLOSED])
         elif membership.role == SchoolMembership.Role.TEACHER:
             rows = rows.filter(class_subject__teacher=request.user)
+            if membership.campus_id:
+                rows = rows.filter(class_subject__school_class__campus_id=membership.campus_id)
         elif membership.role not in {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}:
             return Response({"detail": "This role cannot access assignments."}, status=403)
         return Response([_assignment_payload(item) for item in rows.order_by("due_at", "-created_at")])
@@ -354,8 +356,11 @@ class AssignmentListCreateAPIView(APIView):
         class_subject = ClassSubject.objects.filter(pk=class_subject_id, school_id=school_id).select_related("school_class", "subject").first()
         if class_subject is None:
             return Response({"class_subject": "Choose a class subject belonging to this school."}, status=400)
-        if membership.role == SchoolMembership.Role.TEACHER and class_subject.teacher_id != request.user.id:
-            return Response({"detail": "Teachers may create assignments only for their own assigned subjects."}, status=403)
+        if membership.role == SchoolMembership.Role.TEACHER and (
+            class_subject.teacher_id != request.user.id
+            or (membership.campus_id and class_subject.school_class.campus_id != membership.campus_id)
+        ):
+            return Response({"detail": "Teachers may create assignments only for their own subjects at their assigned campus."}, status=403)
         title = str(request.data.get("title", "")).strip()
         instructions = str(request.data.get("instructions", "")).strip()
         if not title or len(title) > 180:
@@ -425,8 +430,11 @@ class AssignmentDetailAPIView(APIView):
         item = _assignment_queryset(school_id).filter(pk=assignment_id).first()
         if item is None:
             return Response({"detail": "Assignment not found."}, status=404)
-        if membership.role == SchoolMembership.Role.TEACHER and item.class_subject.teacher_id != request.user.id:
-            return Response({"detail": "Teachers may edit only their own assigned subjects."}, status=403)
+        if membership.role == SchoolMembership.Role.TEACHER and (
+            item.class_subject.teacher_id != request.user.id
+            or (membership.campus_id and item.class_subject.school_class.campus_id != membership.campus_id)
+        ):
+            return Response({"detail": "Teachers may edit only their own subjects at their assigned campus."}, status=403)
         if item.submissions.exists():
             return Response({"detail": "An assignment with student submissions cannot be edited. Create a new assignment to preserve the audit trail."}, status=409)
         if "title" in request.data:
@@ -465,7 +473,9 @@ class AssignmentSubmissionAPIView(APIView):
             rows = AssignmentSubmission.objects.filter(school_id=school_id, assignment=item, student=student)
         elif membership.role in {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}:
             rows = item.submissions.select_related("student")
-        elif membership.role == SchoolMembership.Role.TEACHER and item.class_subject.teacher_id == request.user.id:
+        elif membership.role == SchoolMembership.Role.TEACHER and item.class_subject.teacher_id == request.user.id and (
+            membership.campus_id is None or item.class_subject.school_class.campus_id == membership.campus_id
+        ):
             rows = item.submissions.select_related("student")
         else:
             return Response({"detail": "You cannot view submissions for this assignment."}, status=403)
@@ -520,8 +530,11 @@ class AssignmentGradeAPIView(APIView):
         item = _assignment_queryset(school_id).filter(pk=assignment_id).first()
         if item is None:
             return Response({"detail": "Assignment not found."}, status=404)
-        if membership.role == SchoolMembership.Role.TEACHER and item.class_subject.teacher_id != request.user.id:
-            return Response({"detail": "Teachers may grade only their own assigned subjects."}, status=403)
+        if membership.role == SchoolMembership.Role.TEACHER and (
+            item.class_subject.teacher_id != request.user.id
+            or (membership.campus_id and item.class_subject.school_class.campus_id != membership.campus_id)
+        ):
+            return Response({"detail": "Teachers may grade only their own subjects at their assigned campus."}, status=403)
         submission = AssignmentSubmission.objects.select_for_update().filter(pk=submission_id, assignment=item, school_id=school_id).first()
         if submission is None:
             return Response({"detail": "Submission not found."}, status=404)
