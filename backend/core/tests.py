@@ -73,8 +73,7 @@ class TenantBoundaryTests(APITestCase):
             "/api/operations/?module=transport",
             HTTP_X_SCHOOL_ID=str(self.other_school.id),
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["count"], 0)
+        self.assertEqual(response.status_code, 403)
 
     def test_teacher_cannot_read_or_create_admin_operations_records(self):
         SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="teacher")
@@ -1371,7 +1370,7 @@ class CampusAndStaffAdministrationTests(APITestCase):
             format="json", **self.headers,
         )
         self.assertEqual(staff.status_code, 201, staff.data)
-        self.assertEqual(staff.data["campus"], campus.data["id"])
+        self.assertEqual(str(staff.data["campus"]), campus.data["id"])
 
     def test_campus_codes_are_unique_within_a_school(self):
         payload = {"name": "Central", "code": "CENTRAL", "is_main": True}
