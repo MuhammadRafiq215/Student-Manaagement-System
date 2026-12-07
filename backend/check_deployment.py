@@ -25,7 +25,9 @@ if secret and len(secret) < 50:
 
 runtime_db = required("DATABASE_URL")
 migration_db = required("DATABASE_URL_UNPOOLED")
-cache_url = required("CACHE_URL")
+cache_url = os.environ.get("CACHE_URL", "").strip()
+if not cache_url:
+    warnings.append("CACHE_URL is not configured; the current single-worker deployment uses local-memory cache. Configure Redis before scaling to multiple workers or instances.")
 smtp_host = required("EMAIL_HOST")
 smtp_user = required("EMAIL_HOST_USER")
 smtp_password = required("EMAIL_HOST_PASSWORD")
@@ -70,7 +72,15 @@ if errors:
     sys.exit(1)
 
 print("Northstar deployment configuration: structurally valid.")
-print("Database URLs, shared Redis cache and SMTP settings are present.")
+print("Database URLs and SMTP settings are present.")
+if cache_url:
+    print("Shared Redis cache is configured.")
+else:
+    print("Local-memory cache is enabled for the current single-worker deployment.")
 for item in warnings:
     print(f"WARNING: {item}")
-print("Next: verify database connectivity, Redis connectivity and a real SMTP test message before enabling school registrations.")
+print("Next: verify database connectivity and a real SMTP test message before enabling school registrations.")
+if cache_url:
+    print("Verify Redis connectivity before enabling school registrations.")
+else:
+    print("Provision Redis before increasing worker or instance count.")
