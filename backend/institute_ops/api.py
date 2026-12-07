@@ -605,7 +605,7 @@ class LibraryLoanViewSet(DomainViewSet):
             loan.save(update_fields=["status", "returned_on", "returned_to", "updated_at"])
             reservation = domain.LibraryReservation.objects.select_for_update().filter(
                 school=loan.school, book=copy.book, status="pending"
-            ).order_by("requested_on", "created_at").first()
+            ).order_by("created_at", "pk").first()
             if reservation:
                 reservation.copy = copy
                 reservation.status = "ready"
@@ -876,7 +876,7 @@ class PurchaseOrderViewSet(DomainViewSet):
             if copy:
                 next_reservation = domain.LibraryReservation.objects.select_for_update().filter(
                     school=reservation.school, book_id=reservation.book_id, status="pending"
-                ).order_by("requested_on", "created_at", "pk").first()
+                ).order_by("created_at", "pk").first()
                 if next_reservation:
                     next_reservation.copy = copy
                     next_reservation.status = "ready"
@@ -1096,7 +1096,7 @@ class LibraryReservationViewSet(DomainViewSet):
     def queue(self, request):
         reservations = self.filter_queryset(self.get_queryset()).filter(
             status__in=["pending", "ready"]
-        ).order_by("requested_on", "created_at")
+        ).order_by("created_at", "pk")
         return Response(self.get_serializer(reservations, many=True).data)
 
     @action(detail=True, methods=["post"])
@@ -1110,7 +1110,7 @@ class LibraryReservationViewSet(DomainViewSet):
             domain.LibraryBook.objects.select_for_update().get(pk=reservation.book_id)
             first_in_queue = domain.LibraryReservation.objects.filter(
                 school=reservation.school, book_id=reservation.book_id, status="pending"
-            ).order_by("requested_on", "created_at", "pk").first()
+            ).order_by("created_at", "pk").first()
             if first_in_queue and first_in_queue.pk != reservation.pk:
                 raise ValidationError("Allocate the oldest pending reservation for this title first.")
             copy = domain.LibraryCopy.objects.select_for_update().filter(
@@ -1144,7 +1144,7 @@ class LibraryReservationViewSet(DomainViewSet):
             if copy:
                 next_reservation = domain.LibraryReservation.objects.select_for_update().filter(
                     school=reservation.school, book_id=reservation.book_id, status="pending"
-                ).order_by("requested_on", "created_at", "pk").first()
+                ).order_by("created_at", "pk").first()
                 if next_reservation:
                     next_reservation.copy = copy
                     next_reservation.status = "ready"
