@@ -291,6 +291,12 @@ class InstituteOperationsAPITests(APITestCase):
             {}, format="json", **self.headers,
         )
         self.assertEqual(submitted.status_code, 200)
+        same_person_review = self.client.post(
+            BASE + f"purchase-requests/{request.data['id']}/review/",
+            {"decision": "approved"}, format="json", **self.headers,
+        )
+        self.assertEqual(same_person_review.status_code, 400)
+        self.client.force_authenticate(user=self.approver)
         approved = self.client.post(
             BASE + f"purchase-requests/{request.data['id']}/review/",
             {"decision": "approved"}, format="json", **self.headers,
