@@ -37,10 +37,10 @@ This document describes the specialist workflows implemented by Northstar's Stre
 - A student cannot have more than one active transport allocation.
 - Active allocations cannot exceed the route override or assigned vehicle capacity.
 - Pickup stops must belong to the selected route.
-- Vehicle registration, staff membership and campus relationships are validated by the API.
+- Vehicle registration, staff membership and campus relationships are validated by the API. Routes created through the Streamlit workflow require an active transport-driver profile with a non-expired licence; route and ordered stop creation is atomic.
 - Route and allocation changes create audit events; the route detail history shows who changed the record and when.
 
-**Important endpoints:** `transport-vehicles/`, `transport-drivers/`, `transport-routes/`, `transport-stops/`, `transport-allocations/`, `transport-inspections/`; allocation action `{id}/transition/`; inspection queue `transport-inspections/due_soon/`.
+**Important endpoints:** `transport-vehicles/`, `transport-drivers/`, `transport-routes/`, `transport-stops/`, `transport-allocations/`, `transport-inspections/`; Streamlit route creation uses `transport-routes/create_with_stops/`; allocation action `{id}/transition/`; inspection queue `transport-inspections/due_soon/`.
 
 ## 3. HR & Payroll
 
