@@ -81,6 +81,62 @@ class InstituteOperationsAPITests(APITestCase):
         self.assertEqual(copy_record.status, "available")
         self.assertEqual(returned.data["status"], "returned")
 
+    def test_library_renewal_limit_and_pending_reservation_priority(self):
+        book = self.post("library-books", {
+            "reference": "BOOK-RENEW-01", "title": "Renewal Policy",
+        })
+        copy = self.post("library-copies", {
+            "book": book.data["id"], "barcode": "COPY-RENEW-01",
+        })
+        second_student = Student.objects.create(
+            school=self.school, admission_number="OPS-RENEW-02",
+            first_name="Sara", last_name="Example",
+        )
+        reservation = self.post("library-reservations", {
+            "book": book.data["id"], "student": str(second_student.pk),
+        })
+        self.assertEqual(reservation.status_code, 201, reservation.data)
+        loan = self.post("library-loans", {
+            "copy": copy.data["id"], "student": str(self.student.pk),
+            "due_on": (date.today() + timedelta(days=7)).isoformat(),
+        })
+        self.assertEqual(loan.status_code, 201, loan.data)
+        blocked = self.client.post(
+            BASE + f"library-loans/{loan.data['id']}/renew/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(blocked.status_code, 400)
+
+        second_book = self.post("library-books", {
+            "reference": "BOOK-RENEW-02", "title": "Renewal Limit",
+        })
+        second_copy = self.post("library-copies", {
+            "book": second_book.data["id"], "barcode": "COPY-RENEW-02",
+        })
+        second_loan = self.post("library-loans", {
+            "copy": second_copy.data["id"], "student": str(self.student.pk),
+            "due_on": (date.today() + timedelta(days=7)).isoformat(),
+        })
+        original_due = date.fromisoformat(second_loan.data["due_on"])
+        first = self.client.post(
+            BASE + f"library-loans/{second_loan.data['id']}/renew/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(first.status_code, 200, first.data)
+        self.assertEqual(first.data["renewal_count"], 1)
+        self.assertEqual(date.fromisoformat(first.data["due_on"]), original_due + timedelta(days=14))
+        second = self.client.post(
+            BASE + f"library-loans/{second_loan.data['id']}/renew/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(second.status_code, 200, second.data)
+        self.assertEqual(second.data["renewal_count"], 2)
+        third = self.client.post(
+            BASE + f"library-loans/{second_loan.data['id']}/renew/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(third.status_code, 400)
+
     def test_transport_route_capacity_and_duplicate_student_protection(self):
         vehicle = self.post("transport-vehicles", {
             "registration": "BUS-OPS-01", "capacity": 1, "vehicle_type": "bus",
