@@ -347,6 +347,49 @@ class TransportRouteViewSet(DomainViewSet):
     queryset = domain.TransportRoute.objects.select_related("vehicle", "driver").all()
     serializer_class = serializer_for(domain.TransportRoute)
 
+    @action(detail=False, methods=["post"])
+    def create_with_stops(self, request):
+        """Create a route and its ordered stops as one atomic operation."""
+        with transaction.atomic():
+            route_data = request.data.get("route")
+            stops_data = request.data.get("stops")
+            if not isinstance(route_data, dict):
+                raise ValidationError({"route": "Provide the route details."})
+            if not isinstance(stops_data, list) or not stops_data:
+                raise ValidationError({"stops": "Add at least one ordered route stop."})
+            route_serializer = self.get_serializer(data=route_data)
+            route_serializer.is_valid(raise_exception=True)
+            school = self.get_school()
+            self.validate_route_driver(route_serializer.validated_data.get("driver"), school)
+            membership = self.membership()
+            campus_id = membership.campus_id if membership else None
+            route = route_serializer.save(
+                school=school, campus_id=campus_id, created_by=request.user
+            )
+            self.audit(route, "created", {"stop_count": len(stops_data)})
+            created_stops = []
+            for sequence, stop_data in enumerate(stops_data, start=1):
+                if not isinstance(stop_data, dict) or not str(stop_data.get("name", "")).strip():
+                    raise ValidationError({"stops": "Every stop must have a non-empty name."})
+                stop_serializer = serializer_for(domain.TransportStop)(
+                    data={
+                        "route": str(route.pk),
+                        "name": str(stop_data["name"]).strip(),
+                        "sequence": sequence,
+                    },
+                    context=self.get_serializer_context(),
+                )
+                stop_serializer.is_valid(raise_exception=True)
+                stop = stop_serializer.save(
+                    school=school, campus=route.campus, created_by=request.user
+                )
+                created_stops.append(stop)
+                self.audit(stop, "route_stop_created", {"route": str(route.pk), "sequence": sequence})
+            return Response({
+                "route": self.get_serializer(route).data,
+                "stops": serializer_for(domain.TransportStop)(created_stops, many=True).data,
+            }, status=status.HTTP_201_CREATED)
+
     def validate_route_driver(self, driver, school):
         if driver is None:
             return
