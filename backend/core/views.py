@@ -669,7 +669,7 @@ class GuardianPortalAPIView(APIView):
 class CampusViewSet(SchoolScopedViewSet):
     queryset = Campus.objects.all()
     serializer_class = CampusSerializer
-    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL, SchoolMembership.Role.TEACHER}
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL, SchoolMembership.Role.DEPARTMENT_HEAD, SchoolMembership.Role.TEACHER}
 
     def get_queryset(self):
         queryset = super().get_queryset().filter(is_active=True)
@@ -1154,6 +1154,7 @@ class ReportCardSummaryAPIView(APIView):
     read_roles = {
         SchoolMembership.Role.OWNER,
         SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.PRINCIPAL,
         SchoolMembership.Role.TEACHER,
         SchoolMembership.Role.GUARDIAN,
     }
@@ -1466,16 +1467,16 @@ class GradingScaleAPIView(APIView):
 class OfficialReportCardAPIView(APIView):
     permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
     read_roles = {
-        SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN,
+        SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL,
         SchoolMembership.Role.TEACHER, SchoolMembership.Role.GUARDIAN,
     }
-    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL}
 
     def _card_payload(self, card, user=None, role=None):
         return {
             "id": str(card.pk),
             "status": card.status,
-            "can_approve": bool(user and role in {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN} and card.status == ReportCard.Status.SUBMITTED and card.submitted_by_id != user.pk),
+            "can_approve": bool(user and role in {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL} and card.status == ReportCard.Status.SUBMITTED and card.submitted_by_id != user.pk),
             "student": {
                 "id": str(card.student_id),
                 "name": f"{card.student.first_name} {card.student.last_name}".strip(),
@@ -1656,7 +1657,7 @@ class OfficialReportCardAPIView(APIView):
 
 class OfficialReportCardTransitionAPIView(APIView):
     permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
-    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL}
 
     @transaction.atomic
     def post(self, request, report_card_id):
@@ -1810,8 +1811,8 @@ class OperationalRecordViewSet(SchoolScopedViewSet):
     """Role-restricted, school-scoped CRUD for campus service records."""
     queryset = OperationalRecord.objects.all()
     serializer_class = OperationalRecordSerializer
-    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
-    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL}
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL}
 
     def get_queryset(self):
         queryset = super().get_queryset()
