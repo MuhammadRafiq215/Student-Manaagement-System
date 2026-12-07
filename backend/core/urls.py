@@ -3,7 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from .portfolio import StudentPortfolioAPIView
 from .views import (
-    AcademicYearViewSet, CampusViewSet, StaffProfileViewSet, OperationalRecordViewSet, AcademicPeriodAPIView, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView, BulkGradeEntryAPIView, GradingScaleAPIView, OfficialReportCardAPIView, OfficialReportCardTransitionAPIView, ReportCardSubjectCommentAPIView, ReportCardSummaryAPIView,
+    AcademicYearViewSet, CampusViewSet, DepartmentViewSet, StaffProfileViewSet, OperationalRecordViewSet, AcademicPeriodAPIView, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView, BulkGradeEntryAPIView, GradingScaleAPIView, OfficialReportCardAPIView, OfficialReportCardTransitionAPIView, ReportCardSubjectCommentAPIView, ReportCardSummaryAPIView,
     AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
     GuardianViewSet, GuardianAccountLinkAPIView, GuardianPortalAPIView, MySchoolsAPIView, SchoolClassViewSet,
@@ -19,6 +19,7 @@ router.register("guardians", GuardianViewSet, basename="guardian")
 router.register("student-guardians", StudentGuardianViewSet, basename="student-guardian")
 router.register("campuses", CampusViewSet, basename="campus")
 router.register("staff", StaffProfileViewSet, basename="staff-profile")
+router.register("departments", DepartmentViewSet, basename="department")
 router.register("academic-years", AcademicYearViewSet, basename="academic-year")
 router.register("classes", SchoolClassViewSet, basename="school-class")
 router.register("subjects", SubjectViewSet, basename="subject")
@@ -34,11 +35,12 @@ router.register("notifications", SchoolNotificationViewSet, basename="school-not
 router.register("announcements", SchoolAnnouncementViewSet, basename="school-announcement")
 router.register("audit-events", AuditEventViewSet, basename="audit-event")
 
-from .security import StudentInvitationCreateAPIView
+from .security import StudentInvitationCreateAPIView, StaffInvitationCreateAPIView
 
 urlpatterns = [
     path("schools/", MySchoolsAPIView.as_view(), name="my-schools"),
     path("students/<uuid:student_id>/invite/", StudentInvitationCreateAPIView.as_view(), name="student-invite"),
+    path("staff/<uuid:staff_id>/invite/", StaffInvitationCreateAPIView.as_view(), name="staff-invite"),
     path("guardian-portal/", GuardianPortalAPIView.as_view(), name="guardian-portal"),
     path("student-portfolio/", StudentPortfolioAPIView.as_view(), name="student-portfolio"),
     path("student-portfolio/<str:kind>/<uuid:record_id>/", StudentPortfolioAPIView.as_view(), name="student-portfolio-detail"),
