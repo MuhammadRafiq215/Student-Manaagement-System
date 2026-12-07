@@ -1342,3 +1342,90 @@ class AcademicProgressTests(APITestCase):
             format="json", **self.headers,
         )
         self.assertEqual(cards.status_code, 403)
+
+
+class CampusAndStaffAdministrationTests(APITestCase):
+    def setUp(self):
+        self.owner = User.objects.create_user(username="campus-owner", password="test-password-123")
+        self.teacher = User.objects.create_user(username="campus-teacher", password="test-password-123")
+        self.other_admin = User.objects.create_user(username="other-campus-admin", password="test-password-123")
+        self.school = School.objects.create(name="Campus Test School", slug="campus-test-school")
+        self.other_school = School.objects.create(name="Another School", slug="another-campus-school")
+        SchoolMembership.objects.create(user=self.owner, school=self.school, role=SchoolMembership.Role.OWNER)
+        SchoolMembership.objects.create(user=self.teacher, school=self.school, role=SchoolMembership.Role.TEACHER)
+        SchoolMembership.objects.create(user=self.other_admin, school=self.other_school, role=SchoolMembership.Role.ADMIN)
+        self.headers = {"HTTP_X_SCHOOL_ID": str(self.school.pk)}
+        self.client.force_authenticate(user=self.owner)
+
+    def test_owner_can_create_campus_and_staff_can_be_assigned_to_it(self):
+        campus = self.client.post(
+            "/api/campuses/",
+            {"name": "Central Campus", "code": "CENTRAL", "city": "Karachi", "country": "Pakistan", "is_main": True},
+            format="json", **self.headers,
+        )
+        self.assertEqual(campus.status_code, 201, campus.data)
+        staff = self.client.post(
+            "/api/staff/",
+            {"employee_number": "EMP-001", "full_name": "Example Teacher", "email": "teacher@example.edu",
+             "department": "Science", "job_title": "Science Teacher", "campus": campus.data["id"]},
+            format="json", **self.headers,
+        )
+        self.assertEqual(staff.status_code, 201, staff.data)
+        self.assertEqual(staff.data["campus"], campus.data["id"])
+
+    def test_campus_codes_are_unique_within_a_school(self):
+        payload = {"name": "Central", "code": "CENTRAL", "is_main": True}
+        self.assertEqual(self.client.post("/api/campuses/", payload, format="json", **self.headers).status_code, 201)
+        duplicate = self.client.post(
+            "/api/campuses/", {"name": "Second", "code": "CENTRAL"},
+            format="json", **self.headers,
+        )
+        self.assertEqual(duplicate.status_code, 400)
+
+    def test_school_can_have_only_one_main_campus(self):
+        self.client.post(
+            "/api/campuses/", {"name": "Central", "code": "CENTRAL", "is_main": True},
+            format="json", **self.headers,
+        )
+        duplicate_main = self.client.post(
+            "/api/campuses/", {"name": "North", "code": "NORTH", "is_main": True},
+            format="json", **self.headers,
+        )
+        self.assertEqual(duplicate_main.status_code, 400)
+
+    def test_staff_cannot_be_assigned_to_another_schools_campus(self):
+        from .models import Campus
+        campus = Campus.objects.create(school=self.other_school, name="External", code="EXT")
+        response = self.client.post(
+            "/api/staff/",
+            {"employee_number": "EMP-002", "full_name": "Example Person",
+             "job_title": "Administrator", "campus": str(campus.pk)},
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_teacher_cannot_manage_campuses_or_staff_register(self):
+        self.client.force_authenticate(user=self.teacher)
+        campus = self.client.get("/api/campuses/", **self.headers)
+        staff = self.client.post(
+            "/api/staff/",
+            {"employee_number": "EMP-003", "full_name": "Blocked", "job_title": "Teacher"},
+            format="json", **self.headers,
+        )
+        self.assertEqual(campus.status_code, 403)
+        self.assertEqual(staff.status_code, 403)
+
+    def test_staff_profile_deletion_is_audited_deactivation(self):
+        from .models import StaffProfile, AuditEvent
+        profile = StaffProfile.objects.create(
+            school=self.school, employee_number="EMP-004",
+            full_name="Archive Candidate", job_title="Teacher",
+        )
+        response = self.client.delete(f"/api/staff/{profile.pk}/", **self.headers)
+        self.assertEqual(response.status_code, 204)
+        profile.refresh_from_db()
+        self.assertFalse(profile.is_active)
+        self.assertTrue(AuditEvent.objects.filter(
+            school=self.school, actor=self.owner, action="staff_profile_deactivated",
+            object_id=str(profile.pk),
+        ).exists())
