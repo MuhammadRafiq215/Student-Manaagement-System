@@ -264,6 +264,58 @@ class InstituteOperationsAPITests(APITestCase):
         self.assertEqual(order_record.status, "partially_received")
         self.assertEqual(InventoryMovement.objects.filter(item_id=item.data["id"], movement_type="received").count(), 1)
 
+    def test_atomic_purchase_order_receiving_posts_stock_and_rejects_over_receipt(self):
+        item = self.post("inventory-items", {"sku": "RECEIVE-01", "name": "Lab gloves"})
+        supplier = self.post("suppliers", {"code": "SUP-RECEIVE", "name": "Receiving Supplier"})
+        order = self.post("purchase-orders", {
+            "reference": "PO-RECEIVE", "supplier": supplier.data["id"],
+        })
+        line = self.post("purchase-order-lines", {
+            "purchase_order": order.data["id"], "item": item.data["id"],
+            "description": "Lab gloves", "quantity": "12.000", "unit_price": "25.00",
+        })
+        self.assertEqual(line.status_code, 201, line.data)
+        issued = self.client.post(
+            BASE + f"purchase-orders/{order.data['id']}/issue/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(issued.status_code, 200, issued.data)
+        received = self.client.post(
+            BASE + f"purchase-orders/{order.data['id']}/receive/",
+            {
+                "reference": "GR-ATOMIC-01",
+                "lines": [{
+                    "purchase_order_line": line.data["id"],
+                    "quantity_received": "12.000",
+                }],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(received.status_code, 201, received.data)
+        self.assertEqual(received.data["purchase_order"]["status"], "received")
+        self.assertEqual(
+            InventoryMovement.objects.filter(item_id=item.data["id"], movement_type="received").count(),
+            1,
+        )
+        over_receipt = self.client.post(
+            BASE + f"purchase-orders/{order.data['id']}/receive/",
+            {
+                "reference": "GR-ATOMIC-02",
+                "lines": [{
+                    "purchase_order_line": line.data["id"],
+                    "quantity_received": "1.000",
+                }],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(over_receipt.status_code, 400)
+        self.assertEqual(
+            InventoryMovement.objects.filter(item_id=item.data["id"], movement_type="received").count(),
+            1,
+        )
+        from .models import GoodsReceipt
+        self.assertEqual(GoodsReceipt.objects.filter(purchase_order_id=order.data["id"]).count(), 1)
+
     def test_visitor_check_in_and_check_out_are_explicit_actions(self):
         visitor = self.post("visitor-profiles", {
             "full_name": "Example Visitor", "organisation": "Community Partner",
