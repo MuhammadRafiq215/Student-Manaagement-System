@@ -3,11 +3,11 @@ from rest_framework.routers import DefaultRouter
 
 from .portfolio import StudentPortfolioAPIView
 from .views import (
-    AcademicYearViewSet, OperationalRecordViewSet, AcademicPeriodAPIView, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView, BulkGradeEntryAPIView, GradingScaleAPIView, OfficialReportCardAPIView, OfficialReportCardTransitionAPIView, ReportCardSubjectCommentAPIView, ReportCardSummaryAPIView,
+    AcademicYearViewSet, CampusViewSet, StaffProfileViewSet, OperationalRecordViewSet, AcademicPeriodAPIView, AdmissionApplicationViewSet, AssessmentViewSet, BulkAttendanceAPIView, BulkGradeEntryAPIView, GradingScaleAPIView, OfficialReportCardAPIView, OfficialReportCardTransitionAPIView, ReportCardSubjectCommentAPIView, ReportCardSummaryAPIView,
     AttendanceRecordViewSet, AuditEventViewSet, ClassEnrollmentViewSet,
     ClassSubjectViewSet, FeeInvoiceViewSet, FeePaymentViewSet, GradeEntryViewSet,
     GuardianViewSet, GuardianAccountLinkAPIView, GuardianPortalAPIView, MySchoolsAPIView, SchoolClassViewSet,
-    SchoolNotificationViewSet, StaffProfileViewSet, StudentGuardianViewSet, SchoolAnnouncementViewSet,
+    SchoolNotificationViewSet, StudentGuardianViewSet, SchoolAnnouncementViewSet,
     StudentViewSet, SubjectViewSet, TimetableSlotViewSet,
 )
 
@@ -17,6 +17,8 @@ router.register("students", StudentViewSet, basename="student")
 router.register("admissions", AdmissionApplicationViewSet, basename="admission")
 router.register("guardians", GuardianViewSet, basename="guardian")
 router.register("student-guardians", StudentGuardianViewSet, basename="student-guardian")
+router.register("campuses", CampusViewSet, basename="campus")
+router.register("staff", StaffProfileViewSet, basename="staff-profile")
 router.register("academic-years", AcademicYearViewSet, basename="academic-year")
 router.register("classes", SchoolClassViewSet, basename="school-class")
 router.register("subjects", SubjectViewSet, basename="subject")
