@@ -41,11 +41,23 @@ The sign-in screen calls `POST /api/token/`, then `GET /api/schools/`. It sends 
 - Django token authentication and active school membership lookup
 - School selection for accounts with multiple memberships
 - Student directory reads and administrator/owner student creation through the tenant-scoped API
-- A fictional-data preview when no API is configured
-- 18 visible product workspaces and the refreshed colour system
+- A fictional-data preview when no API is configured; preview records are temporary and must never be treated as school records
+- 26 school workspaces, grouped by school function, with a searchable sidebar and role-filtered navigation
+- Connected Django workflows for admissions, student records, guardian links, staff profiles and invitations, academic years/classes/subjects, timetable, attendance, assessments, gradebook, report cards, assignments, fees, communications and reporting
+- Department-focused operational registers for library, transport, HR/payroll, facilities, inventory, procurement and visitor management. These use the extensible operational-record model and are not a substitute for dedicated specialist systems.
+
+## Sidebar and navigation verification
+
+The desktop sidebar uses Streamlit's native locked-open state. Narrow screens retain Streamlit's native sidebar toggle. The application does not hide Streamlit's toolbar or sidebar navigation controls with CSS. Navigation callbacks, role-specific menu boundaries, workspace search and every public workspace route are exercised by the AppTest regression suite:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+A passing automated test verifies that the Streamlit app renders the sidebar and that each public navigation item opens its corresponding page without an app exception. It does not replace a visual check of the deployed Streamlit Community Cloud app on desktop and mobile.
 
 ## Current limitations
 
-Admissions, parent/guardian relationships, staff, classes, timetable, attendance, assessments, fees, library, transport, messaging, events, reports, HR/payroll, facilities and settings are currently interface previews. Their persistent Django models, APIs, workflows, role-specific permissions, audit trails and tests remain future milestones.
+The public preview uses fictional, browser-session-only examples. Some operational workflows remain register-oriented foundations rather than dedicated, domain-complete systems: library barcode/copy circulation, transport routing and capacity enforcement, payroll calculations and compliance, facilities work-order scheduling, inventory purchasing/accounting integration, procurement approvals and visitor identity verification need further implementation. Production use also requires the institution's approved hosting, privacy, access-control, email, backup, monitoring and security processes.
 
 Do not enter real student, parent or staff data in the public demo. The public preview is fictional and temporary. Only the connected Django API provides authentication and school-level authorization for live student operations. Complete privacy, security, backup, monitoring and operational reviews before production use.

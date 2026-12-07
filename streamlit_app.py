@@ -12,6 +12,13 @@ import plotly.graph_objects as go
 import requests
 import streamlit as st
 
+from northstar_navigation import (
+    NAVIGATION_GROUPS,
+    filter_navigation_groups,
+    normalize_active_page,
+    role_workspace_pages,
+)
+
 st.set_page_config(
     page_title="Northstar | School OS",
     page_icon="✦",
@@ -4492,19 +4499,8 @@ def set_active_page(page_name):
 
 
 def role_workspace(role):
-    """Keep the interface focused on each membership role; API permissions remain authoritative."""
-    all_pages = [item[0] for item in MODULES]
-    school_admin_pages = [page for page in all_pages if page not in {"Family Portal", "Learning Space"}]
-    access = {
-        "owner": school_admin_pages,
-        "admin": school_admin_pages,
-        "principal": school_admin_pages,
-        "department_head": ["Overview", "Staff & Teachers", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Assignments & Homework", "Events & Calendar"],
-        "teacher": ["Overview", "Parents & Guardians", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
-        "guardian": ["Overview", "Family Portal", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
-        "student": ["Overview", "Learning Space", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
-    }
-    return access.get(role, ["Overview"])
+    """Return the pages exposed to a membership role; API permissions remain authoritative."""
+    return role_workspace_pages(role, [item[0] for item in MODULES])
 
 
 def portal_overview_page(role):
@@ -4559,20 +4555,13 @@ def portal_overview_page(role):
 
 
 def sidebar_navigation(available_pages):
-    groups = [
-        ("Get started", ["Overview", "Sign in", "Register School"]),
-        ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
-        ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
-        ("School operations", ["Fees & Finance", "Library", "Transport", "Inventory", "Procurement", "Visitor Management", "Events & Calendar"]),
-        ("Family & community", ["Family Portal", "Communications", "Community Learning Hub"]),
-        ("Administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
-    ]
+    groups = NAVIGATION_GROUPS
     st.session_state.setdefault("active_page", "Overview")
-    if st.session_state.active_page == "Sign in / Create school":
-        st.session_state.active_page = "Overview"
-    if st.session_state.active_page not in available_pages:
-        st.session_state.active_page = "Overview"
-    current = st.session_state.active_page
+    current = normalize_active_page(
+        st.session_state.get("active_page"),
+        available_pages,
+    )
+    st.session_state.active_page = current
 
     # A compact workspace finder makes a large school platform easier to scan.
     search_query = st.text_input(
@@ -4589,20 +4578,14 @@ def sidebar_navigation(available_pages):
             unsafe_allow_html=True,
         )
 
+    descriptions = {item[0]: item[2] for item in MODULES}
     visible_count = 0
-    for group_name, group_pages in groups:
-        visible = [name for name in group_pages if name in available_pages]
-        if search_query:
-            visible = [
-                name for name in visible
-                if search_query in name.casefold()
-                or any(
-                    search_query in str(item[2]).casefold()
-                    for item in MODULES if item[0] == name
-                )
-            ]
-        if not visible:
-            continue
+    for group_name, visible in filter_navigation_groups(
+        groups,
+        available_pages,
+        search_query,
+        descriptions,
+    ):
         st.markdown(f'<div class="sidebar-section">{group_name}</div>', unsafe_allow_html=True)
         for name in visible:
             module = next((item for item in MODULES if item[0] == name), None)
