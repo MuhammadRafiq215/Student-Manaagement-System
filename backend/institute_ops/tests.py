@@ -302,6 +302,54 @@ class InstituteOperationsAPITests(APITestCase):
         self.assertEqual(next_in_queue.data["status"], "ready")
         self.assertEqual(str(next_in_queue.data["copy"]), copy.data["id"])
 
+    def test_expired_ready_reservation_releases_copy_to_next_student(self):
+        book = self.post("library-books", {
+            "reference": "BOOK-EXPIRY-01", "title": "Reservation Expiry",
+        })
+        copy = self.post("library-copies", {
+            "book": book.data["id"], "barcode": "EXPIRY-COPY-01",
+        })
+        second_student = Student.objects.create(
+            school=self.school, admission_number="OPS-EXPIRY-02",
+            first_name="Noor", last_name="Example",
+        )
+        first = self.post("library-reservations", {
+            "book": book.data["id"], "student": str(self.student.pk),
+            "requested_on": (date.today() - timedelta(days=10)).isoformat(),
+            "expires_on": (date.today() - timedelta(days=1)).isoformat(),
+        })
+        second = self.post("library-reservations", {
+            "book": book.data["id"], "student": str(second_student.pk),
+            "requested_on": (date.today() - timedelta(days=5)).isoformat(),
+        })
+        self.assertEqual(first.status_code, 201, first.data)
+        self.assertEqual(second.status_code, 201, second.data)
+        allocated = self.client.post(
+            BASE + f"library-reservations/{first.data['id']}/fulfil/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(allocated.status_code, 200, allocated.data)
+        expired = self.client.post(
+            BASE + f"library-reservations/{first.data['id']}/expire/",
+            {}, format="json", **self.headers,
+        )
+        self.assertEqual(expired.status_code, 200, expired.data)
+        self.assertEqual(expired.data["status"], "expired")
+        waiting = self.client.get(
+            BASE + f"library-reservations/{second.data['id']}/",
+            **self.headers,
+        )
+        self.assertEqual(waiting.status_code, 200, waiting.data)
+        self.assertEqual(waiting.data["status"], "ready")
+        self.assertEqual(str(waiting.data["copy"]), copy.data["id"])
+
+        invalid_dates = self.post("library-reservations", {
+            "book": book.data["id"], "student": str(self.student.pk),
+            "requested_on": date.today().isoformat(),
+            "expires_on": (date.today() - timedelta(days=1)).isoformat(),
+        })
+        self.assertEqual(invalid_dates.status_code, 400)
+
     def test_transport_route_capacity_and_duplicate_student_protection(self):
         vehicle = self.post("transport-vehicles", {
             "registration": "BUS-OPS-01", "capacity": 1, "vehicle_type": "bus",
