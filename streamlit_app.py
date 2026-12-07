@@ -1492,6 +1492,7 @@ def academics_page():
         years = api_records("/api/academic-years/")
         classes = api_records("/api/classes/")
         subjects = api_records("/api/subjects/")
+        campuses = api_records("/api/campuses/")
     except requests.RequestException as exc:
         st.error(f"Academic records could not be loaded: {exc}")
         return
@@ -1542,13 +1543,16 @@ def academics_page():
                     section = y.text_input("Section", placeholder="A")
                     room = st.text_input("Room", placeholder="B-204")
                     year_label = st.selectbox("Academic year", list(year_options))
+                    campus_options = {"School-wide / not assigned": None}
+                    campus_options.update({f'{item["name"]} · {item["code"]}': item["id"] for item in campuses})
+                    campus_label = st.selectbox("Campus", list(campus_options))
                     save = st.form_submit_button("Create class", type="primary")
                     if save:
                         if not name.strip() or not grade.strip():
                             st.error("Class name and grade level are required.")
                         else:
                             try:
-                                api_request("POST", "/api/classes/", json={"name": name.strip(), "grade_level": grade.strip(), "section": section.strip(), "room": room.strip(), "academic_year": str(year_options[year_label]["id"])})
+                                api_request("POST", "/api/classes/", json={"name": name.strip(), "grade_level": grade.strip(), "section": section.strip(), "room": room.strip(), "academic_year": str(year_options[year_label]["id"]), "campus": campus_options[campus_label]})
                                 st.success("Class created.")
                                 st.rerun()
                             except requests.RequestException as exc:
