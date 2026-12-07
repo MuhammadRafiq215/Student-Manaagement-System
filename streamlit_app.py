@@ -1411,6 +1411,8 @@ def people_page(kind):
                     "Campus": next((c.get("name", "") for c in campuses if str(c.get("id")) == str(item.get("campus"))), "Unassigned"),
                     "Account": item.get("account_status", "Not activated"),
                     "Invitation": item.get("invitation_status", "Not invited"),
+                    "Profile": item.get("profile_status", "Needs completion"),
+                    "Profile complete": str(item.get("profile_completion", 0)) + "%",
                     "Invitation expires": item.get("invitation_expires_at") or "—",
                 } for item in records]
                 if activation_rows:
@@ -1421,6 +1423,20 @@ def people_page(kind):
                     st.caption(f"{active_count} activated accounts · {pending_count} invitations awaiting activation · {len(records) - active_count} profiles still to onboard")
                 else:
                     st.info("Add staff profiles to begin account onboarding.")
+                if st.session_state.active_school.get("role") in {"owner", "admin", "principal"}:
+                    try:
+                        audit_rows = api_records("/api/audit-events/")[:8]
+                        if audit_rows:
+                            st.markdown("#### Recent administrative activity")
+                            audit_frame = pd.DataFrame([{
+                                "Action": row.get("action", "").replace("_", " ").title(),
+                                "Record": row.get("object_type", ""),
+                                "When": row.get("created_at", ""),
+                                "Actor": row.get("actor", "System"),
+                            } for row in audit_rows])
+                            st.dataframe(audit_frame, use_container_width=True, hide_index=True)
+                    except requests.RequestException:
+                        st.caption("Administrative activity history is temporarily unavailable.")
 
             st.markdown("#### " + ("Guardian directory" if is_guardian else "Staff directory"))
             if records:
@@ -2709,7 +2725,7 @@ def finance_page():
         billed += due
         collected += received
         outstanding += balance
-        label = "Paid" if balance <= 0 and due > 0 else ("Part paid" if received > 0 else invoice.get("status", "issued").replace("_", " ").title())
+        label = "Paid" if balance <= 0 and due > 0 else ("Overdue" if invoice.get("due_date") and invoice.get("due_date") < date.today().isoformat() and invoice.get("status") not in {"draft", "void"} else ("Part paid" if received > 0 else invoice.get("status", "issued").replace("_", " ").title()))
         invoice_rows.append({"Invoice": invoice.get("invoice_number", ""), "Student ID": str(invoice.get("student", "")), "Description": invoice.get("description", ""), "Due date": invoice.get("due_date", ""), "Billed (PKR)": due, "Paid (PKR)": received, "Balance (PKR)": balance, "Status": label, "_id": str(invoice.get("id", ""))})
     cols = st.columns(4)
     metrics = [("Total billed", f"PKR {billed:,.0f}", f"{len(invoices)} invoices", "🧾"), ("Payments received", f"PKR {collected:,.0f}", f"{len(payments)} receipts recorded", "✓"), ("Outstanding balance", f"PKR {outstanding:,.0f}", "Across current invoices", "◷"), ("Collection rate", f"{(collected / billed * 100):.1f}%" if billed else "—", "Received ÷ billed", "📊")]
