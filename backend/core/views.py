@@ -9,6 +9,7 @@ from django.utils.text import slugify
 from django.utils.dateparse import parse_date
 from django.utils import timezone
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from django.db import models
 from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import MethodNotAllowed, ValidationError as DRFValidationError
@@ -200,7 +201,7 @@ from .serializers import (
 
 class SchoolScopedViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
-    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    write_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL}
 
     def get_school(self):
         return School.objects.get(
@@ -218,7 +219,27 @@ class SchoolScopedViewSet(viewsets.ModelViewSet):
         membership = SchoolMembership.objects.filter(
             user=self.request.user, school_id=school_id, is_active=True,
             school__is_active=True,
-        ).only("role", "campus_id").first()
+        ).only("role", "campus_id", "department_id").first()
+        if membership and membership.role == SchoolMembership.Role.DEPARTMENT_HEAD:
+            department_filters = {
+                "StaffProfile": "department_record_id",
+                "Department": "id",
+                "SchoolClass": "class_subjects__teacher__staff_profiles__department_record_id",
+                "ClassSubject": "teacher__staff_profiles__department_record_id",
+                "TimetableSlot": "class_subject__teacher__staff_profiles__department_record_id",
+                "Assessment": "class_subject__teacher__staff_profiles__department_record_id",
+                "Assignment": "class_subject__teacher__staff_profiles__department_record_id",
+                "GradeEntry": "assessment__class_subject__teacher__staff_profiles__department_record_id",
+                "AttendanceRecord": "school_class__class_subjects__teacher__staff_profiles__department_record_id",
+                "ClassEnrollment": "school_class__class_subjects__teacher__staff_profiles__department_record_id",
+                "Student": "class_enrollments__school_class__class_subjects__teacher__staff_profiles__department_record_id",
+                "ReportCard": "school_class__class_subjects__teacher__staff_profiles__department_record_id",
+            }
+            lookup = department_filters.get(queryset.model.__name__)
+            queryset = (
+                queryset.filter(**{lookup: membership.department_id}).distinct()
+                if lookup and membership.department_id else queryset.none()
+            )
         if membership and membership.role == SchoolMembership.Role.TEACHER:
             model_name = queryset.model.__name__
             campus_filters = {
@@ -379,8 +400,50 @@ class SchoolAnnouncementViewSet(SchoolScopedViewSet):
 
 
 class AdmissionApplicationViewSet(SchoolScopedViewSet):
-    queryset = AdmissionApplication.objects.all()
+    queryset = AdmissionApplication.objects.select_related("student").all()
     serializer_class = AdmissionApplicationSerializer
+
+    @action(detail=True, methods=["post"], url_path="enroll")
+    @transaction.atomic
+    def enroll(self, request, pk=None):
+        application = self.get_object()
+        if application.status != AdmissionApplication.Status.ACCEPTED:
+            return Response({"detail": "Only an accepted application can be enrolled."}, status=status.HTTP_409_CONFLICT)
+        if application.student_id:
+            return Response({"detail": "This application is already linked to a student record."}, status=status.HTTP_409_CONFLICT)
+        if Student.objects.filter(school=application.school, admission_number=application.application_number).exists():
+            return Response({"detail": "The application number is already used as a student admission number. Resolve the duplicate before enrolment."}, status=status.HTTP_409_CONFLICT)
+        student = Student.objects.create(
+            school=application.school,
+            admission_number=application.application_number,
+            first_name=application.applicant_first_name,
+            last_name=application.applicant_last_name,
+            grade=application.applying_for_grade,
+            joined_on=timezone.localdate(),
+            status=Student.Status.ACTIVE,
+        )
+        guardian, _ = Guardian.objects.get_or_create(
+            school=application.school,
+            email=application.guardian_email.strip().lower(),
+            defaults={
+                "full_name": application.guardian_name,
+                "phone": application.guardian_phone,
+                "relationship": "Parent / Guardian",
+            },
+        )
+        StudentGuardian.objects.get_or_create(
+            school=application.school, student=student, guardian=guardian,
+            defaults={"is_primary": True, "receives_academic_updates": True, "receives_billing_updates": True},
+        )
+        application.student = student
+        application.status = AdmissionApplication.Status.ENROLLED
+        application.save(update_fields=["student", "status", "updated_at"])
+        AuditEvent.objects.create(
+            school=application.school, actor=request.user, action="admission_enrolled",
+            object_type="AdmissionApplication", object_id=str(application.pk),
+            details={"student_id": str(student.pk), "admission_number": student.admission_number},
+        )
+        return Response({"detail": "Student record and primary guardian link created.", "student_id": str(student.pk), "admission_number": student.admission_number}, status=status.HTTP_201_CREATED)
 
 
 class GuardianViewSet(SchoolScopedViewSet):
@@ -620,12 +683,18 @@ class CampusViewSet(SchoolScopedViewSet):
 
 
 class StaffProfileViewSet(SchoolScopedViewSet):
-    queryset = StaffProfile.objects.select_related("campus").all()
+    queryset = StaffProfile.objects.select_related("campus", "department_record", "user").prefetch_related("account_action_tokens").all()
     serializer_class = StaffProfileSerializer
-    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL, SchoolMembership.Role.DEPARTMENT_HEAD}
 
     def get_queryset(self):
-        return super().get_queryset().filter(is_active=True)
+        queryset = super().get_queryset().filter(is_active=True)
+        membership = SchoolMembership.objects.filter(
+            user=self.request.user, school_id=self.request.headers.get("X-School-ID"), is_active=True,
+        ).only("role", "department_id").first()
+        if membership and membership.role == SchoolMembership.Role.DEPARTMENT_HEAD:
+            return queryset.filter(department_record_id=membership.department_id)
+        return queryset
 
     def perform_destroy(self, instance):
         StaffProfile.objects.filter(pk=instance.pk, school=instance.school).update(
@@ -641,9 +710,16 @@ class StaffProfileViewSet(SchoolScopedViewSet):
 class DepartmentViewSet(SchoolScopedViewSet):
     queryset = Department.objects.all()
     serializer_class = DepartmentSerializer
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL, SchoolMembership.Role.DEPARTMENT_HEAD}
 
     def get_queryset(self):
-        return super().get_queryset().filter(is_active=True)
+        queryset = super().get_queryset().filter(is_active=True)
+        membership = SchoolMembership.objects.filter(
+            user=self.request.user, school_id=self.request.headers.get("X-School-ID"), is_active=True,
+        ).only("role", "department_id").first()
+        if membership and membership.role == SchoolMembership.Role.DEPARTMENT_HEAD:
+            return queryset.filter(pk=membership.department_id) if membership.department_id else queryset.none()
+        return queryset
 
     def perform_destroy(self, instance):
         Department.objects.filter(pk=instance.pk, school=instance.school).update(
@@ -1666,9 +1742,25 @@ class FeeInvoiceViewSet(SchoolScopedViewSet):
 
 
 class FeePaymentViewSet(SchoolScopedViewSet):
-    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL}
     queryset = FeePayment.objects.select_related("invoice").all()
     serializer_class = FeePaymentSerializer
+
+    @transaction.atomic
+    def perform_create(self, serializer):
+        invoice = FeeInvoice.objects.select_for_update().get(
+            pk=serializer.validated_data["invoice"].pk,
+            school_id=self.request.headers.get("X-School-ID"),
+        )
+        payment = serializer.save(school=invoice.school)
+        received = FeePayment.objects.filter(invoice=invoice).aggregate(total=models.Sum("amount"))["total"] or Decimal("0")
+        invoice.status = FeeInvoice.Status.PAID if received >= invoice.amount_due else FeeInvoice.Status.PART_PAID
+        invoice.save(update_fields=["status", "updated_at"])
+        AuditEvent.objects.create(
+            school=invoice.school, actor=self.request.user, action="fee_payment_recorded",
+            object_type="FeePayment", object_id=str(payment.pk),
+            details={"invoice_id": str(invoice.pk), "amount": str(payment.amount), "status": invoice.status},
+        )
 
 
 class SchoolNotificationViewSet(viewsets.ReadOnlyModelViewSet):
@@ -1688,6 +1780,7 @@ class AuditEventViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = AuditEvent.objects.select_related("actor").all()
     serializer_class = AuditEventSerializer
     permission_classes = [IsAuthenticated, HasSchoolMembershipAndRole]
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL}
 
     def get_queryset(self):
         school_id = self.request.headers.get("X-School-ID")
