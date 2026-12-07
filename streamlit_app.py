@@ -4082,11 +4082,17 @@ def operational_workspace(name, module, definitions):
                                 ("Allocate the next available copy", "fulfil", ""),
                                 ("Cancel reservation", "cancel", ""),
                             ]
+                            expiry = fields_of(selected_row).get("expires_on")
+                            if expiry and str(expiry) < date.today().isoformat():
+                                actions.append(("Expire reservation", "expire", ""))
                         elif kind == "reservation" and state == "ready":
                             actions = [
                                 ("Issue allocated copy to student", "issue", ""),
                                 ("Cancel reservation and release copy", "cancel", ""),
                             ]
+                            expiry = fields_of(selected_row).get("expires_on")
+                            if expiry and str(expiry) < date.today().isoformat():
+                                actions.append(("Expire reservation and reassign copy", "expire", ""))
                         elif kind == "copy" and state == "available":
                             actions = [
                                 ("Verify physical copy", "verify", ""),
@@ -4214,6 +4220,7 @@ def generic_module(name):
                 ("book_reference", "Book accession number", "LIB-0001"),
                 ("borrower_id", "Student admission number", "STU-001"),
                 ("reserved_on", "Reservation date", "YYYY-MM-DD", True),
+                ("expires_on", "Expiry date (optional)", "YYYY-MM-DD", True),
             ]),
         ]),
         "Transport": ("transport", [
