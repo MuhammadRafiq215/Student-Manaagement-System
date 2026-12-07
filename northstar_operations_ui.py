@@ -83,11 +83,20 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
                 "author": book.get("author"), "isbn": book.get("isbn"),
                 "category": book.get("subject"), "copies": len(book_copies),
             }))
+        for copy in copies:
+            book = book_map.get(str(copy.get("book")), {})
+            rows.append(_row(copy, "copy", copy.get("barcode"), f'{book.get("title", "Library copy")} · {copy.get("barcode", "")}', copy.get("status"), {
+                "book_reference": book.get("reference"), "barcode": copy.get("barcode"),
+                "shelf_location": copy.get("shelf_location"), "condition": copy.get("condition"),
+            }))
         for loan in loans:
             copy = copy_map.get(str(loan.get("copy")), {})
             book = book_map.get(str(copy.get("book")), {})
             student = student_map.get(str(loan.get("student")), {})
-            state = "on_loan" if loan.get("status") == "open" else loan.get("status")
+            state = (
+                "overdue" if loan.get("status") == "open" and loan.get("due_on") and str(loan.get("due_on")) < date.today().isoformat()
+                else "on_loan" if loan.get("status") == "open" else loan.get("status")
+            )
             rows.append(_row(loan, "loan", loan.get("reference"), book.get("title", "Library loan"), state, {
                 "book_reference": book.get("reference"), "borrower_id": student.get("admission_number") or loan.get("borrower_name"),
                 "issued_on": loan.get("issued_on"), "due_on": loan.get("due_on"),
@@ -160,6 +169,8 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
         inspections = _list(api_request, BASE + "facility-inspections/")
         building_map = {str(item["id"]): item for item in buildings}
         space_map = {str(item["id"]): item for item in spaces}
+        staff = _list(api_request, "/api/staff/")
+        staff_map = {str(item["id"]): item for item in staff}
         rows = []
         for building in buildings:
             rows.append(_row(building, "building", building.get("code"), building.get("name"), building.get("status"), {
@@ -184,6 +195,7 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
                 "ticket": order.get("reference"), "location": space.get("name"),
                 "description": order.get("description"), "priority": order.get("priority"),
                 "due_on": order.get("due_on"),
+                "assigned_to": staff_map.get(str(order.get("assigned_to")), {}).get("full_name"),
             }))
         for inspection in inspections:
             space = space_map.get(str(inspection.get("space")), {})
@@ -262,7 +274,10 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
         requests = _list(api_request, BASE + "purchase-requests/")
         orders = _list(api_request, BASE + "purchase-orders/")
         lines = _list(api_request, BASE + "purchase-order-lines/")
+        receipts = _list(api_request, BASE + "goods-receipts/")
+        receipt_lines = _list(api_request, BASE + "goods-receipt-lines/")
         supplier_map = {str(item["id"]): item for item in suppliers}
+        order_map = {str(item["id"]): item for item in orders}
         rows = []
         for supplier in suppliers:
             rows.append(_row(supplier, "supplier", supplier.get("code"), supplier.get("name"), supplier.get("status"), {
@@ -283,6 +298,15 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
                 "supplier_code": supplier.get("code"), "description": "; ".join(line.get("description", "") for line in order_lines),
                 "order_date": order.get("ordered_on"), "approval_status": order.get("status"),
                 "subtotal": order.get("subtotal"),
+            }))
+        for receipt in receipts:
+            order = order_map.get(str(receipt.get("purchase_order")), {})
+            linked_lines = [line for line in receipt_lines if str(line.get("receipt")) == str(receipt["id"])]
+            rows.append(_row(receipt, "goods_receipt", receipt.get("reference"), order.get("reference", "Goods receipt"), "posted", {
+                "purchase_order_reference": order.get("reference"),
+                "received_on": receipt.get("received_on"),
+                "line_count": len(linked_lines),
+                "quantity_received": sum(float(line.get("quantity_received", 0) or 0) for line in linked_lines),
             }))
         return rows
 
@@ -364,13 +388,14 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         return post("transport-drivers", {
             "staff": person["id"], "licence_reference": values["licence_reference"].strip(),
             "contact_phone": values.get("phone", "").strip(),
+            "licence_expires_on": values.get("licence_expires_on") or None,
         })
 
     if module == "transport" and kind == "route":
         vehicles = _list(api_request, BASE + "transport-vehicles/")
-        vehicle = _one(vehicles, "registration", values.get("vehicle_registration"))
+        vehicle = _need(_one(vehicles, "registration", values.get("vehicle_registration")), "Register the vehicle before assigning it to a route.")
         staff = _list(api_request, "/api/staff/")
-        driver = _one(staff, "employee_number", values.get("driver_employee_number"))
+        driver = _need(_one(staff, "employee_number", values.get("driver_employee_number")), "Register the route driver as a staff member first.")
         route = post("transport-routes", {
             "reference": values.get("route_code", "").strip(), "code": values["route_code"].strip(),
             "name": values["name"].strip(), "vehicle": vehicle["id"] if vehicle else None,
@@ -390,7 +415,7 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         student = _need(_one(students, "admission_number", values.get("student_id")), "Student admission number was not found.")
         stops = _list(api_request, BASE + "transport-stops/")
         stop_name = values.get("pickup_stop", "").strip().casefold()
-        stop = next((item for item in stops if str(item.get("route")) == str(route["id"]) and item.get("name", "").casefold() == stop_name), None)
+        stop = _need(next((item for item in stops if str(item.get("route")) == str(route["id"]) and item.get("name", "").casefold() == stop_name), None), "Choose a pickup stop that belongs to this route.")
         return post("transport-allocations", {
             "reference": values.get("reference", "").strip(), "route": route["id"],
             "student": student["id"], "pickup_stop": stop["id"] if stop else None,
@@ -405,7 +430,7 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
 
     if module == "facilities" and kind == "space":
         buildings = _list(api_request, BASE + "facility-buildings/")
-        building = _one(buildings, "name", values.get("building"))
+        building = _need(_one(buildings, "name", values.get("building")), "Building name was not found. Create the building first.")
         return post("facility-spaces", {
             "code": values["code"].strip(), "name": values["name"].strip(),
             "building": values.get("building", "").strip(),
@@ -416,7 +441,7 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
 
     if module == "facilities" and kind == "asset":
         spaces = _list(api_request, BASE + "facility-spaces/")
-        space = _one(spaces, "name", values.get("location"))
+        space = _need(_one(spaces, "name", values.get("location")), "Facility space was not found.")
         return post("facility-assets", {
             "asset_tag": values["code"].strip(), "name": values["name"].strip(),
             "space": space["id"] if space else None,
@@ -435,7 +460,9 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
 
     if module == "facilities" and kind == "maintenance":
         spaces = _list(api_request, BASE + "facility-spaces/")
-        space = _one(spaces, "name", values.get("location"))
+        space = _need(_one(spaces, "name", values.get("location")), "Facility space was not found.")
+        staff = _list(api_request, "/api/staff/")
+        assignee = _need(_one(staff, "employee_number", values.get("assigned_to_employee_number")), "Assigned employee number was not found.")
         priority = values.get("priority", "normal").strip().lower()
         if priority == "medium":
             priority = "normal"
@@ -443,13 +470,14 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
             "reference": values.get("ticket", "").strip(), "space": space["id"] if space else None,
             "title": values.get("description", "Maintenance request").strip()[:180],
             "description": values.get("description", "").strip(), "priority": priority,
+            "assigned_to": assignee["id"], "due_on": values.get("due_on") or None,
         })
 
     if module == "facilities" and kind == "inspection":
         spaces = _list(api_request, BASE + "facility-spaces/")
         space = _need(_one(spaces, "name", values.get("location")), "Facility space was not found.")
         staff = _list(api_request, "/api/staff/")
-        inspector = _one(staff, "employee_number", values.get("inspector_employee_number"))
+        inspector = _need(_one(staff, "employee_number", values.get("inspector_employee_number")), "Inspector employee number was not found.")
         return post("facility-inspections", {
             "space": space["id"], "inspector": inspector["id"] if inspector else None,
             "scheduled_on": values["scheduled_on"], "notes": values.get("notes", "").strip(),
@@ -540,8 +568,13 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
     if module == "procurement" and kind == "purchase_order":
         suppliers = _list(api_request, BASE + "suppliers/")
         supplier = _need(_one(suppliers, "code", values.get("supplier_code")), "Supplier code was not found.")
+        requests = _list(api_request, BASE + "purchase-requests/")
+        approved_request = _need(_one(requests, "reference", values.get("purchase_request_reference")), "Approved purchase request reference was not found.")
+        if approved_request.get("status") != "approved":
+            raise RuntimeError("A purchase order can only be created from an approved purchase request.")
         order = post("purchase-orders", {
             "reference": values["reference"].strip(), "supplier": supplier["id"],
+            "purchase_request": approved_request["id"],
             "ordered_on": values.get("order_date") or date.today().isoformat(),
         })
         item = None
@@ -556,6 +589,35 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         })
         return order
 
+    if module == "procurement" and kind == "goods_receipt":
+        orders = _list(api_request, BASE + "purchase-orders/")
+        order = _need(_one(orders, "reference", values.get("purchase_order_reference")), "Purchase-order reference was not found.")
+        if order.get("status") not in {"issued", "partially_received"}:
+            raise RuntimeError("Goods can only be received against an issued purchase order.")
+        lines = _list(api_request, BASE + "purchase-order-lines/")
+        inventory_items = _list(api_request, BASE + "inventory-items/")
+        item_map = {str(item["id"]): item for item in inventory_items}
+        description = values.get("line_description", "").strip().casefold()
+        sku = values.get("item_code", "").strip().casefold()
+        candidates = [
+            line for line in lines
+            if str(line.get("purchase_order")) == str(order["id"])
+            and (
+                str(line.get("description", "")).strip().casefold() == description
+                or (sku and str(item_map.get(str(line.get("item")), {}).get("sku", "")).strip().casefold() == sku)
+            )
+        ]
+        line = _need(candidates[0] if len(candidates) == 1 else None, "Match exactly one order line using its description or inventory SKU.")
+        quantity = Decimal(str(values["quantity_received"]).strip())
+        if quantity <= 0 or Decimal(str(line.get("received_quantity", "0"))) + quantity > Decimal(str(line["quantity"])):
+            raise RuntimeError("Received quantity must be positive and cannot exceed the outstanding order quantity.")
+        return api_request("POST", BASE + f"purchase-orders/{order['id']}/receive/", json={
+            "reference": values["reference"].strip(),
+            "received_on": values.get("received_on") or date.today().isoformat(),
+            "delivery_note": values.get("delivery_note", "").strip(),
+            "lines": [{"purchase_order_line": line["id"], "quantity_received": str(quantity)}],
+        })
+
     if module == "visitors" and kind == "visitor":
         return post("visitor-profiles", {
             "reference": values.get("reference", "").strip(), "full_name": values["full_name"].strip(),
@@ -566,12 +628,12 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         visitors = _list(api_request, BASE + "visitor-profiles/")
         visitor = _need(_one(visitors, "reference", values.get("visitor_reference")), "Visitor reference was not found.")
         staff = _list(api_request, "/api/staff/")
-        host = _one(staff, "employee_number", values.get("host"))
+        host = _need(_one(staff, "employee_number", values.get("host")), "Host employee number was not found.")
         return post("visitor-visits", {
             "reference": values.get("reference", "").strip(), "visitor": visitor["id"],
             "host": host["id"] if host else None, "purpose": values["purpose"].strip(),
             "scheduled_for": values.get("scheduled_for") or None,
-            "retention_until": values.get("retention_until") or None,
+            "retention_until": values["retention_until"],
         })
 
     raise RuntimeError(f"No typed workflow is configured for {module}/{kind} yet.")
@@ -587,7 +649,7 @@ def transition_workspace_record(module: str, record: dict, action: str, api_requ
         endpoint = f"library-loans/{record_id}/return/"
     elif module == "library" and kind == "reservation" and action == "fulfil":
         endpoint = f"library-reservations/{record_id}/fulfil/"
-    elif module == "library" and kind == "book" and action in {"send_to_repair", "mark_lost"}:
+    elif module == "library" and kind == "copy" and action in {"send_to_repair", "mark_lost", "restore_available"}:
         endpoint = f"library-copies/{record_id}/{action}/"
     elif module == "transport" and kind == "allocation":
         endpoint = f"transport-allocations/{record_id}/transition/"
