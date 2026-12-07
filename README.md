@@ -136,3 +136,14 @@ This onboarding flow is an initial school-setup experience, not a complete campu
 ### Campus and staff administration milestone
 
 The administration workspace now includes dedicated, school-scoped campus records with unique campus codes, a single designated main campus, address and contact details, active status, and audit-tracked deactivation. Staff profiles can be assigned to a campus, and the Staff & Teachers workspace provides campus registration, a campus directory and a staff register backed by the Django API. Campus and staff APIs are restricted to school owners and administrators, enforce tenant boundaries, and reject staff assignments to campuses belonging to another school. Staff records are administrative profiles only: account invitations, identity verification, role activation, employment contracts and payroll onboarding remain separate workflows and are not implied by creating a staff record.
+
+
+### Mobile-first registration, staff activation and campus permissions
+
+The welcome page presents school registration as a full-width first action before sign-in, rather than hiding it inside a tab. School owners submit the school name and account details; the identity service reserves the school workspace and sends a one-time email-verification link before activating the owner account. Registration remains unavailable until the API and outbound email delivery are configured.
+
+Staff profiles can be grouped into school-owned departments and assigned to campuses. Owners can invite teachers or administrators by email; administrators can invite teachers only. The one-time invitation is tied to the staff profile's recorded work email, expires after 48 hours, and is consumed when the invitee creates an account. Activation creates the appropriate school membership, links the user to the staff profile, assigns teachers to the profile's campus and records an audit event. The staff invitation and activation routes do not expose a reusable password or create an account before the invitee claims the link.
+
+School memberships can carry a campus assignment. Teachers with a campus assignment receive campus-filtered class, timetable, attendance, enrollment, assessment, assignment, grade, report-card and enrolled-student querysets. School owners and administrators retain school-wide administration. Academic classes can be assigned to a campus. Campus and department records can be deactivated without deleting historical records.
+
+The staff workflow is an account invitation and profile-linking foundation, not a complete HR suite. Employment documents, payroll, leave, contract management, delegated multi-campus administrator policies and invitation delivery monitoring remain future work. Email delivery must be configured in the deployed Django environment before registration or invitations can be used in production.
