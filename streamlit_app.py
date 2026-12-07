@@ -3910,7 +3910,9 @@ def operational_workspace(name, module, definitions):
         st.info("Explore the workflow with temporary sample entries. Sign in as a school administrator to save official records.")
 
     active = [row for row in records if row.get("status") != "archived"]
-    by_type = {kind: [row for row in active if row.get("record_type") == kind] for kind, _, _ in definitions}
+    known_kinds = {kind for kind, _, _ in definitions}
+    known_kinds.update(row.get("record_type") for row in active)
+    by_type = {kind: [row for row in active if row.get("record_type") == kind] for kind in known_kinds}
     def fields_of(row):
         return (row.get("payload") or {}).get("source_fields") or {}
     def count_status(rows, statuses):
@@ -3924,7 +3926,7 @@ def operational_workspace(name, module, definitions):
     if module == "library":
         books = by_type.get("book", [])
         loans = by_type.get("loan", [])
-        issued = [row for row in loans if row.get("status") == "on_loan"]
+        issued = [row for row in loans if row.get("status") in {"on_loan", "overdue"}]
         overdue = [row for row in issued if fields_of(row).get("due_on") and str(fields_of(row).get("due_on")) < date.today().isoformat()]
         stats = [("Catalogue titles", len(books), "Registered book records", "📚"), ("Copies on loan", len(issued), "Active circulation", "↗"), ("Overdue loans", len(overdue), "Past recorded due date", "⏰"), ("Reservations", len(by_type.get("reservation", [])), "Requests on file", "🔖")]
     elif module == "transport":
@@ -3970,6 +3972,21 @@ def operational_workspace(name, module, definitions):
     attention = []
     if module == "library":
         attention = [f'{row.get("reference")} · {row.get("title")} is past its due date' for row in overdue]
+    elif module == "transport":
+        for row in by_type.get("inspection", []):
+            due_on = str(fields_of(row).get("next_due") or "")
+            if due_on and due_on <= (date.today() + timedelta(days=30)).isoformat():
+                attention.append(f'{row.get("title")} · vehicle inspection due {due_on}')
+            if str(fields_of(row).get("outcome", "")).lower() in {"repair", "fail"}:
+                attention.append(f'{row.get("title")} · inspection requires follow-up')
+    elif module == "facilities":
+        for row in by_type.get("inspection", []):
+            due_on = str(fields_of(row).get("scheduled_on") or "")
+            if due_on and due_on <= (date.today() + timedelta(days=30)).isoformat() and fields_of(row).get("outcome") == "pending":
+                attention.append(f'{row.get("title")} · facility inspection scheduled {due_on}')
+        for row in by_type.get("maintenance", []):
+            if row.get("status") in {"open", "blocked"} and fields_of(row).get("priority") in {"high", "urgent"}:
+                attention.append(f'{row.get("reference")} · {fields_of(row).get("priority")} priority work order')
     elif module == "hr":
         attention = [f'{row.get("reference")} · {row.get("title")} needs a leave decision' for row in by_type.get("leave", []) if row.get("status") in {"pending_approval", "active"}]
     elif module == "procurement":
@@ -4054,10 +4071,14 @@ def operational_workspace(name, module, definitions):
                     state = selected_row.get("status")
                     actions = []
                     if module == "library":
-                        if kind == "loan" and state == "on_loan":
+                        if kind == "loan" and state in {"on_loan", "overdue"}:
                             actions = [("Return copy", "return", "")]
                         elif kind == "reservation" and state == "pending":
                             actions = [("Fulfil reservation", "fulfil", "")]
+                        elif kind == "copy" and state == "available":
+                            actions = [("Send copy to repair", "send_to_repair", ""), ("Mark copy lost", "mark_lost", "")]
+                        elif kind == "copy" and state == "repair":
+                            actions = [("Restore copy to available", "restore_available", "")]
                     elif module == "transport" and kind == "allocation":
                         if state == "active":
                             actions = [("Suspend allocation", "suspended", ""), ("End allocation", "ended", "")]
