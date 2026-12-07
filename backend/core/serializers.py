@@ -93,7 +93,20 @@ class DepartmentSerializer(SchoolOwnedSerializer):
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
-        attrs["code"] = attrs.get("code", self.instance.code if self.instance else "").strip().upper()
+        name = attrs.get("name", self.instance.name if self.instance else "").strip()
+        code = attrs.get("code", self.instance.code if self.instance else "").strip().upper()
+        school_id = self.context.get("school_id")
+        duplicate_code = Department.objects.filter(school_id=school_id, code__iexact=code)
+        duplicate_name = Department.objects.filter(school_id=school_id, name__iexact=name)
+        if self.instance:
+            duplicate_code = duplicate_code.exclude(pk=self.instance.pk)
+            duplicate_name = duplicate_name.exclude(pk=self.instance.pk)
+        if duplicate_code.exists():
+            raise serializers.ValidationError({"code": "This department code is already in use by this school."})
+        if duplicate_name.exists():
+            raise serializers.ValidationError({"name": "This department name is already in use by this school."})
+        attrs["name"] = name
+        attrs["code"] = code
         return attrs
 
 
