@@ -380,6 +380,7 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         return post("library-reservations", {
             "reference": values.get("reference", "").strip(), "book": book["id"],
             "student": student["id"], "requested_on": values.get("reserved_on") or date.today().isoformat(),
+            "expires_on": values.get("expires_on") or None,
         })
 
     if module == "transport" and kind == "vehicle":
@@ -710,7 +711,7 @@ def transition_workspace_record(module: str, record: dict, action: str, api_requ
         endpoint = f"library-loans/{record_id}/return/"
     elif module == "library" and kind == "loan" and action == "renew":
         endpoint = f"library-loans/{record_id}/renew/"
-    elif module == "library" and kind == "reservation" and action in {"fulfil", "issue", "cancel"}:
+    elif module == "library" and kind == "reservation" and action in {"fulfil", "issue", "cancel", "expire"}:
         endpoint = f"library-reservations/{record_id}/{action}/"
     elif module == "library" and kind == "copy" and action in {"send_to_repair", "mark_lost", "restore_available", "verify"}:
         endpoint = f"library-copies/{record_id}/{action}/"
