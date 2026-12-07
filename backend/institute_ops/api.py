@@ -1014,11 +1014,18 @@ class LibraryReservationViewSet(DomainViewSet):
     def fulfil(self, request, pk=None):
         with transaction.atomic():
             reservation = self.get_object()
-            reservation = domain.LibraryReservation.objects.select_for_update().select_related("book").get(pk=reservation.pk)
+            reservation = domain.LibraryReservation.objects.select_for_update().get(pk=reservation.pk)
             if reservation.status != "pending":
                 raise ValidationError("Only pending reservations can be allocated.")
+            # Serialise allocations for this title so staff cannot skip an older request.
+            domain.LibraryBook.objects.select_for_update().get(pk=reservation.book_id)
+            first_in_queue = domain.LibraryReservation.objects.filter(
+                school=reservation.school, book_id=reservation.book_id, status="pending"
+            ).order_by("requested_on", "created_at", "pk").first()
+            if first_in_queue and first_in_queue.pk != reservation.pk:
+                raise ValidationError("Allocate the oldest pending reservation for this title first.")
             copy = domain.LibraryCopy.objects.select_for_update().filter(
-                school=reservation.school, book=reservation.book, status="available"
+                school=reservation.school, book_id=reservation.book_id, status="available"
             ).order_by("barcode").first()
             if copy is None:
                 raise ValidationError("No available physical copy can be allocated to this reservation yet.")
@@ -1029,6 +1036,36 @@ class LibraryReservationViewSet(DomainViewSet):
             copy.save(update_fields=["status", "updated_at"])
             self.audit(reservation, "library_reservation_copy_allocated", {"copy": str(copy.pk)})
             self.audit(copy, "library_copy_reserved", {"reservation": str(reservation.pk)})
+        return Response(self.get_serializer(reservation).data)
+
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        with transaction.atomic():
+            reservation = self.get_object()
+            reservation = domain.LibraryReservation.objects.select_for_update().get(pk=reservation.pk)
+            if reservation.status not in {"pending", "ready"}:
+                raise ValidationError("Only a pending or ready reservation can be cancelled.")
+            domain.LibraryBook.objects.select_for_update().get(pk=reservation.book_id)
+            copy = None
+            if reservation.copy_id:
+                copy = domain.LibraryCopy.objects.select_for_update().get(pk=reservation.copy_id)
+            reservation.status = "cancelled"
+            reservation.copy = None
+            reservation.save(update_fields=["status", "copy", "updated_at"])
+            if copy:
+                next_reservation = domain.LibraryReservation.objects.select_for_update().filter(
+                    school=reservation.school, book_id=reservation.book_id, status="pending"
+                ).order_by("requested_on", "created_at", "pk").first()
+                if next_reservation:
+                    next_reservation.copy = copy
+                    next_reservation.status = "ready"
+                    next_reservation.save(update_fields=["copy", "status", "updated_at"])
+                    copy.status = "reserved"
+                    self.audit(next_reservation, "library_reservation_copy_allocated", {"copy": str(copy.pk)})
+                else:
+                    copy.status = "available"
+                copy.save(update_fields=["status", "updated_at"])
+            self.audit(reservation, "library_reservation_cancelled")
         return Response(self.get_serializer(reservation).data)
 
     @action(detail=True, methods=["post"])
