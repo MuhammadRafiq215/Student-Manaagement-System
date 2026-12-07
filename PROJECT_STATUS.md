@@ -6,6 +6,9 @@
 ## Implemented
 
 - Streamlit presentation preview with administrator, teacher and student workspace previews.
+- Dedicated School Registration navigation alongside a separate sign-in journey; registration continues to use the verified school-owner signup API.
+- Sidebar workspace search removed; refreshed Northstar colour surfaces and restrained CSS micro-interactions respect reduced-motion preferences.
+- Secure sign-out revokes the current Django REST Framework API token, with a regression test.
 - Fictional student/faculty data, student search and filters, attendance and academic charts, announcements and CSV export.
 - Django 5.2 LTS + Django REST Framework backend foundation.
 - School and school-membership models, tenant-scoped student records and per-school admission-number uniqueness.
