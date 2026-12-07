@@ -316,7 +316,7 @@ class InstituteOperationsAPITests(APITestCase):
         first = self.post("library-reservations", {
             "book": book.data["id"], "student": str(self.student.pk),
             "requested_on": (date.today() - timedelta(days=2)).isoformat(),
-            "expires_on": (date.today() - timedelta(days=1)).isoformat(),
+            "expires_on": (date.today() + timedelta(days=1)).isoformat(),
         })
         second = self.post("library-reservations", {
             "book": book.data["id"], "student": str(second_student.pk),
@@ -329,6 +329,10 @@ class InstituteOperationsAPITests(APITestCase):
             {}, format="json", **self.headers,
         )
         self.assertEqual(allocated.status_code, 200, allocated.data)
+        from .models import LibraryReservation
+        LibraryReservation.objects.filter(pk=first.data["id"]).update(
+            expires_on=date.today() - timedelta(days=1)
+        )
         expired = self.client.post(
             BASE + f"library-reservations/{first.data['id']}/expire/",
             {}, format="json", **self.headers,
