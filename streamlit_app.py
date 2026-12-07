@@ -2799,41 +2799,112 @@ def reports_page():
 
 def operational_workspace(name, module, definitions):
     titles = {
-        "Library": ("A library that keeps learning moving", "Manage your catalogue, circulation desk, reservations and returns."),
-        "Transport": ("Every journey, organised", "Coordinate the school fleet, drivers, routes and student allocations."),
-        "Facilities": ("A campus that runs smoothly", "Look after buildings, learning spaces, equipment and maintenance."),
-        "HR & Payroll": ("People operations, thoughtfully managed", "Maintain staff records, attendance, leave and payroll-cycle administration."),
-        "Inventory": ("Know what the school has", "Track supplies, receipts, issues and reorder levels across departments."),
-        "Procurement": ("Purchasing with clear oversight", "Coordinate suppliers, purchase requests and approval stages."),
-        "Visitor Management": ("A welcoming and secure front desk", "Register visitors, record hosts and keep a clear campus visit log."),
-        "Settings": ("Your school's control centre", "Manage the campus spaces and operational configuration."),
+        "Library": ("A library that keeps learning moving", "Catalogue, circulation, reservations and returns in one place."),
+        "Transport": ("Every journey, organised", "Coordinate the fleet, drivers, routes, inspections and learner allocations."),
+        "Facilities": ("A campus that runs smoothly", "Manage buildings, learning spaces, assets and maintenance work orders."),
+        "HR & Payroll": ("People operations, thoughtfully managed", "Bring staff records, attendance, leave decisions and payroll cycles together."),
+        "Inventory": ("Know what the school has", "Track stock receipts, issues, balances and reorder needs."),
+        "Procurement": ("Purchasing with clear oversight", "Manage suppliers, purchase requests and approval stages."),
+        "Visitor Management": ("A welcoming and secure front desk", "Keep a clear record of visitors, hosts and campus check-in and check-out."),
+        "Settings": ("Your school's control centre", "Manage campus spaces and operational configuration."),
     }
     title, subtitle = titles.get(name, (f"{name} workspace", f"Manage {name.lower()} records for this school."))
     heading("SCHOOL OPERATIONS • " + name.upper(), title, subtitle)
     live = bool(st.session_state.api_token and st.session_state.active_school)
+    role = (st.session_state.active_school or {}).get("role", "visitor")
+    if live and role not in {"owner", "admin"}:
+        st.warning("This operational register is restricted to school owners and administrators. Ask your school administrator if you need access.")
+        return
     if live:
         try:
             records = api_records(f"/api/operations/?module={module}")
         except requests.RequestException as exc:
             st.error(f"Could not load this school's {name.lower()} records: {exc}")
-            records = []
+            return
     else:
         records = st.session_state.setdefault("demo_operations", {}).setdefault(module, [])
-        st.info("Demonstration workspace. Sign in to save records to a school's database.")
-    counts = {kind: sum(1 for row in records if row.get("record_type") == kind and row.get("status") != "archived") for kind, _, _ in definitions}
-    cols = st.columns(min(4, max(1, len(definitions))))
-    for index, (kind, label, fields) in enumerate(definitions[:4]):
-        with cols[index]:
-            metric_card(label, str(counts.get(kind, 0)), "Active records", "✦")
-    st.markdown("### Create a record")
+        st.info("Explore the workflow with temporary sample entries. Sign in as a school administrator to save official records.")
+
+    active = [row for row in records if row.get("status") != "archived"]
+    by_type = {kind: [row for row in active if row.get("record_type") == kind] for kind, _, _ in definitions}
+    def fields_of(row):
+        return (row.get("payload") or {}).get("source_fields") or {}
+    def count_status(rows, statuses):
+        return sum(1 for row in rows if row.get("status") in statuses)
+
+    if module == "library":
+        books = by_type.get("book", [])
+        loans = by_type.get("loan", [])
+        issued = [row for row in loans if row.get("status") == "on_loan"]
+        overdue = [row for row in issued if fields_of(row).get("due_on") and str(fields_of(row).get("due_on")) < date.today().isoformat()]
+        stats = [("Catalogue titles", len(books), "Registered book records", "📚"), ("Copies on loan", len(issued), "Active circulation", "↗"), ("Overdue loans", len(overdue), "Past recorded due date", "⏰"), ("Reservations", len(by_type.get("reservation", [])), "Requests on file", "🔖")]
+    elif module == "transport":
+        routes = by_type.get("route", [])
+        allocations = [row for row in by_type.get("allocation", []) if row.get("status") == "active"]
+        vehicles = by_type.get("vehicle", [])
+        stats = [("Vehicles", len(vehicles), "Fleet register", "🚌"), ("Active routes", len(routes), "Published route records", "🗺️"), ("Learner allocations", len(allocations), "Active route assignments", "🎓"), ("Drivers", len(by_type.get("driver", [])), "Driver register", "🧑‍✈️")]
+    elif module == "facilities":
+        work = by_type.get("maintenance", [])
+        stats = [("Buildings", len(by_type.get("building", [])), "Campus buildings", "🏫"), ("Learning spaces", len(by_type.get("space", [])), "Rooms and shared spaces", "🧪"), ("Assets", len(by_type.get("asset", [])), "Tracked campus assets", "🖥️"), ("Open work orders", sum(1 for row in work if row.get("status") not in {"completed", "archived"}), "Awaiting completion", "🛠️")]
+    elif module == "hr":
+        leave = by_type.get("leave", [])
+        stats = [("Staff records", len(by_type.get("employee", [])), "People register", "👥"), ("Attendance entries", len(by_type.get("attendance", [])), "Recorded staff sessions", "🕘"), ("Leave awaiting review", count_status(leave, {"pending_approval", "active"}), "Administrator decision required", "🗓️"), ("Payroll cycles", len(by_type.get("payroll", [])), "Draft and approved cycles", "💼")]
+    elif module == "inventory":
+        movements = by_type.get("movement", [])
+        balances = {}
+        for movement in movements:
+            source = fields_of(movement)
+            code = source.get("item_code", "")
+            try:
+                qty = float(source.get("quantity", 0) or 0)
+            except (TypeError, ValueError):
+                qty = 0
+            kind = str(source.get("movement_type", "")).lower()
+            balances[code] = balances.get(code, 0) + (qty if kind == "received" else -qty if kind == "issued" else 0)
+        stats = [("Stock items", len(by_type.get("item", [])), "Registered catalogue", "📦"), ("Movement entries", len(movements), "Receipts and issues", "↕️"), ("Units on hand", f"{sum(max(0, v) for v in balances.values()):,.0f}", "Calculated from movement ledger", "📊"), ("Below reorder level", sum(1 for item in by_type.get("item", []) if balances.get(fields_of(item).get("code"), 0) <= float(fields_of(item).get("reorder_level", 0) or 0)), "Review purchasing needs", "⚠️")]
+    elif module == "procurement":
+        requests_pending = [row for row in by_type.get("request", []) if row.get("status") == "pending_approval"]
+        stats = [("Suppliers", len(by_type.get("supplier", [])), "Approved supplier register", "🏢"), ("Purchase requests", len(by_type.get("request", [])), "Department requests", "🧾"), ("Awaiting approval", len(requests_pending), "Decision required", "⏳"), ("Purchase orders", len(by_type.get("purchase_order", [])), "Order register", "📑")]
+    elif module == "visitors":
+        visits = by_type.get("visit", [])
+        stats = [("Visitor profiles", len(by_type.get("visitor", [])), "Registered visitors", "🪪"), ("Currently on site", count_status(visits, {"checked_in"}), "Remember to check visitors out", "🏫"), ("Visits completed", count_status(visits, {"checked_out"}), "Recorded check-outs", "✓"), ("Visit log", len(visits), "All visit records", "📋")]
+    else:
+        stats = [("Campus records", len(active), "Active configuration entries", "⚙️")]
+    cols = st.columns(min(4, len(stats)))
+    for col, item in zip(cols, stats):
+        with col:
+            metric_card(str(item[0]), str(item[1]), str(item[2]), str(item[3]))
+
+    # Highlight operational exceptions before the data-entry workflow.
+    attention = []
+    if module == "library":
+        attention = [f'{row.get("reference")} · {row.get("title")} is past its due date' for row in overdue]
+    elif module == "hr":
+        attention = [f'{row.get("reference")} · {row.get("title")} needs a leave decision' for row in by_type.get("leave", []) if row.get("status") in {"pending_approval", "active"}]
+    elif module == "procurement":
+        attention = [f'{row.get("reference")} · {row.get("title")} is awaiting approval' for row in by_type.get("request", []) if row.get("status") == "pending_approval"]
+    elif module == "visitors":
+        attention = [f'{row.get("reference")} · {row.get("title")} is still checked in' for row in by_type.get("visit", []) if row.get("status") == "checked_in"]
+    if attention:
+        with st.container(border=True):
+            st.markdown("**Needs attention**")
+            for item in attention[:5]:
+                st.markdown(f"- {html_escape(item)}")
+            if len(attention) > 5:
+                st.caption(f"And {len(attention) - 5} more item(s).")
+
+    st.markdown("### Workspace actions")
+    st.caption("Choose a register below to add a record. Required fields are checked before saving.")
     tabs = st.tabs([label for _, label, _ in definitions])
     for tab, (kind, label, fields) in zip(tabs, definitions):
         with tab:
             st.caption(f"Add a {label.lower()} record to this school's {name.lower()} workspace.")
             with st.form(f"operation_{module}_{kind}_form", clear_on_submit=True):
                 values = {}
-                for field_key, field_label, placeholder in fields:
-                    values[field_key] = st.text_input(field_label, placeholder=placeholder)
+                field_cols = st.columns(2) if len(fields) > 3 else [st]
+                for index, (field_key, field_label, placeholder) in enumerate(fields):
+                    with field_cols[index % len(field_cols)]:
+                        values[field_key] = st.text_input(field_label, placeholder=placeholder)
                 submitted = st.form_submit_button(f"Save {label.lower()}", type="primary", use_container_width=True)
             if submitted:
                 required = [field_label for field_key, field_label, placeholder in fields if not values[field_key].strip()]
@@ -2841,10 +2912,8 @@ def operational_workspace(name, module, definitions):
                     st.warning("Please complete: " + ", ".join(required))
                 else:
                     reference = values.get("reference") or values.get("code") or values.get("employee_number") or values.get("registration") or values.get("ticket") or values.get("accession") or values.get("route_code") or values.get("staff_code") or f"{module[:3].upper()}-{uuid4().hex[:8].upper()}"
-                    title = values.get("title") or values.get("name") or values.get("full_name") or values.get("description") or label
-                    payload = {key: value.strip() for key, value in values.items() if key not in {"reference", "code", "employee_number", "registration", "ticket", "accession", "route_code", "staff_code", "title", "name", "full_name", "description"} and value.strip()}
-                    payload.update({key: value.strip() for key, value in values.items() if key not in payload and value.strip() and key not in {"reference", "code", "employee_number", "registration", "ticket", "accession", "route_code", "staff_code", "title", "name", "full_name", "description"}})
-                    payload["source_fields"] = {key: value.strip() for key, value in values.items()}
+                    record_title = values.get("title") or values.get("name") or values.get("full_name") or values.get("description") or label
+                    payload = {"source_fields": {key: value.strip() for key, value in values.items()}}
                     initial_status = {
                         ("library", "loan"): "on_loan",
                         ("hr", "leave"): "pending_approval",
@@ -2854,7 +2923,7 @@ def operational_workspace(name, module, definitions):
                         ("facilities", "maintenance"): "in_progress",
                         ("visitors", "visit"): "checked_in",
                     }.get((module, kind), "active")
-                    body = {"module": module, "record_type": kind, "reference": reference.strip(), "title": title.strip(), "status": initial_status, "payload": payload}
+                    body = {"module": module, "record_type": kind, "reference": reference.strip(), "title": record_title.strip(), "status": initial_status, "payload": payload}
                     try:
                         if live:
                             api_request("POST", "/api/operations/", json=body)
@@ -2867,56 +2936,59 @@ def operational_workspace(name, module, definitions):
                         st.error(f"Record was not saved: {exc}")
                     except RuntimeError as exc:
                         st.error(str(exc))
-    st.markdown("### Records register")
-    if records:
+
+    st.markdown("### Registers & activity")
+    search = st.text_input("Search records", placeholder="Search by reference, name, type or status", key=f"{module}_register_search")
+    status_filter = st.selectbox("Filter by status", ["All statuses"] + sorted({str(row.get("status", "")) for row in active}), key=f"{module}_register_status")
+    visible = [row for row in active if (not search or search.casefold() in " ".join([str(row.get("reference", "")), str(row.get("title", "")), str(row.get("record_type", "")), str(row.get("status", "")), str(fields_of(row))]).casefold()) and (status_filter == "All statuses" or row.get("status") == status_filter)]
+    if visible:
         rows = []
-        for row in records:
-            payload = row.get("payload") or {}
-            rows.append({"Reference": row.get("reference",""), "Record": row.get("title",""), "Type": row.get("record_type","").replace("_"," ").title(), "Status": row.get("status",""), "Details": " · ".join(str(value) for value in payload.get("source_fields", {}).values() if value)})
+        for row in visible:
+            source = fields_of(row)
+            rows.append({"Reference": row.get("reference", ""), "Record": row.get("title", ""), "Type": row.get("record_type", "").replace("_", " ").title(), "Status": row.get("status", "").replace("_", " ").title(), "Details": " · ".join(str(value) for value in source.values() if value)})
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
         if live:
-            with st.expander("Update a record's status"):
-                options = {f'{row.get("reference")} · {row.get("title")}': row for row in records if row.get("status") != "archived"}
+            with st.expander("Review and update a workflow status"):
+                options = {f'{row.get("reference")} · {row.get("title")}': row for row in visible}
                 if options:
                     selected_label = st.selectbox("Select record", list(options), key=f"{module}_status_record")
                     selected_row = options[selected_label]
-                    new_status = st.selectbox("New status", ["active", "draft", "pending_approval", "scheduled", "checked_in", "checked_out", "in_progress", "completed", "on_loan", "returned", "overdue", "on_leave", "approved", "rejected", "archived"], key=f"{module}_status_value")
-                    if st.button("Update record", key=f"{module}_update_status"):
+                    allowed_statuses = {
+                        "library": ["on_loan", "returned", "overdue", "archived"],
+                        "transport": ["active", "scheduled", "completed", "archived"],
+                        "facilities": ["in_progress", "completed", "active", "archived"],
+                        "hr": ["pending_approval", "approved", "rejected", "on_leave", "draft", "archived"],
+                        "inventory": ["active", "received", "issued", "archived"],
+                        "procurement": ["draft", "pending_approval", "approved", "rejected", "completed", "archived"],
+                        "visitors": ["checked_in", "checked_out", "archived"],
+                    }.get(module, ["active", "completed", "archived"])
+                    new_status = st.selectbox("New status", allowed_statuses, key=f"{module}_status_value")
+                    if st.button("Save status update", key=f"{module}_update_status", type="primary"):
                         try:
                             api_request("PATCH", f"/api/operations/{selected_row['id']}/", json={"status": new_status})
-                            st.success("Record status updated.")
+                            st.success("Workflow status updated.")
                             st.rerun()
                         except requests.RequestException as exc:
                             st.error(f"Status update failed: {exc}")
-        csv = pd.DataFrame(rows).to_csv(index=False).encode("utf-8")
-        st.download_button("Export register (CSV)", csv, f"northstar-{module}-register.csv", "text/csv")
     else:
-        st.info("No records have been added to this register yet.")
-    if module == "inventory":
-        movements = [row for row in records if row.get("record_type") == "movement"]
-        balances = {}
-        for movement in movements:
-            fields = (movement.get("payload") or {}).get("source_fields") or {}
-            code = fields.get("item_code", "")
-            try:
-                quantity = float(fields.get("quantity", 0) or 0)
-            except (TypeError, ValueError):
-                quantity = 0
-            movement_type = str(fields.get("movement_type", "")).strip().lower()
-            balances[code] = balances.get(code, 0) + (quantity if movement_type == "received" else -quantity if movement_type == "issued" else 0)
-        if balances:
-            st.markdown("### Stock on hand")
-            stock_rows = [{"Item code": code, "Available quantity": max(value, 0)} for code, value in sorted(balances.items())]
-            st.dataframe(pd.DataFrame(stock_rows), use_container_width=True, hide_index=True)
-    if module == "library":
-        active_loans = [row for row in records if row.get("record_type") == "loan" and row.get("status") == "on_loan"]
-        st.caption(f"{len(active_loans)} book loan(s) currently marked as on loan.")
+        st.info("No records match this search. Add a record above or adjust the filters.")
+    if visible:
+        st.download_button("Export filtered register · CSV", pd.DataFrame(rows).to_csv(index=False).encode("utf-8"), f"northstar-{module}-register.csv", "text/csv")
+    if module == "inventory" and balances:
+        st.markdown("### Stock on hand")
+        item_lookup = {fields_of(item).get("code"): fields_of(item).get("name", item.get("title", "")) for item in by_type.get("item", [])}
+        stock_rows = [{"Item": item_lookup.get(code, ""), "Item code": code, "Available quantity": max(value, 0)} for code, value in sorted(balances.items())]
+        st.dataframe(pd.DataFrame(stock_rows), use_container_width=True, hide_index=True)
     if module == "transport":
-        active_allocations = [row for row in records if row.get("record_type") == "allocation" and row.get("status") == "active"]
-        st.caption(f"{len(active_allocations)} active student transport allocation(s).")
-    if module == "hr":
-        pending_leave = [row for row in records if row.get("record_type") == "leave" and row.get("status") == "active"]
-        st.caption(f"{len(pending_leave)} leave request(s) awaiting an administrator's review.")
+        route_rows = []
+        for route in by_type.get("route", []):
+            source = fields_of(route)
+            capacity = int(float(source.get("capacity", 0) or 0))
+            used = sum(1 for row in by_type.get("allocation", []) if row.get("status") == "active" and fields_of(row).get("route_code") == source.get("route_code"))
+            route_rows.append({"Route": route.get("title"), "Route code": source.get("route_code"), "Seats used": used, "Capacity": capacity, "Seats available": max(capacity - used, 0)})
+        if route_rows:
+            st.markdown("### Route capacity")
+            st.dataframe(pd.DataFrame(route_rows), use_container_width=True, hide_index=True)
     if not live:
         st.caption("Demonstration entries are held only in this browser session. They are not school records and will not be shared with other users.")
 
