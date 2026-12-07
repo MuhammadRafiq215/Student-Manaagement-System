@@ -697,6 +697,9 @@ def transition_workspace_record(module: str, record: dict, action: str, api_requ
     elif module == "facilities" and kind == "maintenance":
         endpoint = f"maintenance-work-orders/{record_id}/transition/"
         body = {"status": action}
+    elif module == "facilities" and kind == "inspection" and action == "complete":
+        endpoint = f"facility-inspections/{record_id}/complete/"
+        body = {"outcome": decision}
     elif module == "hr" and kind == "leave":
         endpoint = f"leave-requests/{record_id}/review/"
         body = {"decision": decision}
