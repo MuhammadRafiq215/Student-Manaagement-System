@@ -1010,6 +1010,21 @@ header[data-testid="stHeader"]{z-index:999990!important;background:rgba(241,246,
   left:.45rem!important;top:.45rem!important;width:2.65rem!important;height:2.65rem!important;
  }
 }
+/* Keep the open-sidebar collapse button inside the rail, while the
+   collapsed-state reopen button stays pinned to the left edge of the page. */
+[data-testid="stSidebar"]{position:relative!important}
+[data-testid="stSidebarCollapseButton"]{
+ position:absolute!important;
+ top:.65rem!important;
+ right:.65rem!important;
+ left:auto!important;
+}
+[data-testid="stSidebarCollapsedControl"]{
+ position:fixed!important;
+ top:.65rem!important;
+ left:.65rem!important;
+ right:auto!important;
+}
 @media(prefers-reduced-motion:reduce){
  [data-testid="stSidebarCollapsedControl"],[data-testid="stSidebarCollapseButton"]{transition:none!important}
 }
@@ -1098,8 +1113,16 @@ def heading(kicker: str, title: str, subtitle: str):
         if candidate != photo_id
     )
     if len(supporting_photos) < 2:
+        existing_ids = {candidate for candidate, _ in supporting_photos}
+        fallback_id = next(
+            (
+                candidate for candidate in NAV_PHOTOS.values()
+                if candidate != photo_id and candidate not in existing_ids
+            ),
+            "photo-1517486808906-6ca8b3f04846",
+        )
         supporting_photos = tuple(supporting_photos) + (
-            (NAV_PHOTOS.get(feature_name, NAV_PHOTOS["Overview"]), "Inside our school"),
+            (fallback_id, "Another view of school life"),
         )
     collage = "".join(
         f'<figure class="ns-hero-photo-card ns-hero-photo-card-{index + 1}">'
