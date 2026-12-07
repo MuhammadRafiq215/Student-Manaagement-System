@@ -566,8 +566,7 @@ class CampusViewSet(SchoolScopedViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        instance.is_active = False
-        instance.save(update_fields=["is_active", "updated_at"])
+        Campus.objects.filter(pk=instance.pk, school=instance.school).update(is_active=False, updated_at=timezone.now())
         AuditEvent.objects.create(
             school=instance.school, actor=request.user,
             action="campus_deactivated", object_type="Campus",
@@ -586,8 +585,7 @@ class StaffProfileViewSet(SchoolScopedViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        instance.is_active = False
-        instance.save(update_fields=["is_active", "updated_at"])
+        StaffProfile.objects.filter(pk=instance.pk, school=instance.school).update(is_active=False, updated_at=timezone.now())
         AuditEvent.objects.create(
             school=instance.school, actor=request.user,
             action="staff_profile_deactivated", object_type="StaffProfile",
@@ -605,8 +603,7 @@ class DepartmentViewSet(SchoolScopedViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        instance.is_active = False
-        instance.save(update_fields=["is_active", "updated_at"])
+        Department.objects.filter(pk=instance.pk, school=instance.school).update(is_active=False, updated_at=timezone.now())
         AuditEvent.objects.create(
             school=instance.school, actor=request.user,
             action="department_deactivated", object_type="Department",
