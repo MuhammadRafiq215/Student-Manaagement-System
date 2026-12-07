@@ -779,8 +779,9 @@ html{scroll-behavior:smooth}
 /* Northstar immersive school environment — slow photo motion, depth and touch feedback */
 html,body{background:#f5f7fb!important}
 body{position:relative}
+.stApp{position:relative;z-index:1}
 body:before{
- content:"";position:fixed;inset:-3%;z-index:-1;pointer-events:none;opacity:.72;
+ content:"";position:fixed;inset:-3%;z-index:0;pointer-events:none;opacity:.72;
  background-image:
   linear-gradient(115deg,rgba(246,248,255,.82),rgba(250,248,255,.84) 52%,rgba(241,250,248,.80)),
   url("https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=2200&q=82"),
