@@ -2901,7 +2901,7 @@ def operational_workspace(name, module, definitions):
             st.caption(f"Add a {label.lower()} record to this school's {name.lower()} workspace.")
             with st.form(f"operation_{module}_{kind}_form", clear_on_submit=True):
                 values = {}
-                field_cols = st.columns(2) if len(fields) > 3 else [st]
+                field_cols = st.columns(2) if len(fields) > 3 else [st.container()]
                 for index, (field_key, field_label, placeholder) in enumerate(fields):
                     with field_cols[index % len(field_cols)]:
                         values[field_key] = st.text_input(field_label, placeholder=placeholder)
