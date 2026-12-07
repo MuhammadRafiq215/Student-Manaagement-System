@@ -403,6 +403,17 @@ class AdmissionApplicationViewSet(SchoolScopedViewSet):
     queryset = AdmissionApplication.objects.select_related("student").all()
     serializer_class = AdmissionApplicationSerializer
 
+    def perform_update(self, serializer):
+        instance = serializer.save()
+        if instance.status == AdmissionApplication.Status.SUBMITTED and instance.submitted_at is None:
+            instance.submitted_at = timezone.now()
+            instance.save(update_fields=["submitted_at", "updated_at"])
+        AuditEvent.objects.create(
+            school=instance.school, actor=self.request.user, action="updated",
+            object_type="AdmissionApplication", object_id=str(instance.pk),
+            details={"status": instance.status},
+        )
+
     @action(detail=True, methods=["post"], url_path="enroll")
     @transaction.atomic
     def enroll(self, request, pk=None):
@@ -1736,7 +1747,7 @@ class ReportCardSubjectCommentAPIView(APIView):
 
 
 class FeeInvoiceViewSet(SchoolScopedViewSet):
-    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.PRINCIPAL}
     queryset = FeeInvoice.objects.select_related("student").all()
     serializer_class = FeeInvoiceSerializer
 
@@ -1752,8 +1763,13 @@ class FeePaymentViewSet(SchoolScopedViewSet):
             pk=serializer.validated_data["invoice"].pk,
             school_id=self.request.headers.get("X-School-ID"),
         )
+        if invoice.status == FeeInvoice.Status.VOID:
+            raise DRFValidationError({"invoice": "Payments cannot be recorded against a void invoice."})
+        received_before = FeePayment.objects.filter(invoice=invoice).aggregate(total=models.Sum("amount"))["total"] or Decimal("0")
+        if received_before + serializer.validated_data["amount"] > invoice.amount_due:
+            raise DRFValidationError({"amount": "The payment exceeds the invoice's remaining balance."})
         payment = serializer.save(school=invoice.school)
-        received = FeePayment.objects.filter(invoice=invoice).aggregate(total=models.Sum("amount"))["total"] or Decimal("0")
+        received = received_before + payment.amount
         invoice.status = FeeInvoice.Status.PAID if received >= invoice.amount_due else FeeInvoice.Status.PART_PAID
         invoice.save(update_fields=["status", "updated_at"])
         AuditEvent.objects.create(
