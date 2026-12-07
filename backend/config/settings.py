@@ -127,7 +127,7 @@ else:
     }
     if not DEBUG:
         warnings.warn(
-            "CACHE_URL is not configured; local-memory cache is not shared between workers. Configure Redis before production deployment.",
+            "CACHE_URL is not configured; local-memory cache is suitable only for the current single-worker deployment. Configure Redis before scaling to multiple workers or instances.",
             RuntimeWarning,
         )
 
