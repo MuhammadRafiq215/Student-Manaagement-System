@@ -400,6 +400,14 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
         vehicle = _need(_one(vehicles, "registration", values.get("vehicle_registration")), "Register the vehicle before assigning it to a route.")
         staff = _list(api_request, "/api/staff/")
         driver = _need(_one(staff, "employee_number", values.get("driver_employee_number")), "Register the route driver as a staff member first.")
+        driver_profiles = _list(api_request, BASE + "transport-drivers/")
+        driver_profile = _need(
+            next((item for item in driver_profiles if str(item.get("staff")) == str(driver["id"]) and item.get("status") == "active"), None),
+            "Register this employee as an active transport driver before assigning a route.",
+        )
+        expiry = driver_profile.get("licence_expires_on")
+        if expiry and str(expiry) < date.today().isoformat():
+            raise RuntimeError("This driver's licence has expired and cannot be assigned to a route.")
         route = post("transport-routes", {
             "reference": values.get("route_code", "").strip(), "code": values["route_code"].strip(),
             "name": values["name"].strip(), "vehicle": vehicle["id"] if vehicle else None,
