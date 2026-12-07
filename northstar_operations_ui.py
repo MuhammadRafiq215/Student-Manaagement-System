@@ -641,6 +641,42 @@ def create_workspace_record(module: str, kind: str, values: dict, api_request):
     raise RuntimeError(f"No typed workflow is configured for {module}/{kind} yet.")
 
 
+def load_workspace_history(module: str, record: dict, api_request) -> list[dict]:
+    """Fetch the audit trail for one record through its tenant-scoped detail route."""
+    endpoints = {
+        "library": {
+            "book": "library-books", "copy": "library-copies",
+            "loan": "library-loans", "reservation": "library-reservations",
+        },
+        "transport": {
+            "vehicle": "transport-vehicles", "driver": "transport-drivers",
+            "route": "transport-routes", "allocation": "transport-allocations",
+            "inspection": "transport-inspections",
+        },
+        "facilities": {
+            "building": "facility-buildings", "space": "facility-spaces",
+            "asset": "facility-assets", "maintenance": "maintenance-work-orders",
+            "inspection": "facility-inspections",
+        },
+        "settings": {"building": "facility-buildings", "space": "facility-spaces"},
+        "hr": {
+            "employee": None, "attendance": "staff-attendance", "leave": "leave-requests",
+            "payroll": "payroll-runs", "payslip": "payslips",
+        },
+        "inventory": {"item": "inventory-items", "movement": "inventory-movements"},
+        "procurement": {
+            "supplier": "suppliers", "request": "purchase-requests",
+            "purchase_order": "purchase-orders", "goods_receipt": "goods-receipts",
+        },
+        "visitors": {"visitor": "visitor-profiles", "visit": "visitor-visits"},
+    }
+    endpoint = endpoints.get(module, {}).get(record.get("record_type"))
+    if not endpoint:
+        return []
+    result = api_request("GET", BASE + f"{endpoint}/{record['id']}/history/")
+    return result if isinstance(result, list) else []
+
+
 def transition_workspace_record(module: str, record: dict, action: str, api_request, decision: str = ""):
     """Perform a named, server-validated lifecycle action; never PATCH arbitrary status."""
     kind = record.get("record_type")
