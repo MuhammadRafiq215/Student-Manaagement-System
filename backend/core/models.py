@@ -23,6 +23,8 @@ class SchoolMembership(models.Model):
     class Role(models.TextChoices):
         OWNER = "owner", "Owner"
         ADMIN = "admin", "Administrator"
+        PRINCIPAL = "principal", "Principal"
+        DEPARTMENT_HEAD = "department_head", "Department head"
         TEACHER = "teacher", "Teacher"
         STUDENT = "student", "Student"
         GUARDIAN = "guardian", "Parent / Guardian"
@@ -32,6 +34,7 @@ class SchoolMembership(models.Model):
     role = models.CharField(max_length=20, choices=Role.choices)
     is_active = models.BooleanField(default=True)
     campus = models.ForeignKey("Campus", null=True, blank=True, on_delete=models.PROTECT, related_name="memberships")
+    department = models.ForeignKey("Department", null=True, blank=True, on_delete=models.PROTECT, related_name="memberships")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -182,6 +185,7 @@ class AdmissionApplication(SchoolRecord):
         UNDER_REVIEW = "under_review", "Under review"
         OFFERED = "offered", "Offer made"
         ACCEPTED = "accepted", "Accepted"
+        ENROLLED = "enrolled", "Enrolled"
         REJECTED = "rejected", "Rejected"
         WITHDRAWN = "withdrawn", "Withdrawn"
 
@@ -196,6 +200,7 @@ class AdmissionApplication(SchoolRecord):
     status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
     submitted_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True)
+    student = models.ForeignKey(Student, null=True, blank=True, on_delete=models.PROTECT, related_name="admission_applications")
 
     class Meta:
         ordering = ["-created_at"]
