@@ -575,7 +575,8 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 @media(prefers-reduced-motion:reduce){.ns-public-hero,.ns-floating-card,.ns-public-photo>img,.ns-feature-tile,.ns-image-strip img{animation:none!important;transition:none!important}}
 
 /* Keep Streamlit's host/developer toolbar out of the product interface. */
-div[data-testid="stToolbar"],div[data-testid="stDecoration"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+div[data-testid="stToolbar"],div[data-testid="stDecoration"],div[data-testid="stSidebarNav"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+header [data-testid="stHeaderActionElements"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
 /* Northstar 2.1 — coherent colour, accessible contrast and restrained motion */
 :root{--ns-indigo:#5965e8;--ns-violet:#8957e8;--ns-teal:#0b9f91;--ns-coral:#e86d88;--ns-amber:#d9942d;--ns-sky:#319bd0;--ns-ink:#1b2945;--ns-muted:#6d7b95;--ns-line:#e5eaf4;}
 html{scroll-behavior:smooth}
@@ -1350,8 +1351,8 @@ def people_page(kind):
                             selected_staff_label = st.selectbox("Staff member", list(candidate_options))
                             invitation_role = st.selectbox(
                                 "Account role",
-                                ["teacher", "admin"] if st.session_state.active_school.get("role") == "owner" else ["teacher"],
-                                format_func=lambda value: "Teacher" if value == "teacher" else "Administrator",
+                                ["teacher", "department_head", "principal", "admin"] if st.session_state.active_school.get("role") == "owner" else ["teacher", "department_head"],
+                                format_func=lambda value: {"teacher": "Teacher", "department_head": "Department head", "principal": "Principal", "admin": "Administrator"}[value],
                             )
                             send_invitation = st.form_submit_button("Send secure invitation", type="primary")
                             if send_invitation:
@@ -3834,6 +3835,8 @@ def role_workspace(role):
     access = {
         "owner": school_admin_pages,
         "admin": school_admin_pages,
+        "principal": school_admin_pages,
+        "department_head": ["Overview", "Staff & Teachers", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Assignments & Homework", "Events & Calendar", "Reports & Analytics"],
         "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
         "guardian": ["Overview", "Family Portal", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
         "student": ["Overview", "Learning Space", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
@@ -3894,7 +3897,7 @@ def portal_overview_page(role):
 
 def sidebar_navigation(available_pages):
     groups = [
-        ("Get started", ["Overview", "Register School", "Sign in"]),
+        ("Get started", ["Overview", "Sign in", "Register School"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
         ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
         ("School operations", ["Fees & Finance", "Library", "Transport", "Inventory", "Procurement", "Visitor Management", "Events & Calendar"]),
@@ -3927,12 +3930,12 @@ def main():
     available_pages = (
         role_workspace(role)
         if st.session_state.api_token
-        else ["Overview", "Register School", "Sign in"] + [item[0] for item in MODULES if item[0] != "Overview"]
+        else ["Overview", "Sign in", "Register School"] + [item[0] for item in MODULES if item[0] != "Overview"]
     )
     pages = {
         "Sign in": render_login,
         "Register School": render_school_registration,
-        "Overview": public_landing_page if role == "visitor" else (overview_page if role in {"owner", "admin"} else lambda: portal_overview_page(role)),
+        "Overview": public_landing_page if role == "visitor" else (overview_page if role in {"owner", "admin", "principal"} else lambda: portal_overview_page(role)),
         "Admissions": admissions_page,
         "Students": students_page,
         "Parents & Guardians": lambda: people_page("Parents & Guardians"),
@@ -4006,7 +4009,7 @@ def main():
             st.session_state.active_page = current
     else:
         current = st.session_state.active_page
-    if current == "Overview" and role in {"teacher", "guardian", "student"}:
+    if current == "Overview" and role in {"teacher", "guardian", "student", "department_head"}:
         pages[current] = lambda: portal_overview_page(role)
     signout_warning = st.session_state.pop("signout_warning", None)
     if signout_warning:
