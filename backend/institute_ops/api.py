@@ -266,6 +266,54 @@ def build_viewset(model):
     )
 
 
+class LibraryBookViewSet(DomainViewSet):
+    queryset = domain.LibraryBook.objects.all()
+    serializer_class = serializer_for(domain.LibraryBook)
+
+    @action(detail=False, methods=["post"])
+    def create_with_copies(self, request):
+        """Create a catalogue title and its physical copies as one transaction."""
+        with transaction.atomic():
+            book_data = request.data.get("book")
+            if not isinstance(book_data, dict):
+                raise ValidationError({"book": "Provide the catalogue title details."})
+            try:
+                copy_count = int(request.data.get("copy_count", 1))
+            except (TypeError, ValueError):
+                raise ValidationError({"copy_count": "Enter a whole number of copies."})
+            if not 1 <= copy_count <= 500:
+                raise ValidationError({"copy_count": "Create between 1 and 500 physical copies."})
+            barcode_prefix = str(request.data.get("barcode_prefix") or book_data.get("reference") or "").strip()
+            if not barcode_prefix:
+                raise ValidationError({"barcode_prefix": "A barcode prefix is required."})
+            book_serializer = self.get_serializer(data=book_data)
+            book_serializer.is_valid(raise_exception=True)
+            school = self.get_school()
+            membership = self.membership()
+            campus_id = membership.campus_id if membership else None
+            book = book_serializer.save(
+                school=school, campus_id=campus_id, created_by=request.user
+            )
+            self.audit(book, "created_with_copies", {"copy_count": copy_count})
+            copy_serializer_class = serializer_for(domain.LibraryCopy)
+            copies = []
+            for number in range(1, copy_count + 1):
+                copy_serializer = copy_serializer_class(
+                    data={"book": str(book.pk), "barcode": f"{barcode_prefix}-{number:03d}"},
+                    context=self.get_serializer_context(),
+                )
+                copy_serializer.is_valid(raise_exception=True)
+                copy = copy_serializer.save(
+                    school=school, campus=book.campus, created_by=request.user
+                )
+                copies.append(copy)
+                self.audit(copy, "created_with_catalogue_title", {"book": str(book.pk)})
+            return Response({
+                "book": self.get_serializer(book).data,
+                "copies": copy_serializer_class(copies, many=True).data,
+            }, status=status.HTTP_201_CREATED)
+
+
 class LibraryCopyViewSet(DomainViewSet):
     queryset = domain.LibraryCopy.objects.select_related("book").all()
     serializer_class = serializer_for(domain.LibraryCopy)
@@ -1126,7 +1174,7 @@ class PayrollPayslipViewSet(DomainViewSet):
 
 def register_domain_routes(router):
     registry = [
-        ("library-books", domain.LibraryBook, "library-book", None),
+        ("library-books", domain.LibraryBook, "library-book", LibraryBookViewSet),
         ("library-copies", domain.LibraryCopy, "library-copy", LibraryCopyViewSet),
         ("library-loans", domain.LibraryLoan, "library-loan", LibraryLoanViewSet),
         ("library-reservations", domain.LibraryReservation, "library-reservation", LibraryReservationViewSet),
