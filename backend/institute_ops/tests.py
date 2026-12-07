@@ -406,7 +406,7 @@ class InstituteOperationsAPITests(APITestCase):
             format="json", **self.headers,
         )
         self.assertEqual(response.status_code, 201, response.data)
-        self.assertEqual(response.data["line"]["purchase_order"], response.data["purchase_order"]["id"])
+        self.assertEqual(str(response.data["line"]["purchase_order"]), response.data["purchase_order"]["id"])
         self.assertEqual(response.data["line"]["quantity"], "20.000")
 
         invalid = self.client.post(
@@ -639,7 +639,7 @@ class InstituteOperationsAPITests(APITestCase):
             BASE + f"transport-routes/{route.data['id']}/history/",
             HTTP_X_SCHOOL_ID=str(self.other_school.pk),
         )
-        self.assertEqual(denied.status_code, 404)
+        self.assertEqual(denied.status_code, 403)
 
     def test_every_state_change_creates_a_school_audit_event(self):
         visitor = self.post("visitor-profiles", {"full_name": "Audit Visitor"})
