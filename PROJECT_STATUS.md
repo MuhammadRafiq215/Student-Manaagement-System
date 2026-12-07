@@ -7,6 +7,7 @@
 
 - Streamlit presentation preview with administrator, teacher and student workspace previews.
 - Public visitor Overview redesigned as a school-first institutional landing page with responsive school/campus photography, school registration and sign-in calls to action, feature storytelling and reduced-motion-aware interactions.
+- Owner/admin Overview now includes a live six-part school launchpad for academic year, main campus, departments, class sections, subjects and staff, with completion progress and direct workflow links.
 - Public sidebar now leads with Overview, Register School and Sign in; the generic school-community welcome banner is removed.
 - Streamlit's viewer toolbar mode is configured to hide developer actions from ordinary viewers.
 - Dedicated School Registration navigation alongside a separate sign-in journey; registration continues to use the verified school-owner signup API.
