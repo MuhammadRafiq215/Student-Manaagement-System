@@ -6,6 +6,9 @@
 ## Implemented
 
 - Streamlit presentation preview with administrator, teacher and student workspace previews.
+- Public visitor Overview redesigned as a school-first institutional landing page with responsive school/campus photography, school registration and sign-in calls to action, feature storytelling and reduced-motion-aware interactions.
+- Public sidebar now leads with Overview, Register School and Sign in; the generic school-community welcome banner is removed.
+- Streamlit's viewer toolbar mode is configured to hide developer actions from ordinary viewers.
 - Dedicated School Registration navigation alongside a separate sign-in journey; registration continues to use the verified school-owner signup API.
 - Sidebar workspace search removed; refreshed Northstar colour surfaces and restrained CSS micro-interactions respect reduced-motion preferences.
 - Secure sign-out revokes the current Django REST Framework API token, with a regression test.
