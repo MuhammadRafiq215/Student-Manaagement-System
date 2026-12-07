@@ -4072,7 +4072,10 @@ def operational_workspace(name, module, definitions):
                     actions = []
                     if module == "library":
                         if kind == "loan" and state in {"on_loan", "overdue"}:
+                            renewals = int(fields_of(selected_row).get("renewal_count") or 0)
                             actions = [("Return copy", "return", "")]
+                            if renewals < 2:
+                                actions.insert(0, ("Renew for 14 days", "renew", ""))
                         elif kind == "reservation" and state == "pending":
                             actions = [("Fulfil reservation", "fulfil", "")]
                         elif kind == "copy" and state == "available":
