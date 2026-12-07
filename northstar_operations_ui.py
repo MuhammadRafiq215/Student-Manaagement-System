@@ -313,7 +313,9 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
     if module == "visitors":
         visitors = _list(api_request, BASE + "visitor-profiles/")
         visits = _list(api_request, BASE + "visitor-visits/")
+        staff = _list(api_request, "/api/staff/")
         visitor_map = {str(item["id"]): item for item in visitors}
+        staff_map = {str(item["id"]): item for item in staff}
         rows = []
         for visitor in visitors:
             rows.append(_row(visitor, "visitor", visitor.get("reference"), visitor.get("full_name"), visitor.get("status"), {
@@ -324,7 +326,8 @@ def load_workspace_records(module: str, api_request) -> list[dict]:
         for visit in visits:
             visitor = visitor_map.get(str(visit.get("visitor")), {})
             rows.append(_row(visit, "visit", visit.get("reference"), visitor.get("full_name", "Visitor visit"), visit.get("status"), {
-                "visitor_reference": visitor.get("reference"), "host": visit.get("host"),
+                "visitor_reference": visitor.get("reference"),
+                "host": staff_map.get(str(visit.get("host")), {}).get("full_name", ""),
                 "purpose": visit.get("purpose"), "visit_date": visit.get("scheduled_for"),
                 "check_in": visit.get("checked_in_at"), "check_out": visit.get("checked_out_at"),
                 "retention_until": visit.get("retention_until"),
