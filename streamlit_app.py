@@ -948,7 +948,7 @@ def public_landing_page():
       <figure><img src="https://images.unsplash.com/photo-1741707596397-efaae09503b5?auto=format&fit=crop&w=1200&q=80" alt="Students studying in a beautiful university library"><figcaption>Spaces for curiosity and discovery</figcaption></figure>
       <figure><img src="https://images.unsplash.com/photo-1769284008279-46e4c97959db?auto=format&fit=crop&w=1000&q=80" alt="Modern university campus architecture"><figcaption>Institutions built for the future</figcaption></figure>
     </div>
-    <p style="font-size:.68rem;color:#8792a7;margin:.45rem 0 0">Photography: Unsplash contributors. Images are illustrative and do not represent a Northstar customer institution.</p>
+    <p style="font-size:.68rem;color:#8792a7;margin:.45rem 0 0">Photography: <a href="https://unsplash.com/photos/school-building-with-modern-skyscrapers-in-background-IY6X1u6kAow" target="_blank" rel="noopener">Tsuyoshi Kozu</a>, <a href="https://unsplash.com/photos/students-study-in-a-beautiful-old-library-JcPr4irSk34" target="_blank" rel="noopener">Zoshua Colah</a> and <a href="https://unsplash.com/photos/modern-university-building-with-large-windows-n6jOSG-IYNg" target="_blank" rel="noopener">Julia Taubitz</a> via Unsplash. Images are illustrative and do not represent a Northstar customer institution.</p>
     """, unsafe_allow_html=True)
     st.markdown("")
     st.markdown('<div class="panel" style="background:linear-gradient(110deg,#202a57,#394c91 58%,#167f7a);border:0;color:white;padding:1.35rem 1.5rem"><div style="font-size:.68rem;font-weight:850;letter-spacing:.14em;color:#cbd4ff">YOUR INSTITUTION. YOUR WORKSPACE.</div><div style="font:800 1.45rem Manrope,sans-serif;color:white;margin:.35rem 0">Give your school one place to move forward.</div><div style="color:#e0e8ff;font-size:.84rem">Register your institution to begin a verified school-owner onboarding journey.</div></div>', unsafe_allow_html=True)
@@ -3869,7 +3869,6 @@ def portal_overview_page(role):
 def sidebar_navigation(available_pages):
     groups = [
         ("Get started", ["Overview", "Register School", "Sign in"]),
-        ("Home", ["Overview"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
         ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
         ("School operations", ["Fees & Finance", "Library", "Transport", "Inventory", "Procurement", "Visitor Management", "Events & Calendar"]),
@@ -3902,7 +3901,7 @@ def main():
     available_pages = (
         role_workspace(role)
         if st.session_state.api_token
-        else ["Overview", "Register School", "Sign in"] + [item[0] for item in MODULES]
+        else ["Overview", "Register School", "Sign in"] + [item[0] for item in MODULES if item[0] != "Overview"]
     )
     pages = {
         "Sign in": render_login,
