@@ -288,6 +288,19 @@ class LibraryCopyViewSet(DomainViewSet):
         return Response(self.get_serializer(copy).data)
 
     @action(detail=True, methods=["post"])
+    def verify(self, request, pk=None):
+        copy = self.get_object()
+        if copy.status not in {"available", "repair"}:
+            raise ValidationError("Only an available or repair-held copy can be physically verified.")
+        copy.last_verified_on = timezone.localdate()
+        copy.verified_by = request.user
+        copy.save(update_fields=["last_verified_on", "verified_by", "updated_at"])
+        self.audit(copy, "library_copy_physically_verified", {
+            "barcode": copy.barcode, "status": copy.status,
+        })
+        return Response(self.get_serializer(copy).data)
+
+    @action(detail=True, methods=["post"])
     def restore_available(self, request, pk=None):
         copy = self.get_object()
         if copy.status != "repair":
