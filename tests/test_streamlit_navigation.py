@@ -168,8 +168,8 @@ class LibraryWorkflowUiTests(unittest.TestCase):
         self.assertEqual(
             calls,
             [
-                ("POST", "http://localhost:8000/api/institute-operations/library-reservations/reservation-123/issue/", {"json": {}}),
-                ("POST", "http://localhost:8000/api/institute-operations/library-reservations/reservation-123/cancel/", {"json": {}}),
+                ("POST", "/api/institute-operations/library-reservations/reservation-123/issue/", {"json": {}}),
+                ("POST", "/api/institute-operations/library-reservations/reservation-123/cancel/", {"json": {}}),
             ],
         )
 
