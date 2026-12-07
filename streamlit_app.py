@@ -3897,7 +3897,7 @@ def operational_workspace(name, module, definitions):
     heading("SCHOOL OPERATIONS • " + name.upper(), title, subtitle)
     live = bool(st.session_state.api_token and st.session_state.active_school)
     role = (st.session_state.active_school or {}).get("role", "visitor")
-    if live and role not in {"owner", "admin"}:
+    if live and role not in {"owner", "admin", "principal"}:
         st.warning("This operational register is restricted to school owners and administrators. Ask your school administrator if you need access.")
         return
     if live:
