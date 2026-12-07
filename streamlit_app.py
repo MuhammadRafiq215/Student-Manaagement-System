@@ -540,6 +540,8 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
 
+/* Keep Streamlit's host/developer toolbar out of the product interface. */
+div[data-testid="stToolbar"],div[data-testid="stDecoration"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
 /* Northstar 2.1 — coherent colour, accessible contrast and restrained motion */
 :root{--ns-indigo:#5965e8;--ns-violet:#8957e8;--ns-teal:#0b9f91;--ns-coral:#e86d88;--ns-amber:#d9942d;--ns-sky:#319bd0;--ns-ink:#1b2945;--ns-muted:#6d7b95;--ns-line:#e5eaf4;}
 html{scroll-behavior:smooth}
