@@ -22,17 +22,18 @@ ADMIN_ROLES = {
 
 
 def serializer_for(model):
-    class Meta:
-        model = model
-        fields = "__all__"
-        read_only_fields = (
-            "id", "school", "created_at", "updated_at", "created_by",
+    meta = type("Meta", (), {
+        "model": model,
+        "fields": "__all__",
+        "read_only_fields": (
+            "id", "school", "created_at", "updated_at", "created_by", "status",
             "issued_by", "returned_to", "reviewed_by", "reviewed_at",
             "submitted_by", "submitted_at", "approved_by", "approved_at",
             "paid_at", "completed_at", "checked_in_at", "checked_out_at",
             "received_quantity",
-        )
-    return type(f"{model.__name__}Serializer", (DomainSerializer,), {"Meta": Meta})
+        ),
+    })
+    return type(f"{model.__name__}Serializer", (DomainSerializer,), {"Meta": meta})
 
 
 class DomainSerializer(serializers.ModelSerializer):
@@ -128,7 +129,18 @@ class DomainViewSet(viewsets.ModelViewSet):
             )
         if instance.status in {"archived", "cancelled", "withdrawn"}:
             return Response(status=status.HTTP_204_NO_CONTENT)
-        instance.status = "archived"
+        status_field = instance._meta.get_field("status")
+        allowed_statuses = {value for value, _label in status_field.choices}
+        archived_status = "archived" if "archived" in allowed_statuses or not allowed_statuses else (
+            "inactive" if "inactive" in allowed_statuses else
+            "cancelled" if "cancelled" in allowed_statuses else None
+        )
+        if archived_status is None:
+            return Response(
+                {"detail": "This record is retained for audit history and cannot be archived."},
+                status=status.HTTP_405_METHOD_NOT_ALLOWED,
+            )
+        instance.status = archived_status
         instance.save(update_fields=["status", "updated_at"])
         self.audit(instance, "archived")
         return Response(status=status.HTTP_204_NO_CONTENT)
