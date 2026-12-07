@@ -1,5 +1,6 @@
 """Structured, school-scoped models for institute operations."""
 
+import uuid
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -8,7 +9,7 @@ from django.utils import timezone
 
 class DomainEntity(models.Model):
     """Shared school, campus, reference and lifecycle metadata for operational entities."""
-    id = models.UUIDField(primary_key=True, default=__import__("uuid").uuid4, editable=False)
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     school = models.ForeignKey("core.School", on_delete=models.PROTECT)
     campus = models.ForeignKey("core.Campus", null=True, blank=True, on_delete=models.PROTECT)
     reference = models.CharField(max_length=60, blank=True)
