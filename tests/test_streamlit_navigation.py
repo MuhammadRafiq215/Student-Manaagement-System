@@ -164,12 +164,14 @@ class LibraryWorkflowUiTests(unittest.TestCase):
         record = {"id": "reservation-123", "record_type": "reservation"}
         transition_workspace_record("library", record, "issue", fake_api_request)
         transition_workspace_record("library", record, "cancel", fake_api_request)
+        transition_workspace_record("library", record, "expire", fake_api_request)
 
         self.assertEqual(
             calls,
             [
                 ("POST", "/api/institute-operations/library-reservations/reservation-123/issue/", {"json": {}}),
                 ("POST", "/api/institute-operations/library-reservations/reservation-123/cancel/", {"json": {}}),
+                ("POST", "/api/institute-operations/library-reservations/reservation-123/expire/", {"json": {}}),
             ],
         )
 
