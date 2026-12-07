@@ -316,6 +316,49 @@ class InstituteOperationsAPITests(APITestCase):
         from .models import GoodsReceipt
         self.assertEqual(GoodsReceipt.objects.filter(purchase_order_id=order.data["id"]).count(), 1)
 
+    def test_purchase_order_and_first_line_are_created_atomically(self):
+        supplier = self.post("suppliers", {
+            "code": "SUP-ATOMIC-PO", "name": "Atomic Purchase Supplier",
+        })
+        item = self.post("inventory-items", {
+            "sku": "ATOMIC-PO-ITEM", "name": "Lab notebooks",
+        })
+        response = self.client.post(
+            BASE + "purchase-orders/create_with_lines/",
+            {
+                "reference": "PO-ATOMIC-01",
+                "supplier": supplier.data["id"],
+                "line": {
+                    "item": item.data["id"],
+                    "description": "Lab notebooks",
+                    "quantity": "20.000",
+                    "unit_price": "15.00",
+                },
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["line"]["purchase_order"], response.data["purchase_order"]["id"])
+        self.assertEqual(response.data["line"]["quantity"], "20.000")
+
+        invalid = self.client.post(
+            BASE + "purchase-orders/create_with_lines/",
+            {
+                "reference": "PO-ATOMIC-INVALID",
+                "supplier": supplier.data["id"],
+                "line": {
+                    "item": item.data["id"],
+                    "description": "Invalid quantity",
+                    "quantity": "0",
+                    "unit_price": "15.00",
+                },
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(invalid.status_code, 400)
+        from .models import PurchaseOrder
+        self.assertFalse(PurchaseOrder.objects.filter(reference="PO-ATOMIC-INVALID").exists())
+
     def test_visitor_check_in_and_check_out_are_explicit_actions(self):
         visitor = self.post("visitor-profiles", {
             "full_name": "Example Visitor", "organisation": "Community Partner",
