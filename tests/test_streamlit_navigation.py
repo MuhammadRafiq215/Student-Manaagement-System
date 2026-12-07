@@ -152,6 +152,13 @@ class StreamlitSidebarIntegrationTests(unittest.TestCase):
 
 
 class SidebarConfigurationTests(unittest.TestCase):
+    def test_role_photography_uses_a_two_column_grid(self):
+        source = APP_FILE.read_text(encoding="utf-8")
+        self.assertIn(
+            ".ns-role-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))",
+            source,
+        )
+
     def test_sign_out_is_visible_above_the_long_menu_and_returns_to_sign_in(self):
         from streamlit.testing.v1 import AppTest
 
