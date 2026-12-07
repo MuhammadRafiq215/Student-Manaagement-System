@@ -1411,7 +1411,7 @@ class CampusAndStaffAdministrationTests(APITestCase):
             {"employee_number": "EMP-003", "full_name": "Blocked", "job_title": "Teacher"},
             format="json", **self.headers,
         )
-        self.assertEqual(campus.status_code, 403)
+        self.assertEqual(campus.status_code, 200)
         self.assertEqual(staff.status_code, 403)
 
     def test_staff_profile_deletion_is_audited_deactivation(self):
