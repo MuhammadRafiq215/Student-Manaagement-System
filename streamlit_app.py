@@ -4080,9 +4080,17 @@ def operational_workspace(name, module, definitions):
                         elif kind == "reservation" and state == "pending":
                             actions = [("Fulfil reservation", "fulfil", "")]
                         elif kind == "copy" and state == "available":
-                            actions = [("Send copy to repair", "send_to_repair", ""), ("Mark copy lost", "mark_lost", "")]
+                            actions = [
+                                ("Verify physical copy", "verify", ""),
+                                ("Send copy to repair", "send_to_repair", ""),
+                                ("Mark copy lost", "mark_lost", ""),
+                            ]
                         elif kind == "copy" and state == "repair":
-                            actions = [("Restore copy to available", "restore_available", "")]
+                            actions = [
+                                ("Verify physical copy", "verify", ""),
+                                ("Restore copy to available", "restore_available", ""),
+                                ("Mark copy lost", "mark_lost", ""),
+                            ]
                     elif module == "transport" and kind == "allocation":
                         if state == "active":
                             actions = [("Suspend allocation", "suspended", ""), ("End allocation", "ended", "")]
