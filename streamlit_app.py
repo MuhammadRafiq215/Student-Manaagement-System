@@ -539,6 +539,44 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+/* Northstar 2.1 — coherent colour, accessible contrast and restrained motion */
+:root{--ns-indigo:#5965e8;--ns-violet:#8957e8;--ns-teal:#0b9f91;--ns-coral:#e86d88;--ns-amber:#d9942d;--ns-sky:#319bd0;--ns-ink:#1b2945;--ns-muted:#6d7b95;--ns-line:#e5eaf4;}
+html{scroll-behavior:smooth}
+.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{background:radial-gradient(ellipse at 7% 2%,rgba(89,101,232,.13),transparent 30%),radial-gradient(ellipse at 95% 8%,rgba(11,159,145,.11),transparent 27%),radial-gradient(ellipse at 68% 96%,rgba(232,109,136,.07),transparent 30%),#f5f7fc!important;}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div:first-child{background:linear-gradient(165deg,#171d3b 0%,#202951 52%,#263b68 100%)!important;border-right:1px solid rgba(166,184,255,.2)!important;}
+[data-testid="stSidebar"] *{color:#eef2ff}
+[data-testid="stSidebar"] .sidebar-brand{color:#fff!important;font-size:1.35rem;letter-spacing:-.05em}
+[data-testid="stSidebar"] .sidebar-sub{color:#aab8e7!important}
+[data-testid="stSidebar"] .sidebar-section{color:#aab8ef!important;font-size:.66rem;letter-spacing:.14em;margin-top:1rem}
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p{color:#c0cbed!important}
+[data-testid="stSidebar"] hr{border-color:rgba(204,215,255,.18)!important}
+[data-testid="stSidebar"] .workspace-identity{background:linear-gradient(135deg,rgba(111,130,255,.2),rgba(19,179,161,.13))!important;border:1px solid rgba(198,211,255,.2)!important;border-radius:15px!important;}
+[data-testid="stSidebar"] .identity-kicker{color:#b9c6f1!important}
+[data-testid="stSidebar"] .identity-name{color:#fff!important}
+[data-testid="stSidebar"] .identity-meta{color:#d0d9f4!important}
+[data-testid="stSidebar"] .stButton>button{color:#e9eeff!important;background:rgba(255,255,255,.045)!important;border:1px solid rgba(220,230,255,.09)!important;border-radius:11px!important;min-height:2.55rem;transition:transform .18s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease;}
+[data-testid="stSidebar"] .stButton>button:hover{color:#fff!important;background:rgba(130,151,255,.17)!important;border-color:rgba(184,198,255,.32)!important;transform:translateX(3px);}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{color:#fff!important;background:linear-gradient(105deg,#5968ef,#925be9)!important;border:1px solid rgba(255,255,255,.24)!important;box-shadow:0 7px 20px rgba(20,24,74,.28)!important;}
+[data-testid="stMainBlockContainer"]{max-width:1560px!important}
+.northstar-masthead{background:linear-gradient(110deg,#fff 0%,#eef0ff 37%,#f4edff 68%,#e7f8f3 100%)!important;background-size:180% 180%!important;animation:ns-gradient-drift 16s ease-in-out infinite alternate;border:1px solid #dfe5f4!important;box-shadow:0 8px 26px rgba(42,57,111,.055)!important;}
+.northstar-wordmark span{background:linear-gradient(135deg,var(--ns-indigo),var(--ns-violet),var(--ns-teal))!important}
+.hero{position:relative;overflow:hidden;background:linear-gradient(112deg,#fff 0%,#edf0ff 36%,#f5edff 70%,#e8faf5 100%)!important;border:1px solid #dfe5f5!important;box-shadow:0 12px 34px rgba(49,63,125,.07)!important;animation:ns-enter .42s ease both;}
+.hero:after{content:"";position:absolute;width:260px;height:260px;right:-110px;top:-155px;border-radius:50%;background:linear-gradient(135deg,rgba(89,101,232,.2),rgba(137,87,232,.12),rgba(11,159,145,.13));pointer-events:none;animation:ns-orbit 13s ease-in-out infinite alternate;}
+.metric,.module-card,.panel,.action-panel,.next-step-panel{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease!important;}
+.metric{border-top:3px solid var(--ns-indigo)!important;background:linear-gradient(145deg,#fff,#f7f8ff)!important}
+.metric:hover,.module-card:hover,.panel:hover,.action-panel:hover,.next-step-panel:hover{transform:translateY(-3px);box-shadow:0 13px 28px rgba(43,58,119,.105)!important;border-color:#cbd5f4!important;}
+.stButton>button,.stDownloadButton>button,.stFormSubmitButton>button{transition:transform .16s ease,box-shadow .16s ease,filter .16s ease!important;}
+.stButton>button:hover,.stDownloadButton>button:hover,.stFormSubmitButton>button:hover{transform:translateY(-1px);box-shadow:0 7px 17px rgba(64,78,157,.13)!important;filter:saturate(1.08);}
+.stButton>button:active,.stDownloadButton>button:active,.stFormSubmitButton>button:active{transform:scale(.985)}
+[data-testid="stMain"] .stButton>button[kind="primary"],[data-testid="stMain"] .stFormSubmitButton>button[kind="primary"]{background:linear-gradient(105deg,#5368e8 0%,#8759dc 58%,#0c9f91 130%)!important;border:0!important;color:#fff!important;box-shadow:0 6px 16px rgba(83,104,232,.2)!important;}
+.stTabs [data-baseweb="tab"][aria-selected="true"]{background:#eceeff!important;color:#4c59d3!important}
+[data-testid="stProgress"]>div>div>div{background:linear-gradient(90deg,var(--ns-indigo),var(--ns-violet),var(--ns-teal))!important}
+[data-testid="stDataFrame"],[data-testid="stTable"]{border:1px solid #e1e7f2!important;border-radius:13px!important;overflow:hidden}
+@keyframes ns-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes ns-gradient-drift{0%{background-position:0% 45%}100%{background-position:100% 55%}}
+@keyframes ns-orbit{0%{transform:translate(0,0) scale(.92)}100%{transform:translate(-18px,14px) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto!important}*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -625,13 +663,13 @@ def students_frame():
     return st.session_state.demo_students.copy(), False
 
 
-def render_login():
+def render_school_registration():
     heading(
-        "NORTHSTAR IDENTITY • ONE PLATFORM, EVERY SCHOOL",
-        "Welcome to Northstar",
-        "A secure, multi-school workspace for school leaders, teachers, families and learners.",
+        "NORTHSTAR IDENTITY • START YOUR INSTITUTION",
+        "Register your school",
+        "Create a secure school workspace. Your owner account is activated only after your official email address is verified.",
     )
-
+    st.markdown("**For school owners and authorised institutional representatives.**")
     # School registration is deliberately placed before the sign-in area so it
     # remains obvious on narrow mobile screens and is never hidden in a tab.
     with st.container(border=True):
@@ -697,6 +735,20 @@ def render_login():
                         st.error("We could not complete registration. Check the school's email service configuration and try again.")
                     except (KeyError, ValueError):
                         st.error("The registration service returned an unexpected response.")
+
+    st.caption("Registration creates an inactive owner account until the email verification step is completed.")
+    if st.button("Already have an account? Sign in", key="registration_go_to_signin"):
+        set_active_page("Sign in")
+        st.rerun()
+
+
+def render_login():
+    heading(
+        "NORTHSTAR IDENTITY • ONE PLATFORM, EVERY SCHOOL",
+        "Sign in to Northstar",
+        "A secure, multi-school workspace for school leaders, teachers, families and learners.",
+    )
+    st.caption("New to Northstar? Choose **School Registration** in the sidebar to create your institution's workspace.")
 
     left, right = st.columns([1.08, .92], gap="large")
     with left:
@@ -3720,6 +3772,7 @@ def portal_overview_page(role):
 
 def sidebar_navigation(available_pages):
     groups = [
+        ("Get started", ["Sign in", "School Registration"]),
         ("Home", ["Overview"]),
         ("Admissions & people", ["Admissions", "Students", "Parents & Guardians", "Staff & Teachers"]),
         ("Teaching & learning", ["Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Learning Space", "Assignments & Homework"]),
@@ -3729,22 +3782,21 @@ def sidebar_navigation(available_pages):
     ]
     st.session_state.setdefault(
         "active_page",
-        "Sign in / Create school" if not st.session_state.api_token else "Overview",
+        "Sign in" if not st.session_state.api_token else "Overview",
     )
+    if st.session_state.active_page == "Sign in / Create school":
+        st.session_state.active_page = "Sign in"
     if st.session_state.active_page not in available_pages:
         st.session_state.active_page = "Overview"
     current = st.session_state.active_page
-    query = st.text_input("Search", key="sidebar_module_search", placeholder="Find a workspace…", label_visibility="collapsed")
     for group_name, group_pages in groups:
         visible = [name for name in group_pages if name in available_pages]
-        if query:
-            visible = [name for name in visible if query.casefold() in name.casefold()]
         if not visible:
             continue
         st.markdown(f'<div class="sidebar-section">{group_name}</div>', unsafe_allow_html=True)
         for name in visible:
             module = next((item for item in MODULES if item[0] == name), None)
-            icon = module[1] if module else "•"
+            icon = module[1] if module else {"Sign in": "🔐", "School Registration": "🏫"}.get(name, "•")
             st.button(f"{icon}   {name}", key=f"northstar_nav_{name}", type="primary" if current == name else "secondary", use_container_width=True, on_click=set_active_page, args=(name,))
     return st.session_state.active_page
 
@@ -3754,10 +3806,11 @@ def main():
     available_pages = (
         role_workspace(role)
         if st.session_state.api_token
-        else ["Sign in / Create school"] + [item[0] for item in MODULES]
+        else ["Sign in", "School Registration"] + [item[0] for item in MODULES]
     )
     pages = {
-        "Sign in / Create school": render_login,
+        "Sign in": render_login,
+        "School Registration": render_school_registration,
         "Overview": overview_page if role in {"owner", "admin", "visitor"} else lambda: portal_overview_page(role),
         "Admissions": admissions_page,
         "Students": students_page,
@@ -3807,12 +3860,19 @@ def main():
         st.divider()
         if st.session_state.api_token:
             st.markdown('<div class="sidebar-section">Account</div>', unsafe_allow_html=True)
-            if st.button("Sign out", key="northstar_signout", use_container_width=True):
+            if st.button("Sign out securely", key="northstar_signout", use_container_width=True):
+                signout_error = None
+                try:
+                    api_request("POST", "/api/logout/")
+                except (requests.RequestException, RuntimeError) as exc:
+                    signout_error = exc
                 st.session_state.api_token = ""
                 st.session_state.api_user = ""
                 st.session_state.api_schools = []
                 st.session_state.active_school = None
-                st.session_state.active_page = "Overview"
+                st.session_state.active_page = "Sign in"
+                if signout_error:
+                    st.session_state["signout_warning"] = "You have been signed out of this browser, but server-side token revocation could not be confirmed."
                 st.rerun()
         else:
             st.caption("Explore the school workspaces and see how each team can work together.")
