@@ -109,6 +109,16 @@ class TransportVehicle(DomainEntity):
         constraints = [models.UniqueConstraint(fields=["school", "registration"], name="ops_transport_vehicle_reg_uniq")]
 
 
+class TransportDriver(DomainEntity):
+    staff = models.ForeignKey("core.StaffProfile", on_delete=models.PROTECT, related_name="transport_driver_profiles")
+    licence_reference = models.CharField(max_length=80)
+    licence_expires_on = models.DateField(null=True, blank=True)
+    contact_phone = models.CharField(max_length=40, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["school", "staff"], name="ops_transport_driver_staff_uniq")]
+
+
 class TransportRoute(DomainEntity):
     name = models.CharField(max_length=140)
     code = models.CharField(max_length=40)
@@ -234,10 +244,21 @@ class Payslip(DomainEntity):
         ]
 
 
+class FacilityBuilding(DomainEntity):
+    code = models.CharField(max_length=40)
+    name = models.CharField(max_length=140)
+    address = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["school", "code"], name="ops_facility_building_code_uniq")]
+
+
 class FacilitySpace(DomainEntity):
     code = models.CharField(max_length=40)
     name = models.CharField(max_length=140)
     building = models.CharField(max_length=120, blank=True)
+    building_record = models.ForeignKey(FacilityBuilding, null=True, blank=True, on_delete=models.PROTECT, related_name="spaces")
     space_type = models.CharField(max_length=40, default="classroom")
     capacity = models.PositiveSmallIntegerField(null=True, blank=True)
 
@@ -266,6 +287,20 @@ class MaintenanceWorkOrder(DomainEntity):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class FacilityAsset(DomainEntity):
+    asset_tag = models.CharField(max_length=60)
+    name = models.CharField(max_length=180)
+    space = models.ForeignKey(FacilitySpace, null=True, blank=True, on_delete=models.PROTECT, related_name="assets")
+    serial_number = models.CharField(max_length=100, blank=True)
+    condition = models.CharField(max_length=16, choices=[("good", "Good"), ("fair", "Fair"), ("needs_repair", "Needs repair"), ("retired", "Retired")], default="good")
+    purchased_on = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["school", "asset_tag"], name="ops_facility_asset_tag_uniq")]
 
 
 class FacilityInspection(DomainEntity):
@@ -386,6 +421,7 @@ class GoodsReceiptLine(DomainEntity):
 
 class VisitorProfile(DomainEntity):
     full_name = models.CharField(max_length=180)
+    anonymised_at = models.DateTimeField(null=True, blank=True)
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     organisation = models.CharField(max_length=160, blank=True)
@@ -403,6 +439,7 @@ class VisitorVisit(DomainEntity):
     checked_in_at = models.DateTimeField(null=True, blank=True)
     checked_out_at = models.DateTimeField(null=True, blank=True)
     badge_reference = models.CharField(max_length=60, blank=True)
+    retention_until = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]
