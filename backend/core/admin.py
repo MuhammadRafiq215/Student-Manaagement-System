@@ -47,7 +47,7 @@ from .models import (
 )
 
 for model in (
-    AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, AuditEvent,
+    Campus, AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, AuditEvent,
     ClassEnrollment, ClassSubject, FeeInvoice, FeePayment, GradeEntry, Guardian,
     SchoolClass, SchoolNotification, SchoolAnnouncement, StaffProfile, StudentGuardian, Subject, TimetableSlot,
 ):
