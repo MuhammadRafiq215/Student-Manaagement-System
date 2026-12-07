@@ -776,7 +776,7 @@ html{scroll-behavior:smooth}
 .ns-image-strip figure{transform:translateZ(0);box-shadow:0 8px 22px rgba(29,43,81,.08);transition:transform .3s ease,box-shadow .3s ease}
 .ns-image-strip figure:hover{transform:translateY(-5px);box-shadow:0 16px 30px rgba(29,43,81,.15)}
 .ns-image-strip figure:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(14,24,48,.2));pointer-events:none}
-.ns-role-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.85rem;margin:.95rem 0 1.2rem}
+.ns-role-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem;margin:.95rem 0 1.2rem}
 .ns-role-card{position:relative;min-height:190px;overflow:hidden;border:1px solid #e2e8f3;border-radius:18px;background:#25365c;box-shadow:0 8px 22px rgba(34,49,91,.08);isolation:isolate;animation:ns-card-arrive .62s both;transition:transform .28s ease,box-shadow .28s ease}
 .ns-role-card:nth-child(2){animation-delay:.08s}.ns-role-card:nth-child(3){animation-delay:.16s}.ns-role-card:nth-child(4){animation-delay:.24s}
 .ns-role-card img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .75s cubic-bezier(.2,.7,.2,1),filter .45s ease}
