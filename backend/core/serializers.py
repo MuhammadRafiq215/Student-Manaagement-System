@@ -19,7 +19,7 @@ class StudentSerializer(serializers.ModelSerializer):
 
 from .models import (
     AcademicYear, AdmissionApplication, Assessment, AttendanceRecord, Campus,
-    AuditEvent, ClassEnrollment, ClassSubject, FeeInvoice, FeePayment,
+    AuditEvent, ClassEnrollment, ClassSubject, Department, FeeInvoice, FeePayment,
     GradeEntry, Guardian, SchoolClass, SchoolNotification, StaffProfile,
     StudentGuardian, Subject, TimetableSlot, SchoolAnnouncement, SchoolMembership, OperationalRecord,
 )
@@ -82,6 +82,18 @@ class CampusSerializer(SchoolOwnedSerializer):
             if other_main.exists():
                 raise serializers.ValidationError({"is_main": "This school already has a main campus. Update the existing main campus first."})
         attrs["code"] = code
+        return attrs
+
+
+class DepartmentSerializer(SchoolOwnedSerializer):
+    class Meta:
+        model = Department
+        fields = "__all__"
+        read_only_fields = ("id", "school", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        attrs["code"] = attrs.get("code", self.instance.code if self.instance else "").strip().upper()
         return attrs
 
 
