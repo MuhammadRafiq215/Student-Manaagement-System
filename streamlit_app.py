@@ -1004,85 +1004,135 @@ def admissions_page():
     st.info("Sign in to a connected school workspace to create and manage persistent applications.")
 
 def people_page(kind):
-    is_guardian=kind=="Parents & Guardians"
-    heading("COMMUNITY • FAMILY RELATIONSHIPS" if is_guardian else "PEOPLE • FACULTY & STAFF",
-            kind,"Keep family relationships and staff records organised within each school's secure workspace.")
+    is_guardian = kind == "Parents & Guardians"
+    heading(
+        "COMMUNITY • FAMILY RELATIONSHIPS" if is_guardian else "PEOPLE • FACULTY & STAFF",
+        kind,
+        "Keep family relationships, campus assignments and staff records organised in one secure school workspace.",
+    )
     if API_BASE and st.session_state.api_token:
-        endpoint="/api/guardians/" if is_guardian else "/api/staff/"
+        endpoint = "/api/guardians/" if is_guardian else "/api/staff/"
         try:
-            records=api_records(endpoint)
-            a,b=st.columns(2)
-            with a: metric_card("Records",str(len(records)),"Live school records","♡" if is_guardian else "♙")
-            with b: metric_card("Workspace",st.session_state.active_school["name"],"Selected school","✦")
+            records = api_records(endpoint)
+            campuses = [] if is_guardian else api_records("/api/campuses/")
+            a, b, c = st.columns(3)
+            with a:
+                metric_card("Records", str(len(records)), "Active school records", "♡" if is_guardian else "♙")
+            with b:
+                metric_card("Campuses", "—" if is_guardian else str(len(campuses)), "Physical school sites", "⌂")
+            with c:
+                metric_card("Workspace", st.session_state.active_school["name"], "Selected institution", "✦")
+
+            if not is_guardian and st.session_state.active_school.get("role") in {"owner", "admin"}:
+                with st.expander("＋ Register a campus", expanded=not campuses):
+                    with st.form("northstar_create_campus"):
+                        campus_name = st.text_input("Campus name")
+                        campus_code = st.text_input("Campus code", help="A short unique code within this school.")
+                        campus_address = st.text_input("Street address")
+                        campus_city = st.text_input("City")
+                        campus_region = st.text_input("State / province")
+                        campus_country = st.text_input("Country")
+                        campus_phone = st.text_input("Campus phone")
+                        campus_email = st.text_input("Campus email")
+                        campus_main = st.checkbox("Set as the school's main campus", value=not campuses)
+                        save_campus = st.form_submit_button("Create campus", type="primary")
+                        payload = {
+                            "name": campus_name.strip(), "code": campus_code.strip().upper(),
+                            "address": campus_address.strip(), "city": campus_city.strip(),
+                            "region": campus_region.strip(), "country": campus_country.strip(),
+                            "phone": campus_phone.strip(), "email": campus_email.strip(),
+                            "is_main": campus_main,
+                        }
+                        if save_campus:
+                            if not payload["name"] or not payload["code"]:
+                                st.error("Campus name and campus code are required.")
+                            else:
+                                try:
+                                    api_request("POST", "/api/campuses/", json=payload)
+                                    st.success("Campus created and saved to the school's database.")
+                                    st.rerun()
+                                except requests.HTTPError as exc:
+                                    st.error(f"Campus was not created: {exc.response.text[:300]}")
+
             with st.expander("＋ Add guardian" if is_guardian else "＋ Add staff member"):
-                with st.form("live_people_"+("guardian" if is_guardian else "staff")):
+                with st.form("live_people_" + ("guardian" if is_guardian else "staff")):
                     if is_guardian:
-                        full_name=st.text_input("Guardian full name")
-                        email=st.text_input("Email address")
-                        phone=st.text_input("Phone number")
-                        relationship=st.selectbox("Relationship",["Parent","Mother","Father","Guardian","Other"])
-                        save=st.form_submit_button("Save guardian",type="primary")
-                        payload={"full_name":full_name.strip(),"email":email.strip(),"phone":phone.strip(),"relationship":relationship}
-                        valid=bool(full_name.strip())
+                        full_name = st.text_input("Guardian full name")
+                        email = st.text_input("Email address")
+                        phone = st.text_input("Phone number")
+                        relationship = st.selectbox("Relationship", ["Parent", "Mother", "Father", "Guardian", "Other"])
+                        save = st.form_submit_button("Save guardian", type="primary")
+                        payload = {"full_name": full_name.strip(), "email": email.strip(), "phone": phone.strip(), "relationship": relationship}
+                        valid = bool(full_name.strip())
                     else:
-                        employee_number=st.text_input("Employee number")
-                        full_name=st.text_input("Full name")
-                        email=st.text_input("Work email")
-                        department=st.text_input("Department")
-                        job_title=st.text_input("Job title")
-                        save=st.form_submit_button("Save staff record",type="primary")
-                        payload={"employee_number":employee_number.strip(),"full_name":full_name.strip(),"email":email.strip(),"department":department.strip(),"job_title":job_title.strip()}
-                        valid=bool(employee_number.strip() and full_name.strip() and job_title.strip())
+                        employee_number = st.text_input("Employee number")
+                        full_name = st.text_input("Full name")
+                        email = st.text_input("Work email")
+                        department = st.text_input("Department")
+                        job_title = st.text_input("Job title")
+                        campus_options = {"Unassigned": None}
+                        campus_options.update({
+                            f'{item["name"]} · {item["code"]}': item["id"]
+                            for item in campuses
+                        })
+                        campus_label = st.selectbox("Assigned campus", list(campus_options))
+                        joined_on = st.date_input("Employment start date", value=None)
+                        save = st.form_submit_button("Save staff record", type="primary")
+                        payload = {
+                            "employee_number": employee_number.strip(), "full_name": full_name.strip(),
+                            "email": email.strip(), "department": department.strip(),
+                            "job_title": job_title.strip(), "campus": campus_options[campus_label],
+                            "joined_on": joined_on.isoformat() if joined_on else None,
+                        }
+                        valid = bool(employee_number.strip() and full_name.strip() and job_title.strip())
                     if save:
-                        if not valid: st.error("Complete the required fields.")
+                        if not valid:
+                            st.error("Complete the required fields.")
                         else:
                             try:
-                                api_request("POST",endpoint,json=payload)
+                                api_request("POST", endpoint, json=payload)
                                 st.success("Record saved to the active school's database.")
                                 st.rerun()
                             except requests.HTTPError as exc:
                                 st.error(f"Could not save record: {exc.response.text[:300]}")
+            if not is_guardian:
+                st.markdown("#### Campus directory")
+                if campuses:
+                    campus_frame = pd.DataFrame(campuses)
+                    preferred = [column for column in ["name", "code", "city", "region", "country", "phone", "email", "is_main"] if column in campus_frame.columns]
+                    st.dataframe(campus_frame[preferred], use_container_width=True, hide_index=True)
+                else:
+                    st.info("Register your first campus to establish the school's physical locations.")
+            st.markdown("#### " + ("Guardian directory" if is_guardian else "Staff directory"))
             if records:
-                st.dataframe(pd.DataFrame(records),use_container_width=True,hide_index=True)
+                frame = pd.DataFrame(records)
+                if not is_guardian and "campus" in frame.columns:
+                    campus_names = {str(item["id"]): item["name"] for item in campuses}
+                    frame["campus"] = frame["campus"].map(lambda value: campus_names.get(str(value), "Unassigned") if value else "Unassigned")
+                st.dataframe(frame, use_container_width=True, hide_index=True)
             else:
                 st.info("No records have been added to this school's workspace yet.")
 
             if is_guardian and st.session_state.active_school.get("role") in {"owner", "admin"}:
-                linkable = [
-                    item for item in records
-                    if not item.get("user") and str(item.get("email", "")).strip()
-                ]
+                linkable = [item for item in records if not item.get("user") and str(item.get("email", "")).strip()]
                 if linkable:
-                    options = {
-                        f'{item.get("full_name", "Guardian")} · {item.get("email", "")}': item
-                        for item in linkable
-                    }
+                    options = {f'{item.get("full_name", "Guardian")} · {item.get("email", "")}': item for item in linkable}
                     with st.expander("🔐 Link an existing guardian login"):
                         st.caption("The guardian must already have a Northstar account using the exact email stored on this school record.")
                         with st.form("northstar_guardian_account_link"):
                             chosen_guardian = st.selectbox("Guardian record", list(options))
-                            confirmed = st.checkbox(
-                                "I have independently verified this guardian's identity and control of the recorded email using the school's approved process."
-                            )
+                            confirmed = st.checkbox("I have independently verified this guardian's identity and control of the recorded email using the school's approved process.")
                             link_account = st.form_submit_button("Verify and link account", type="primary")
                             if link_account:
                                 if not confirmed:
                                     st.error("Confirm the school's identity-verification step before linking.")
                                 else:
                                     try:
-                                        api_request(
-                                            "POST",
-                                            f'/api/guardians/{options[chosen_guardian]["id"]}/link-account/',
-                                            json={"confirm_identity": True},
-                                        )
-                                        st.success("Guardian account linked. The guardian can now sign in and access their permitted family portal.")
+                                        api_request("POST", f'/api/guardians/{options[chosen_guardian]["id"]}/link-account/', json={"confirm_identity": True})
+                                        st.success("Guardian account linked. The guardian can now access their permitted family portal.")
                                         st.rerun()
                                     except requests.HTTPError as exc:
                                         st.error(f"Account was not linked: {exc.response.text[:300]}")
-                                    except requests.RequestException as exc:
-                                        st.error(f"Account-linking service is unavailable: {exc}")
-                else:
-                    st.caption("No unlinked guardian records with an email address are available.")
             return
         except requests.RequestException as exc:
             st.error(f"Could not load records: {exc}")
