@@ -1132,6 +1132,77 @@ header[data-testid="stHeader"]{
   [data-testid="stSidebar"] *::after { transition: none !important; }
 }
 
+/* Final Northstar sidebar system: photographic, high-contrast and predictable. */
+[data-testid="stSidebar"],
+[data-testid="stSidebar"] > div:first-child {
+  background-color:#172b4d!important;
+  background-image:
+    linear-gradient(165deg,rgba(15,31,61,.96) 0%,rgba(20,48,82,.94) 55%,rgba(10,82,83,.93) 100%),
+    url("https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=1100&q=82")!important;
+  background-size:cover!important;
+  background-position:center!important;
+  background-repeat:no-repeat!important;
+  border-right:1px solid rgba(196,216,255,.24)!important;
+}
+[data-testid="stSidebar"] > div:first-child {background-color:transparent!important;}
+[data-testid="stSidebar"] * {color:#f1f5ff!important;opacity:1;}
+[data-testid="stSidebar"] .sidebar-brand {color:#fff!important;text-shadow:0 2px 14px rgba(0,0,0,.2);}
+[data-testid="stSidebar"] .sidebar-sub,
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {color:#c2d2ed!important;}
+[data-testid="stSidebar"] .sidebar-section {
+  color:#82e2d2!important;border-left:3px solid #50cbb7;
+  padding-left:.55rem;margin-left:0!important;
+}
+[data-testid="stSidebar"] .workspace-identity {
+  background:linear-gradient(135deg,rgba(65,93,150,.58),rgba(14,112,111,.38))!important;
+  border:1px solid rgba(211,228,255,.27)!important;
+  box-shadow:0 9px 24px rgba(4,16,39,.18)!important;
+}
+[data-testid="stSidebar"] .identity-kicker {color:#9ce8dc!important;}
+[data-testid="stSidebar"] .identity-name {color:#fff!important;}
+[data-testid="stSidebar"] .identity-meta {color:#d3e1f7!important;}
+[data-testid="stSidebar"] .stButton>button {
+  display:flex!important;align-items:center!important;gap:.25rem!important;
+  min-height:2.65rem!important;white-space:normal!important;line-height:1.3!important;
+  border-radius:12px!important;
+}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"] {
+  color:#f0f5ff!important;background:rgba(255,255,255,.075)!important;
+  border:1px solid rgba(220,232,255,.15)!important;
+}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover {
+  background:rgba(103,143,206,.25)!important;border-color:rgba(126,225,208,.5)!important;
+  transform:translateX(2px);
+}
+[data-testid="stSidebar"] .stButton>button[kind="primary"] {
+  color:#fff!important;background:linear-gradient(105deg,#536fe9,#805fdf 58%,#118d91)!important;
+  border:1px solid rgba(255,255,255,.28)!important;border-left:4px solid #73e0ce!important;
+  box-shadow:0 8px 20px rgba(5,17,47,.3)!important;
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input {
+  background:#f3f6fc!important;color:#1e3151!important;
+  -webkit-text-fill-color:#1e3151!important;border:1px solid #c7d5eb!important;
+  border-radius:11px!important;min-height:2.7rem!important;
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder {
+  color:#687a98!important;-webkit-text-fill-color:#687a98!important;opacity:1!important;
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] label {color:#e7efff!important;}
+[data-testid="stSidebar"] hr {border-color:rgba(211,227,255,.22)!important;}
+.ns-sidebar-hint {
+  padding:.65rem .75rem;margin:.4rem 0 .7rem;border:1px solid rgba(213,229,255,.18);
+  border-radius:11px;background:rgba(255,255,255,.065);color:#c9d8f1;
+  font-size:.63rem;font-weight:850;letter-spacing:.13em;
+}
+.ns-explore-tile {min-height:132px;}
+@media(max-width:800px) {
+  [data-testid="stSidebar"] {width:min(88vw,340px)!important;min-width:min(88vw,340px)!important;}
+  .ns-explore-tile {min-height:120px;}
+}
+@media(prefers-reduced-motion:reduce) {
+  [data-testid="stSidebar"] *,[data-testid="stSidebar"] *::before,
+  [data-testid="stSidebar"] *::after {transition:none!important;}
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -1519,6 +1590,37 @@ def public_landing_page():
     for col, (symbol, title, description) in zip(feature_cols, feature_data):
         with col:
             st.markdown(f'<div class="ns-feature-tile"><span class="ns-feature-icon">{symbol}</span><b>{title}</b><p>{description}</p></div>', unsafe_allow_html=True)
+    st.markdown("")
+    st.markdown(
+        '<div class="ns-section-heading">Explore the Northstar workspaces.</div>'
+        '<div class="ns-section-sub">Choose a part of school life to explore. Each workspace is organised around the people, records and learning activities it supports.</div>',
+        unsafe_allow_html=True,
+    )
+    explore_workspaces = [
+        ("🎓", "Students", "Student records and the learner journey"),
+        ("🗓️", "Attendance", "Daily registers and attendance insights"),
+        ("📚", "Classes & Subjects", "Curriculum, classes and academic structure"),
+        ("✦", "Learning Space", "A dedicated learner experience"),
+        ("🏡", "Family Portal", "Connect families with school life"),
+        ("📊", "Reports & Analytics", "Understand school-wide progress"),
+    ]
+    explore_cols = st.columns(3, gap="medium")
+    for index, (symbol, page, description) in enumerate(explore_workspaces):
+        with explore_cols[index % 3]:
+            st.markdown(
+                f'<div class="ns-feature-tile ns-explore-tile">'
+                f'<span class="ns-feature-icon">{symbol}</span>'
+                f'<b>{html_escape(page)}</b><p>{html_escape(description)}</p></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button(
+                f"Explore {page}  →",
+                key=f"landing_explore_{re.sub(r'[^a-z0-9]+', '_', page.lower()).strip('_')}",
+                use_container_width=True,
+            ):
+                set_active_page(page)
+                st.rerun()
+
     st.markdown("")
     st.markdown('<div class="ns-section-heading">Spaces that inspire learning.</div><div class="ns-section-sub">A school platform should feel connected to the real places where learning happens.</div>', unsafe_allow_html=True)
     st.markdown("""
@@ -4632,17 +4734,40 @@ def sidebar_navigation(available_pages):
         ("Family & community", ["Family Portal", "Communications", "Community Learning Hub"]),
         ("Administration", ["Reports & Analytics", "HR & Payroll", "Facilities", "Settings"]),
     ]
-    st.session_state.setdefault(
-        "active_page",
-        "Overview" if not st.session_state.api_token else "Overview",
-    )
+    st.session_state.setdefault("active_page", "Overview")
     if st.session_state.active_page == "Sign in / Create school":
         st.session_state.active_page = "Overview"
     if st.session_state.active_page not in available_pages:
         st.session_state.active_page = "Overview"
     current = st.session_state.active_page
+
+    # A compact workspace finder makes a large school platform easier to scan.
+    search_query = st.text_input(
+        "Find a workspace",
+        key="northstar_workspace_search",
+        placeholder="Search students, attendance, fees…",
+        label_visibility="collapsed",
+    ).strip().casefold()
+    if search_query:
+        st.caption("Showing matching school workspaces")
+    else:
+        st.markdown(
+            '<div class="ns-sidebar-hint">YOUR SCHOOL, IN ONE PLACE</div>',
+            unsafe_allow_html=True,
+        )
+
+    visible_count = 0
     for group_name, group_pages in groups:
         visible = [name for name in group_pages if name in available_pages]
+        if search_query:
+            visible = [
+                name for name in visible
+                if search_query in name.casefold()
+                or any(
+                    search_query in str(item[2]).casefold()
+                    for item in MODULES if item[0] == name
+                )
+            ]
         if not visible:
             continue
         st.markdown(f'<div class="sidebar-section">{group_name}</div>', unsafe_allow_html=True)
@@ -4652,16 +4777,26 @@ def sidebar_navigation(available_pages):
             nav_key = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
             photo_id = NAV_PHOTOS.get(name)
             if photo_id:
-                thumb_url = f"https://images.unsplash.com/{photo_id}?auto=format&fit=crop&w=96&h=96&q=70"
+                thumb_url = f"https://images.unsplash.com/{photo_id}?auto=format&fit=crop&w=96&h=96&q=72"
                 st.markdown(
                     f'<style>div[class*="st-key-northstar_nav_{nav_key}"] button::before{{'
-                    f'content:"";display:inline-block;width:27px;height:27px;flex:0 0 27px;'
-                    f'margin-right:9px;vertical-align:middle;border-radius:8px;'
+                    f'content:"";display:inline-block;width:29px;height:29px;flex:0 0 29px;'
+                    f'margin-right:10px;vertical-align:middle;border-radius:9px;'
                     f'background-image:url("{thumb_url}");background-size:cover;background-position:center;'
-                    f'box-shadow:0 2px 7px rgba(0,0,0,.16);}}</style>',
+                    f'box-shadow:0 2px 8px rgba(0,0,0,.22);}}</style>',
                     unsafe_allow_html=True,
                 )
-            st.button(f"{icon}   {name}", key=f"northstar_nav_{nav_key}", type="primary" if current == name else "secondary", use_container_width=True, on_click=set_active_page, args=(name,))
+            st.button(
+                f"{icon}   {name}",
+                key=f"northstar_nav_{nav_key}",
+                type="primary" if current == name else "secondary",
+                use_container_width=True,
+                on_click=set_active_page,
+                args=(name,),
+            )
+            visible_count += 1
+    if search_query and not visible_count:
+        st.info("No matching workspace. Try a subject such as students, learning, finance or attendance.")
     return st.session_state.active_page
 
 
