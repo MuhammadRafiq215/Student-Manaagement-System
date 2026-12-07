@@ -64,6 +64,7 @@ class LibraryCopy(DomainEntity):
 
 
 class LibraryLoan(DomainEntity):
+    status = models.CharField(max_length=12, choices=[("open", "Open"), ("returned", "Returned"), ("lost", "Lost")], default="open")
     copy = models.ForeignKey(LibraryCopy, on_delete=models.PROTECT, related_name="loans")
     student = models.ForeignKey("core.Student", null=True, blank=True, on_delete=models.PROTECT, related_name="library_loans")
     borrower_name = models.CharField(max_length=180, blank=True)
@@ -82,6 +83,7 @@ class LibraryLoan(DomainEntity):
 
 
 class LibraryReservation(DomainEntity):
+    status = models.CharField(max_length=12, choices=[("pending", "Pending"), ("fulfilled", "Fulfilled"), ("cancelled", "Cancelled"), ("expired", "Expired")], default="pending")
     book = models.ForeignKey(LibraryBook, on_delete=models.PROTECT, related_name="reservations")
     student = models.ForeignKey("core.Student", on_delete=models.PROTECT, related_name="library_reservations")
     requested_on = models.DateField(default=timezone.localdate)
@@ -134,6 +136,7 @@ class TransportStop(DomainEntity):
 
 
 class TransportAllocation(DomainEntity):
+    status = models.CharField(max_length=12, choices=[("active", "Active"), ("suspended", "Suspended"), ("ended", "Ended")], default="active")
     route = models.ForeignKey(TransportRoute, on_delete=models.PROTECT, related_name="allocations")
     student = models.ForeignKey("core.Student", on_delete=models.PROTECT, related_name="transport_allocations")
     pickup_stop = models.ForeignKey(TransportStop, null=True, blank=True, on_delete=models.PROTECT, related_name="allocations")
@@ -180,6 +183,7 @@ class StaffAttendance(DomainEntity):
 
 
 class LeaveRequest(DomainEntity):
+    status = models.CharField(max_length=12, choices=[("pending", "Pending"), ("approved", "Approved"), ("rejected", "Rejected"), ("cancelled", "Cancelled")], default="pending")
     staff = models.ForeignKey("core.StaffProfile", on_delete=models.PROTECT, related_name="leave_requests")
     leave_type = models.CharField(max_length=40)
     starts_on = models.DateField()
@@ -197,6 +201,7 @@ class LeaveRequest(DomainEntity):
 
 
 class PayrollRun(DomainEntity):
+    status = models.CharField(max_length=12, choices=[("draft", "Draft"), ("submitted", "Submitted"), ("approved", "Approved"), ("paid", "Paid")], default="draft")
     period_starts_on = models.DateField()
     period_ends_on = models.DateField()
     submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
@@ -242,6 +247,8 @@ class FacilitySpace(DomainEntity):
 
 
 class MaintenanceWorkOrder(DomainEntity):
+    status = models.CharField(max_length=16, choices=[("open", "Open"), ("in_progress", "In progress"), ("blocked", "Blocked"), ("completed", "Completed"), ("cancelled", "Cancelled")], default="open")
+
     class Priority(models.TextChoices):
         LOW = "low", "Low"
         NORMAL = "normal", "Normal"
@@ -312,6 +319,7 @@ class Supplier(DomainEntity):
 
 
 class PurchaseRequest(DomainEntity):
+    status = models.CharField(max_length=16, choices=[("draft", "Draft"), ("submitted", "Submitted"), ("approved", "Approved"), ("rejected", "Rejected"), ("ordered", "Ordered"), ("cancelled", "Cancelled")], default="draft")
     requested_by = models.ForeignKey("core.StaffProfile", on_delete=models.PROTECT, related_name="purchase_requests")
     department = models.ForeignKey("core.Department", null=True, blank=True, on_delete=models.PROTECT, related_name="purchase_requests")
     title = models.CharField(max_length=180)
@@ -326,6 +334,7 @@ class PurchaseRequest(DomainEntity):
 
 
 class PurchaseOrder(DomainEntity):
+    status = models.CharField(max_length=20, choices=[("draft", "Draft"), ("issued", "Issued"), ("partially_received", "Partially received"), ("received", "Received"), ("cancelled", "Cancelled")], default="draft")
     supplier = models.ForeignKey(Supplier, on_delete=models.PROTECT, related_name="purchase_orders")
     purchase_request = models.ForeignKey(PurchaseRequest, null=True, blank=True, on_delete=models.PROTECT, related_name="purchase_orders")
     ordered_on = models.DateField(default=timezone.localdate)
@@ -385,6 +394,7 @@ class VisitorProfile(DomainEntity):
 
 
 class VisitorVisit(DomainEntity):
+    status = models.CharField(max_length=16, choices=[("scheduled", "Scheduled"), ("checked_in", "Checked in"), ("checked_out", "Checked out"), ("cancelled", "Cancelled")], default="scheduled")
     visitor = models.ForeignKey(VisitorProfile, on_delete=models.PROTECT, related_name="visits")
     host = models.ForeignKey("core.StaffProfile", null=True, blank=True, on_delete=models.PROTECT, related_name="hosted_visits")
     purpose = models.CharField(max_length=220)
