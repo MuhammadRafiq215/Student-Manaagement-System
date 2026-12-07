@@ -660,7 +660,14 @@ html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"]{
 
 /* Keep Streamlit's host/developer toolbar out of the product interface. */
 div[data-testid="stToolbar"],div[data-testid="stDecoration"],div[data-testid="stSidebarNav"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
-header [data-testid="stHeaderActionElements"]{display:none!important;visibility:hidden!important;pointer-events:none!important;}
+/* Keep Streamlit's header action container available: it hosts the
+   sidebar reopen control when the navigation rail is collapsed. */
+header [data-testid="stHeaderActionElements"]{
+ display:flex!important;
+ visibility:visible!important;
+ opacity:1!important;
+ pointer-events:auto!important;
+}
 /* Northstar 2.1 — coherent colour, accessible contrast and restrained motion */
 :root{--ns-indigo:#5965e8;--ns-violet:#8957e8;--ns-teal:#0b9f91;--ns-coral:#e86d88;--ns-amber:#d9942d;--ns-sky:#319bd0;--ns-ink:#1b2945;--ns-muted:#6d7b95;--ns-line:#e5eaf4;}
 html{scroll-behavior:smooth}
@@ -1024,6 +1031,100 @@ header[data-testid="stHeader"]{z-index:999990!important;background:rgba(241,246,
  top:.65rem!important;
  left:.65rem!important;
  right:auto!important;
+}
+/* Sidebar recovery patch: never hide the host controls needed to reopen it. */
+header [data-testid="stHeaderActionElements"],
+header [data-testid="stHeaderActionElements"] *{
+ visibility:visible!important;
+ pointer-events:auto!important;
+}
+[data-testid="stSidebar"],
+section[data-testid="stSidebar"],
+aside[data-testid="stSidebar"]{
+ display:block!important;
+ visibility:visible!important;
+ opacity:1!important;
+}
+[data-testid="stSidebar"]{
+ width:min(19rem,88vw)!important;
+ min-width:min(19rem,88vw)!important;
+ max-width:min(19rem,88vw)!important;
+ flex:0 0 min(19rem,88vw)!important;
+ transform:translateX(0);
+}
+[data-testid="stSidebar"]>div,
+[data-testid="stSidebar"] [data-testid="stSidebarContent"],
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]{
+ visibility:visible!important;
+ opacity:1!important;
+}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"],
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"],
+[data-testid="stSidebar"] .stButton{
+ visibility:visible!important;
+}
+[data-testid="stSidebar"] .stButton>button{
+ display:flex!important;
+ width:100%!important;
+ min-height:2.65rem!important;
+ white-space:normal!important;
+ opacity:1!important;
+ visibility:visible!important;
+ color:#f4f7ff!important;
+}
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"],
+button[data-testid="stSidebarCollapsedControl"],
+button[data-testid="stSidebarCollapseButton"]{
+ display:flex!important;
+ visibility:visible!important;
+ opacity:1!important;
+ pointer-events:auto!important;
+ z-index:2147483000!important;
+ align-items:center!important;
+ justify-content:center!important;
+ width:3rem!important;
+ height:3rem!important;
+ min-width:3rem!important;
+ min-height:3rem!important;
+ border-radius:13px!important;
+ background:linear-gradient(135deg,#536fe9,#805fdf 58%,#118d91)!important;
+ border:2px solid #fff!important;
+ box-shadow:0 8px 24px rgba(12,28,65,.4)!important;
+}
+[data-testid="stSidebarCollapsedControl"]{
+ position:fixed!important;
+ top:.7rem!important;
+ left:.7rem!important;
+ right:auto!important;
+}
+[data-testid="stSidebarCollapseButton"]{
+ position:absolute!important;
+ top:.65rem!important;
+ right:.65rem!important;
+ left:auto!important;
+}
+[data-testid="stSidebarCollapsedControl"] svg,
+[data-testid="stSidebarCollapseButton"] svg{
+ display:block!important;
+ visibility:visible!important;
+ opacity:1!important;
+ color:#fff!important;
+ fill:#fff!important;
+ stroke:#fff!important;
+}
+header[data-testid="stHeader"]{
+ display:block!important;
+ visibility:visible!important;
+ opacity:1!important;
+ z-index:2147482000!important;
+}
+@media(max-width:800px){
+ [data-testid="stSidebar"]{
+  width:min(19rem,88vw)!important;
+  min-width:min(19rem,88vw)!important;
+  max-width:min(19rem,88vw)!important;
+ }
 }
 @media(prefers-reduced-motion:reduce){
  [data-testid="stSidebarCollapsedControl"],[data-testid="stSidebarCollapseButton"]{transition:none!important}
