@@ -31,6 +31,7 @@ class SchoolMembership(models.Model):
     school = models.ForeignKey(School, on_delete=models.CASCADE, related_name="memberships")
     role = models.CharField(max_length=20, choices=Role.choices)
     is_active = models.BooleanField(default=True)
+    campus = models.ForeignKey("Campus", null=True, blank=True, on_delete=models.PROTECT, related_name="memberships")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -41,6 +42,28 @@ class SchoolMembership(models.Model):
 
     def __str__(self):
         return f"{self.user} · {self.school} · {self.role}"
+
+
+class Department(models.Model):
+    """School-owned department used to organise staff teams."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(School, on_delete=models.PROTECT, related_name="departments")
+    name = models.CharField(max_length=120)
+    code = models.CharField(max_length=30)
+    description = models.CharField(max_length=300, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["school", "code"], name="unique_department_code_per_school"),
+            models.UniqueConstraint(fields=["school", "name"], name="unique_department_name_per_school"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} · {self.school.name}"
 
 
 class Campus(models.Model):
@@ -532,10 +555,12 @@ class AccountActionToken(models.Model):
         EMAIL_VERIFICATION = "email_verification", "Email verification"
         PASSWORD_RESET = "password_reset", "Password reset"
         STUDENT_INVITATION = "student_invitation", "Student invitation"
+        STAFF_INVITATION = "staff_invitation", "Staff invitation"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.CASCADE, related_name="account_action_tokens")
     student = models.ForeignKey(Student, null=True, blank=True, on_delete=models.CASCADE, related_name="account_action_tokens")
+    staff_profile = models.ForeignKey("StaffProfile", null=True, blank=True, on_delete=models.CASCADE, related_name="account_action_tokens")
     school = models.ForeignKey(School, null=True, blank=True, on_delete=models.CASCADE, related_name="account_action_tokens")
     purpose = models.CharField(max_length=24, choices=Purpose.choices)
     token_hash = models.CharField(max_length=64, unique=True)
@@ -564,6 +589,7 @@ class StaffProfile(SchoolRecord):
     full_name = models.CharField(max_length=180)
     email = models.EmailField(blank=True)
     department = models.CharField(max_length=100, blank=True)
+    department_record = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT, related_name="staff")
     job_title = models.CharField(max_length=100)
     campus = models.ForeignKey(Campus, null=True, blank=True, on_delete=models.PROTECT, related_name="staff")
     joined_on = models.DateField(null=True, blank=True)
