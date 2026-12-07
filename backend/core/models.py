@@ -43,6 +43,35 @@ class SchoolMembership(models.Model):
         return f"{self.user} · {self.school} · {self.role}"
 
 
+class Campus(models.Model):
+    """A physical school site belonging to one institution."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    school = models.ForeignKey(School, on_delete=models.PROTECT, related_name="campuses")
+    name = models.CharField(max_length=160)
+    code = models.CharField(max_length=30)
+    address = models.CharField(max_length=240, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    region = models.CharField(max_length=100, blank=True)
+    postal_code = models.CharField(max_length=24, blank=True)
+    country = models.CharField(max_length=100, blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    is_main = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-is_main", "name"]
+        constraints = [
+            models.UniqueConstraint(fields=["school", "code"], name="unique_campus_code_per_school"),
+            models.UniqueConstraint(fields=["school"], condition=models.Q(is_main=True), name="unique_main_campus_per_school"),
+        ]
+
+    def __str__(self):
+        return f"{self.name} · {self.school.name}"
+
+
 class Student(models.Model):
     class Status(models.TextChoices):
         ACTIVE = "active", "Active"
@@ -536,6 +565,7 @@ class StaffProfile(SchoolRecord):
     email = models.EmailField(blank=True)
     department = models.CharField(max_length=100, blank=True)
     job_title = models.CharField(max_length=100)
+    campus = models.ForeignKey(Campus, null=True, blank=True, on_delete=models.PROTECT, related_name="staff")
     joined_on = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
 
