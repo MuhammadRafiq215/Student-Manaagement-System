@@ -932,6 +932,72 @@ class AcademicProgressTests(APITestCase):
         )
         self.headers = {"HTTP_X_SCHOOL_ID": str(self.school.pk)}
 
+    def test_teacher_student_directory_only_includes_active_students_in_assigned_classes(self):
+        from .models import ClassEnrollment
+        ClassEnrollment.objects.create(
+            school=self.school, student=self.student,
+            school_class=self.school_class, enrolled_on=timezone.localdate(),
+        )
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.get("/api/students/", **self.headers)
+        self.assertEqual(response.status_code, 200)
+        visible_ids = {row["id"] for row in response.data["results"]}
+        self.assertIn(str(self.student.pk), visible_ids)
+        self.assertNotIn(str(self.outside_student.pk), visible_ids)
+
+    def test_teacher_can_add_guardian_for_assigned_student_only(self):
+        from .models import ClassEnrollment
+        ClassEnrollment.objects.create(
+            school=self.school, student=self.student,
+            school_class=self.school_class, enrolled_on=timezone.localdate(),
+        )
+        self.client.force_authenticate(user=self.teacher)
+        allowed = self.client.post(
+            "/api/guardians/",
+            {
+                "full_name": "Amina's Guardian",
+                "email": "amina.guardian@example.test",
+                "phone": "+1 555 0100",
+                "relationship": "Mother",
+                "student_id": str(self.student.pk),
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(allowed.status_code, 201, allowed.data)
+        self.assertEqual(self.StudentGuardian.objects.filter(
+            student=self.student, guardian__email="amina.guardian@example.test"
+        ).count(), 1)
+
+        denied = self.client.post(
+            "/api/guardians/",
+            {
+                "full_name": "Outside Guardian",
+                "email": "outside.guardian@example.test",
+                "relationship": "Father",
+                "student_id": str(self.outside_student.pk),
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(denied.status_code, 400)
+        self.assertFalse(self.Guardian.objects.filter(email="outside.guardian@example.test").exists())
+
+    def test_teacher_cannot_link_existing_guardian_to_unassigned_student(self):
+        from .models import ClassEnrollment
+        ClassEnrollment.objects.create(
+            school=self.school, student=self.student,
+            school_class=self.school_class, enrolled_on=timezone.localdate(),
+        )
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.post(
+            "/api/student-guardians/",
+            {"student": str(self.outside_student.pk), "guardian": str(self.guardian.pk)},
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(self.StudentGuardian.objects.filter(
+            student=self.outside_student, guardian=self.guardian
+        ).exists())
+
     def test_teacher_can_save_complete_gradebook_and_audit_it(self):
         from .models import AuditEvent
         self.client.force_authenticate(user=self.teacher)

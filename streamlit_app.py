@@ -126,6 +126,36 @@ MODULE_HEROES = [
     (("visitor", "setting", "register"), "photo-1497366754035-f200968a6e72", "A thoughtful welcome at every door"),
 ]
 
+
+MODULE_SUPPORTING_PHOTOS = {
+    "Overview": (("photo-1562774053-701939374585", "A welcoming campus"), ("photo-1507842217343-583bb7270b66", "A place to discover")),
+    "Admissions": (("photo-1523050854058-8df90110c9f1", "New beginnings"), ("photo-1517486808906-6ca8b3f04846", "Every learner welcomed")),
+    "Students": (("photo-1427504494785-3a9ca7044f45", "Learners in action"), ("photo-1523240795612-9a054b0db644", "Student life")),
+    "Parents & Guardians": (("photo-1511895426328-dc8714191300", "Family connections"), ("photo-1511632765486-a01980e01a18", "Growing together")),
+    "Family Portal": (("photo-1529390079861-591de354faf5", "Family partnership"), ("photo-1511988617509-a57c8a288659", "Shared milestones")),
+    "Staff & Teachers": (("photo-1503676260728-1c00da094a0b", "Teaching in action"), ("photo-1521737711867-e3b97375f902", "The people behind learning")),
+    "Classes & Subjects": (("photo-1498243691581-b145c3f54a5a", "Explore new ideas"), ("photo-1588072432836-e10032774350", "Focused study")),
+    "Timetable": (("photo-1506784983877-45594efa4cbe", "A well-planned day"), ("photo-1434626881859-194d67b2b86f", "Time for every class")),
+    "Attendance": (("photo-1509062522246-3755977927d7", "Every day matters"), ("photo-1560785496-3c9d27877182", "Ready to learn")),
+    "Exams & Gradebook": (("photo-1434030216411-0b793f4b4173", "Progress and achievement"), ("photo-1453738773917-9c3eff1db985", "Assessment with purpose")),
+    "Report Cards": (("photo-1523050854058-8df90110c9f1", "Celebrating progress"), ("photo-1509062522246-3755977927d7", "Learning milestones")),
+    "Learning Space": (("photo-1516321318423-f06f85e504b3", "Digital discovery"), ("photo-1497633762265-9d179a990aa6", "Ideas take shape")),
+    "Assignments & Homework": (("photo-1513258496099-48168024aec0", "Independent learning"), ("photo-1516321318423-f06f85e504b3", "Work and feedback")),
+    "Fees & Finance": (("photo-1554224155-6726b3ff858f", "Clear school finances"), ("photo-1454165804606-c3d57bc86b40", "Planning with confidence")),
+    "Library": (("photo-1507842217343-583bb7270b66", "Stories and discovery"), ("photo-1497633762265-9d179a990aa6", "A world of knowledge")),
+    "Transport": (("photo-1544620347-c4fd4a3d5957", "Journeys to school"), ("photo-1570125909232-eb263c188f7e", "Safer school travel")),
+    "Communications": (("photo-1553877522-43269d4ea984", "Keeping everyone connected"), ("photo-1521791136064-7986c2920216", "Clear conversations")),
+    "Community Learning Hub": (("photo-1529390079861-591de354faf5", "Learning beyond class"), ("photo-1517486808906-6ca8b3f04846", "Community in action")),
+    "Events & Calendar": (("photo-1461896836934-ffe607ba8211", "Moments worth sharing"), ("photo-1492684223066-81342ee5ff30", "A calendar full of life")),
+    "Reports & Analytics": (("photo-1460925895917-afdab827c52f", "Insight at a glance"), ("photo-1551288049-bebda4e38f71", "Data for decisions")),
+    "HR & Payroll": (("photo-1521737711867-e3b97375f902", "People operations"), ("photo-1551836022-d5d88e9218df", "Teams that thrive")),
+    "Facilities": (("photo-1562774053-701939374585", "Campus spaces"), ("photo-1497366811353-6870744d04b2", "Places that work")),
+    "Inventory": (("photo-1587654780291-39c9404d746b", "Resources in order"), ("photo-1581091226825-a6a2a5aee158", "Ready for every lesson")),
+    "Procurement": (("photo-1454165804606-c3d57bc86b40", "Thoughtful purchasing"), ("photo-1556761175-b413da4baf72", "Working with suppliers")),
+    "Visitor Management": (("photo-1497366754035-f200968a6e72", "A warm welcome"), ("photo-1560250097-0b93528c311a", "A secure front office")),
+    "Settings": (("photo-1497366811353-6870744d04b2", "Your school workspace"), ("photo-1521737711867-e3b97375f902", "Built around your team")),
+}
+
 if "demo_students" not in st.session_state:
     st.session_state.demo_students = pd.DataFrame(SEED_STUDENTS)
 if "demo_attendance" not in st.session_state:
@@ -872,6 +902,133 @@ header[data-testid="stHeader"]{background:rgba(247,249,253,.74)!important;backdr
  .metric,.module-card,.action-panel,.next-step-panel,.stButton>button,.stTabs [data-baseweb="tab"]{transition:none!important}
 }
 
+
+/* Northstar contrast + reliable sidebar controls */
+body:before{
+ opacity:.86!important;
+ background-image:
+  linear-gradient(115deg,rgba(235,241,252,.66),rgba(245,239,252,.68) 52%,rgba(229,246,242,.64)),
+  url("https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=2200&q=84"),
+  url("https://images.unsplash.com/photo-1507842217343-583bb7270b66?auto=format&fit=crop&w=1500&q=82")!important;
+}
+[data-testid="stSidebar"],[data-testid="stSidebar"]>div:first-child{
+ background-color:#172b4d!important;
+ background-image:
+  linear-gradient(160deg,rgba(17,37,72,.95) 0%,rgba(25,54,91,.94) 52%,rgba(15,75,80,.94) 100%),
+  url("https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&fit=crop&w=1000&q=78")!important;
+ background-size:cover!important;
+ background-position:center!important;
+ border-right:1px solid rgba(173,204,255,.25)!important;
+ box-shadow:8px 0 30px rgba(16,31,59,.12)!important;
+}
+[data-testid="stSidebar"] *{color:#f2f6ff!important}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
+[data-testid="stSidebar"] .stCaption,
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p{color:#c5d4ed!important}
+[data-testid="stSidebar"] .sidebar-brand{color:#fff!important;text-shadow:0 2px 14px rgba(0,0,0,.18)}
+[data-testid="stSidebar"] .sidebar-sub{color:#a8c2eb!important}
+[data-testid="stSidebar"] .sidebar-section{
+ color:#7ee1d0!important;
+ border-left:3px solid #50c9b5;
+ padding-left:.55rem;
+ margin-left:0!important;
+}
+[data-testid="stSidebar"] .workspace-identity{
+ background:linear-gradient(135deg,rgba(70,101,160,.52),rgba(20,115,116,.34))!important;
+ border:1px solid rgba(208,227,255,.25)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 10px 24px rgba(6,18,43,.16)!important;
+}
+[data-testid="stSidebar"] .identity-kicker{color:#86e2d4!important}
+[data-testid="stSidebar"] .identity-name{color:#fff!important}
+[data-testid="stSidebar"] .identity-meta{color:#d4e2f8!important}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]{
+ background:linear-gradient(100deg,rgba(255,255,255,.075),rgba(115,150,210,.09))!important;
+ border:1px solid rgba(215,230,255,.16)!important;
+ color:#f0f5ff!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.035)!important;
+}
+[data-testid="stSidebar"] .stButton>button[kind="secondary"]:hover{
+ background:linear-gradient(100deg,rgba(88,122,190,.34),rgba(25,157,148,.22))!important;
+ border-color:rgba(126,225,208,.5)!important;
+}
+[data-testid="stSidebar"] .stButton>button[kind="primary"]{
+ background:linear-gradient(105deg,#536fe9 0%,#805fdf 56%,#148e91 130%)!important;
+ border:1px solid rgba(255,255,255,.28)!important;
+ border-left:4px solid #73e0ce!important;
+ color:#fff!important;
+ box-shadow:0 9px 22px rgba(5,17,47,.3)!important;
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input{
+ background:rgba(240,246,255,.96)!important;color:#1e3151!important;
+ border:1px solid #b8c9e4!important;
+}
+[data-testid="stSidebar"] [data-testid="stTextInput"] input::placeholder{color:#647895!important}
+[data-testid="stSidebar"] [data-testid="stSelectbox"] label{color:#e3edff!important}
+[data-testid="stSidebar"] hr{border-color:rgba(211,227,255,.2)!important}
+header[data-testid="stHeader"]{z-index:999990!important;background:rgba(241,246,255,.9)!important;backdrop-filter:blur(14px)}
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"]{
+ position:fixed!important;
+ left:.65rem!important;
+ top:.65rem!important;
+ z-index:1000000!important;
+ display:flex!important;
+ visibility:visible!important;
+ opacity:1!important;
+ pointer-events:auto!important;
+ align-items:center!important;
+ justify-content:center!important;
+ width:2.85rem!important;
+ height:2.85rem!important;
+ min-width:2.85rem!important;
+ min-height:2.85rem!important;
+ border-radius:13px!important;
+ background:linear-gradient(135deg,#536fe9 0%,#805fdf 58%,#118d91 125%)!important;
+ border:2px solid rgba(255,255,255,.94)!important;
+ box-shadow:0 7px 22px rgba(17,35,78,.32)!important;
+}
+[data-testid="stSidebarCollapsedControl"] button,
+[data-testid="stSidebarCollapseButton"] button{
+ color:#fff!important;background:transparent!important;border:0!important;
+ width:100%!important;height:100%!important;min-height:0!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+}
+[data-testid="stSidebarCollapsedControl"] svg,
+[data-testid="stSidebarCollapseButton"] svg{
+ color:#fff!important;fill:#fff!important;stroke:#fff!important;
+ width:1.25rem!important;height:1.25rem!important;
+}
+[data-testid="stSidebarCollapsedControl"]:hover,
+[data-testid="stSidebarCollapseButton"]:hover{
+ transform:translateY(-1px) scale(1.04)!important;
+ filter:saturate(1.2)!important;
+ box-shadow:0 10px 26px rgba(17,35,78,.42)!important;
+}
+.ns-hero-photo-card figcaption{font-size:.66rem!important;letter-spacing:.015em!important}
+@media(max-width:620px){
+ [data-testid="stSidebarCollapsedControl"],[data-testid="stSidebarCollapseButton"]{
+  left:.45rem!important;top:.45rem!important;width:2.65rem!important;height:2.65rem!important;
+ }
+}
+/* Keep the open-sidebar collapse button inside the rail, while the
+   collapsed-state reopen button stays pinned to the left edge of the page. */
+[data-testid="stSidebar"]{position:relative!important}
+[data-testid="stSidebarCollapseButton"]{
+ position:absolute!important;
+ top:.65rem!important;
+ right:.65rem!important;
+ left:auto!important;
+}
+[data-testid="stSidebarCollapsedControl"]{
+ position:fixed!important;
+ top:.65rem!important;
+ left:.65rem!important;
+ right:auto!important;
+}
+@media(prefers-reduced-motion:reduce){
+ [data-testid="stSidebarCollapsedControl"],[data-testid="stSidebarCollapseButton"]{transition:none!important}
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -944,25 +1101,36 @@ def heading(kicker: str, title: str, subtitle: str):
             photo_id, photo_caption = candidate, caption
             break
     photo_url = f"https://images.unsplash.com/{photo_id}?auto=format&fit=crop&w=1800&q=85"
-    # A compact supporting photo collage makes every workspace feel connected
-    # to the real school environment, not just the public overview.
-    supporting_ids = []
-    for label, candidate in NAV_PHOTOS.items():
-        if label.lower() in context and candidate != photo_id:
-            supporting_ids.append(candidate)
-    supporting_ids.extend([
-        "photo-1498243691581-b145c3f54a5a",
-        "photo-1427504494785-3a9ca7044f45",
-        "photo-1509062522246-3755977927d7",
-    ])
-    supporting_ids = list(dict.fromkeys(item for item in supporting_ids if item != photo_id))[:2]
+    # Each workspace receives its own two-photo story instead of repeating
+    # the same generic learning/community pair throughout the application.
+    feature_name = next(
+        (name for name in MODULE_SUPPORTING_PHOTOS if name.casefold() in context),
+        "Overview",
+    )
+    supporting_photos = MODULE_SUPPORTING_PHOTOS[feature_name]
+    supporting_photos = tuple(
+        (candidate, caption) for candidate, caption in supporting_photos
+        if candidate != photo_id
+    )
+    if len(supporting_photos) < 2:
+        existing_ids = {candidate for candidate, _ in supporting_photos}
+        fallback_id = next(
+            (
+                candidate for candidate in NAV_PHOTOS.values()
+                if candidate != photo_id and candidate not in existing_ids
+            ),
+            "photo-1517486808906-6ca8b3f04846",
+        )
+        supporting_photos = tuple(supporting_photos) + (
+            (fallback_id, "Another view of school life"),
+        )
     collage = "".join(
         f'<figure class="ns-hero-photo-card ns-hero-photo-card-{index + 1}">'
-        f'<img src="https://images.unsplash.com/{candidate}?auto=format&fit=crop&w=560&q=78" '
-        f'alt="School environment supporting {html_escape(title)}" loading="lazy">'
-        f'<figcaption>{"Learning spaces" if index == 0 else "School community"}</figcaption>'
+        f'<img src="https://images.unsplash.com/{candidate}?auto=format&fit=crop&w=560&q=82" '
+        f'alt="{html_escape(caption)} — {html_escape(title)}" loading="lazy">'
+        f'<figcaption>{html_escape(caption)}</figcaption>'
         f'</figure>'
-        for index, candidate in enumerate(supporting_ids)
+        for index, (candidate, caption) in enumerate(supporting_photos[:2])
     )
     st.markdown(
         f'<section class="ns-module-hero">'
@@ -1585,6 +1753,8 @@ def people_page(kind):
             records = api_records(endpoint)
             campuses = [] if is_guardian else api_records("/api/campuses/")
             departments = [] if is_guardian else api_records("/api/departments/")
+            students = api_records("/api/students/") if is_guardian else []
+            guardian_links = api_records("/api/student-guardians/") if is_guardian else []
             a, b, c = st.columns(3)
             with a:
                 metric_card("Records", str(len(records)), "Active school records", "♡" if is_guardian else "♙")
@@ -1652,9 +1822,23 @@ def people_page(kind):
                         email = st.text_input("Email address")
                         phone = st.text_input("Phone number")
                         relationship = st.selectbox("Relationship", ["Parent", "Mother", "Father", "Guardian", "Other"])
-                        save = st.form_submit_button("Save guardian", type="primary")
+                        student_options = {
+                            f'{item.get("first_name", "")} {item.get("last_name", "")} · {item.get("admission_number", "")} · {item.get("grade", "")}': str(item["id"])
+                            for item in students
+                        }
+                        teacher_mode = st.session_state.active_school.get("role") == "teacher"
+                        student_labels = list(student_options)
+                        if teacher_mode:
+                            selected_student = st.selectbox("Student this guardian belongs to", student_labels) if student_labels else None
+                            if not student_labels:
+                                st.warning("No students are currently assigned to your teaching classes. Ask the school office to confirm your class assignments.")
+                        else:
+                            selected_student = st.selectbox("Link to a student (optional)", ["Link later"] + student_labels)
+                        save = st.form_submit_button("Save guardian and link student", type="primary")
                         payload = {"full_name": full_name.strip(), "email": email.strip(), "phone": phone.strip(), "relationship": relationship}
-                        valid = bool(full_name.strip())
+                        if selected_student and selected_student != "Link later":
+                            payload["student_id"] = student_options[selected_student]
+                        valid = bool(full_name.strip() and (not teacher_mode or selected_student))
                     else:
                         employee_number = st.text_input("Employee number")
                         full_name = st.text_input("Full name")
@@ -1686,7 +1870,7 @@ def people_page(kind):
                         else:
                             try:
                                 api_request("POST", endpoint, json=payload)
-                                st.success("Record saved to the active school's database.")
+                                st.success("Guardian record saved" + (" and linked to the selected student." if is_guardian and payload.get("student_id") else " to the active school's database."))
                                 st.rerun()
                             except requests.HTTPError as exc:
                                 st.error(f"Could not save record: {exc.response.text[:300]}")
@@ -1764,6 +1948,54 @@ def people_page(kind):
             st.markdown("#### " + ("Guardian directory" if is_guardian else "Staff directory"))
             if records:
                 frame = pd.DataFrame(records)
+                if is_guardian:
+                    student_names = {
+                        str(item.get("id")): f'{item.get("first_name", "")} {item.get("last_name", "")} · {item.get("admission_number", "")}'
+                        for item in students
+                    }
+                    linked_rows = []
+                    for link in guardian_links:
+                        guardian_record = next((item for item in records if str(item.get("id")) == str(link.get("guardian"))), None)
+                        if guardian_record:
+                            linked_rows.append({
+                                "Guardian": guardian_record.get("full_name", ""),
+                                "Student": student_names.get(str(link.get("student")), "Assigned student"),
+                                "Relationship": guardian_record.get("relationship", ""),
+                                "Primary contact": "Yes" if link.get("is_primary") else "No",
+                                "Academic updates": "On" if link.get("receives_academic_updates", True) else "Off",
+                                "Fee updates": "On" if link.get("receives_billing_updates", True) else "Off",
+                            })
+                    st.markdown("#### Student–guardian relationships")
+                    if linked_rows:
+                        st.dataframe(pd.DataFrame(linked_rows), use_container_width=True, hide_index=True)
+                    else:
+                        st.info("No student–guardian relationships have been recorded yet.")
+                    if students and records:
+                        with st.expander("＋ Link an existing guardian to another student"):
+                            guardian_options = {
+                                f'{item.get("full_name", "Guardian")} · {item.get("email", "")}': str(item["id"])
+                                for item in records
+                            }
+                            student_options_for_link = {
+                                f'{item.get("first_name", "")} {item.get("last_name", "")} · {item.get("admission_number", "")} · {item.get("grade", "")}': str(item["id"])
+                                for item in students
+                            }
+                            with st.form("northstar_link_existing_guardian"):
+                                chosen_guardian_label = st.selectbox("Guardian", list(guardian_options))
+                                chosen_student_label = st.selectbox("Student", list(student_options_for_link))
+                                primary_link = st.checkbox("Set as primary guardian for this student")
+                                link_existing = st.form_submit_button("Create student–guardian link", type="primary")
+                                if link_existing:
+                                    try:
+                                        api_request("POST", "/api/student-guardians/", json={
+                                            "guardian": guardian_options[chosen_guardian_label],
+                                            "student": student_options_for_link[chosen_student_label],
+                                            "is_primary": primary_link,
+                                        })
+                                        st.success("Guardian linked to the selected student.")
+                                        st.rerun()
+                                    except requests.HTTPError as exc:
+                                        st.error(f"Relationship was not created: {exc.response.text[:300]}")
                 if not is_guardian and "department_record" in frame.columns:
                     department_names = {str(item["id"]): item["name"] for item in departments}
                     frame["department_record"] = frame["department_record"].map(lambda value: department_names.get(str(value), "Unassigned") if value else "Unassigned")
@@ -4230,7 +4462,7 @@ def role_workspace(role):
         "admin": school_admin_pages,
         "principal": school_admin_pages,
         "department_head": ["Overview", "Staff & Teachers", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Assignments & Homework", "Events & Calendar"],
-        "teacher": ["Overview", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
+        "teacher": ["Overview", "Parents & Guardians", "Classes & Subjects", "Timetable", "Attendance", "Exams & Gradebook", "Report Cards", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
         "guardian": ["Overview", "Family Portal", "Report Cards", "Communications", "Community Learning Hub", "Events & Calendar"],
         "student": ["Overview", "Learning Space", "Assignments & Homework", "Communications", "Community Learning Hub", "Events & Calendar"],
     }

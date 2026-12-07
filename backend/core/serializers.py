@@ -320,10 +320,74 @@ class GradeEntrySerializer(SchoolOwnedSerializer):
 
 
 class GuardianSerializer(SchoolOwnedSerializer):
+    student_id = serializers.UUIDField(write_only=True, required=False, allow_null=True)
+
     class Meta:
         model = Guardian
         fields = "__all__"
         read_only_fields = ("id", "school", "created_at", "updated_at", "user")
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        request = self.context.get("request")
+        school_id = self.context.get("school_id")
+        student_id = attrs.get("student_id")
+        membership = SchoolMembership.objects.filter(
+            user=getattr(request, "user", None),
+            school_id=school_id,
+            is_active=True,
+            school__is_active=True,
+        ).first()
+        if membership and membership.role == SchoolMembership.Role.TEACHER and not self.instance and not student_id:
+            raise serializers.ValidationError({
+                "student_id": "Teachers must select a student they currently teach when adding a guardian."
+            })
+        if student_id:
+            student = Student.objects.filter(pk=student_id, school_id=school_id).first()
+            if student is None:
+                raise serializers.ValidationError({"student_id": "Choose a student in the active school."})
+            if membership and membership.role == SchoolMembership.Role.TEACHER:
+                assigned = Student.objects.filter(
+                    pk=student.pk,
+                    status=Student.Status.ACTIVE,
+                    class_enrollments__is_active=True,
+                    class_enrollments__school_class__class_subjects__teacher=request.user,
+                )
+                if membership.campus_id:
+                    assigned = assigned.filter(
+                        class_enrollments__school_class__campus_id=membership.campus_id
+                    )
+                if not assigned.exists():
+                    raise serializers.ValidationError({
+                        "student_id": "You can only add guardians for students in your assigned teaching classes."
+                    })
+        return attrs
+
+    def create(self, validated_data):
+        student_id = validated_data.pop("student_id", None)
+        from django.db import transaction
+        with transaction.atomic():
+            guardian = super().create(validated_data)
+            if student_id:
+                StudentGuardian.objects.create(
+                    school=guardian.school,
+                    student_id=student_id,
+                    guardian=guardian,
+                    is_primary=True,
+                )
+            return guardian
+
+    def update(self, instance, validated_data):
+        student_id = validated_data.pop("student_id", None)
+        guardian = super().update(instance, validated_data)
+        if student_id:
+            StudentGuardian.objects.get_or_create(
+                school=guardian.school,
+                student_id=student_id,
+                guardian=guardian,
+                defaults={"is_primary": False},
+            )
+        return guardian
 SchoolClassSerializer = school_serializer(SchoolClass)
 SchoolNotificationSerializer = school_serializer(SchoolNotification)
 StudentGuardianSerializer = school_serializer(StudentGuardian)

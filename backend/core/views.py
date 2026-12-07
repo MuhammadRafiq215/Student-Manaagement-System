@@ -192,9 +192,25 @@ class StudentViewSet(viewsets.ModelViewSet):
         school_id = self.request.headers.get("X-School-ID")
         if not school_id:
             return Student.objects.none()
-        return Student.objects.filter(
+        queryset = Student.objects.filter(
             school_id=school_id, school__is_active=True
         ).select_related("school")
+        membership = SchoolMembership.objects.filter(
+            user=self.request.user, school_id=school_id,
+            is_active=True, school__is_active=True,
+        ).only("role", "campus_id").first()
+        if membership and membership.role == SchoolMembership.Role.TEACHER:
+            queryset = queryset.filter(
+                status=Student.Status.ACTIVE,
+                class_enrollments__is_active=True,
+                class_enrollments__school_class__class_subjects__teacher=self.request.user,
+            )
+            if membership.campus_id:
+                queryset = queryset.filter(
+                    class_enrollments__school_class__campus_id=membership.campus_id
+                )
+            queryset = queryset.distinct()
+        return queryset
 
     def destroy(self, request, *args, **kwargs):
         raise MethodNotAllowed(
@@ -487,14 +503,76 @@ class AdmissionApplicationViewSet(SchoolScopedViewSet):
         return Response({"detail": "Student record and primary guardian link created.", "student_id": str(student.pk), "admission_number": student.admission_number}, status=status.HTTP_201_CREATED)
 
 
+def teacher_assigned_students(request, school_id):
+    """Students with an active enrolment in a class assigned to this teacher."""
+    membership = SchoolMembership.objects.filter(
+        user=request.user, school_id=school_id,
+        is_active=True, school__is_active=True,
+    ).only("campus_id").first()
+    queryset = Student.objects.filter(
+        school_id=school_id,
+        status=Student.Status.ACTIVE,
+        class_enrollments__is_active=True,
+        class_enrollments__school_class__class_subjects__teacher=request.user,
+    )
+    if membership and membership.campus_id:
+        queryset = queryset.filter(
+            class_enrollments__school_class__campus_id=membership.campus_id
+        )
+    return queryset.distinct()
+
+
 class GuardianViewSet(SchoolScopedViewSet):
     queryset = Guardian.objects.all()
     serializer_class = GuardianSerializer
+    write_roles = SchoolScopedViewSet.write_roles | {SchoolMembership.Role.TEACHER}
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        school_id = self.request.headers.get("X-School-ID")
+        membership = SchoolMembership.objects.filter(
+            user=self.request.user, school_id=school_id,
+            is_active=True, school__is_active=True,
+        ).only("role").first()
+        if membership and membership.role == SchoolMembership.Role.TEACHER:
+            queryset = queryset.filter(
+                student_links__student__in=teacher_assigned_students(self.request, school_id)
+            ).distinct()
+        return queryset
 
 
 class StudentGuardianViewSet(SchoolScopedViewSet):
     queryset = StudentGuardian.objects.select_related("student", "guardian").all()
     serializer_class = StudentGuardianSerializer
+    write_roles = SchoolScopedViewSet.write_roles | {SchoolMembership.Role.TEACHER}
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        school_id = self.request.headers.get("X-School-ID")
+        membership = SchoolMembership.objects.filter(
+            user=self.request.user, school_id=school_id,
+            is_active=True, school__is_active=True,
+        ).only("role").first()
+        if membership and membership.role == SchoolMembership.Role.TEACHER:
+            queryset = queryset.filter(
+                student__in=teacher_assigned_students(self.request, school_id)
+            )
+        return queryset
+
+    def perform_create(self, serializer):
+        membership = SchoolMembership.objects.get(
+            user=self.request.user,
+            school_id=self.request.headers.get("X-School-ID"),
+            is_active=True,
+            school__is_active=True,
+        )
+        student = serializer.validated_data["student"]
+        if membership.role == SchoolMembership.Role.TEACHER and not teacher_assigned_students(
+            self.request, membership.school_id
+        ).filter(pk=student.pk).exists():
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("You can only link guardians to students in your assigned teaching classes.")
+        super().perform_create(serializer)
 
 
 class GuardianAccountLinkAPIView(APIView):
