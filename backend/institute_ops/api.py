@@ -343,6 +343,33 @@ class TransportInspectionViewSet(DomainViewSet):
         return Response(self.get_serializer(inspections, many=True).data)
 
 
+class TransportRouteViewSet(DomainViewSet):
+    queryset = domain.TransportRoute.objects.select_related("vehicle", "driver").all()
+    serializer_class = serializer_for(domain.TransportRoute)
+
+    def validate_route_driver(self, driver, school):
+        if driver is None:
+            return
+        profile = domain.TransportDriver.objects.filter(
+            school=school, staff=driver, status="active"
+        ).first()
+        if profile is None:
+            raise ValidationError({"driver": "Register this employee as an active transport driver before assigning the route."})
+        if profile.licence_expires_on and profile.licence_expires_on < timezone.localdate():
+            raise ValidationError({"driver": "This driver's licence has expired and cannot be assigned to a route."})
+
+    def perform_create(self, serializer):
+        self.validate_route_driver(serializer.validated_data.get("driver"), self.get_school())
+        super().perform_create(serializer)
+
+    def perform_update(self, serializer):
+        route = self.get_object()
+        self.validate_route_driver(
+            serializer.validated_data.get("driver", route.driver), route.school
+        )
+        super().perform_update(serializer)
+
+
 class FacilityInspectionViewSet(DomainViewSet):
     queryset = domain.FacilityInspection.objects.select_related("space", "inspector").all()
     serializer_class = serializer_for(domain.FacilityInspection)
@@ -951,7 +978,7 @@ def register_domain_routes(router):
         ("library-reservations", domain.LibraryReservation, "library-reservation", LibraryReservationViewSet),
         ("transport-vehicles", domain.TransportVehicle, "transport-vehicle", None),
         ("transport-drivers", domain.TransportDriver, "transport-driver", None),
-        ("transport-routes", domain.TransportRoute, "transport-route", None),
+        ("transport-routes", domain.TransportRoute, "transport-route", TransportRouteViewSet),
         ("transport-stops", domain.TransportStop, "transport-stop", None),
         ("transport-allocations", domain.TransportAllocation, "transport-allocation", TransportAllocationViewSet),
         ("transport-inspections", domain.TransportInspection, "transport-inspection", TransportInspectionViewSet),
