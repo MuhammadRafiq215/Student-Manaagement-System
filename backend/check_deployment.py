@@ -20,8 +20,9 @@ if os.environ.get("DJANGO_DEBUG", "false").strip().lower() in {"1", "true", "yes
     errors.append("DJANGO_DEBUG must be false in a hosted environment.")
 
 secret = required("DJANGO_SECRET_KEY")
-if secret and len(secret) < 50:
-    errors.append("DJANGO_SECRET_KEY must contain at least 50 characters.")
+# Render generateValue produces a base64-encoded 256-bit secret (44 characters).
+if secret and len(secret) < 44:
+    errors.append("DJANGO_SECRET_KEY must contain at least 44 characters.")
 
 runtime_db = required("DATABASE_URL")
 migration_db = required("DATABASE_URL_UNPOOLED")
