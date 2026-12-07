@@ -151,7 +151,61 @@ class StreamlitSidebarIntegrationTests(unittest.TestCase):
         self.assertEqual(len(app.exception), 0, "\n".join(str(item) for item in app.exception))
 
 
+class LibraryWorkflowUiTests(unittest.TestCase):
+    def test_reservation_collection_and_cancellation_call_typed_api_actions(self):
+        from northstar_operations_ui import transition_workspace_record
+
+        calls = []
+
+        def fake_api_request(method, url, **kwargs):
+            calls.append((method, url, kwargs))
+            return {"ok": True}
+
+        record = {"id": "reservation-123", "record_type": "reservation"}
+        transition_workspace_record("library", record, "issue", fake_api_request)
+        transition_workspace_record("library", record, "cancel", fake_api_request)
+        transition_workspace_record("library", record, "expire", fake_api_request)
+
+        self.assertEqual(
+            calls,
+            [
+                ("POST", "/api/institute-operations/library-reservations/reservation-123/issue/", {"json": {}}),
+                ("POST", "/api/institute-operations/library-reservations/reservation-123/cancel/", {"json": {}}),
+                ("POST", "/api/institute-operations/library-reservations/reservation-123/expire/", {"json": {}}),
+            ],
+        )
+
+
 class SidebarConfigurationTests(unittest.TestCase):
+    def test_role_photography_uses_a_two_column_grid(self):
+        source = APP_FILE.read_text(encoding="utf-8")
+        self.assertIn(
+            ".ns-role-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))",
+            source,
+        )
+
+    def test_sign_out_is_visible_above_the_long_menu_and_returns_to_sign_in(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_file(str(APP_FILE), default_timeout=30).run()
+        app.session_state["api_token"] = "test-session-token"
+        app.session_state["api_user"] = "operator@example.test"
+        school = {"id": "school-1", "name": "Example School", "role": "owner"}
+        app.session_state["active_school"] = school
+        app.session_state["api_schools"] = [school]
+        app.session_state["active_page"] = "Library"
+        app.run()
+
+        keys = [button.key for button in app.sidebar.button]
+        self.assertIn("northstar_signout", keys)
+        self.assertIn("northstar_nav_overview", keys)
+        self.assertLess(keys.index("northstar_signout"), keys.index("northstar_nav_overview"))
+
+        next(button for button in app.sidebar.button if button.key == "northstar_signout").click().run()
+        self.assertEqual(app.session_state["api_token"], "")
+        self.assertEqual(app.session_state["active_page"], "Sign in")
+        self.assertEqual(len(app.exception), 0, "\\n".join(str(item) for item in app.exception))
+
     def test_native_sidebar_is_locked_open_on_desktop_and_controls_are_not_hidden(self):
         app_source = APP_FILE.read_text(encoding="utf-8")
         config_source = (ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8")

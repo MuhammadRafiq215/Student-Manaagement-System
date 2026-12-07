@@ -51,8 +51,10 @@ class LibraryCopy(DomainEntity):
     barcode = models.CharField(max_length=80)
     shelf_location = models.CharField(max_length=100, blank=True)
     condition = models.CharField(max_length=12, choices=Condition.choices, default=Condition.GOOD)
+    last_verified_on = models.DateField(null=True, blank=True)
+    verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     status = models.CharField(max_length=16, choices=[
-        ("available", "Available"), ("on_loan", "On loan"),
+        ("available", "Available"), ("reserved", "Reserved"), ("on_loan", "On loan"),
         ("repair", "Under repair"), ("lost", "Lost"), ("withdrawn", "Withdrawn"),
     ], default="available")
 
@@ -71,6 +73,8 @@ class LibraryLoan(DomainEntity):
     issued_on = models.DateField(default=timezone.localdate)
     due_on = models.DateField()
     returned_on = models.DateField(null=True, blank=True)
+    renewal_count = models.PositiveSmallIntegerField(default=0)
+    renewed_at = models.DateTimeField(null=True, blank=True)
     issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     returned_to = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
 
@@ -83,8 +87,9 @@ class LibraryLoan(DomainEntity):
 
 
 class LibraryReservation(DomainEntity):
-    status = models.CharField(max_length=12, choices=[("pending", "Pending"), ("fulfilled", "Fulfilled"), ("cancelled", "Cancelled"), ("expired", "Expired")], default="pending")
+    status = models.CharField(max_length=12, choices=[("pending", "Pending"), ("ready", "Ready for collection"), ("fulfilled", "Fulfilled"), ("cancelled", "Cancelled"), ("expired", "Expired")], default="pending")
     book = models.ForeignKey(LibraryBook, on_delete=models.PROTECT, related_name="reservations")
+    copy = models.ForeignKey(LibraryCopy, null=True, blank=True, on_delete=models.PROTECT, related_name="reservations")
     student = models.ForeignKey("core.Student", on_delete=models.PROTECT, related_name="library_reservations")
     requested_on = models.DateField(default=timezone.localdate)
     expires_on = models.DateField(null=True, blank=True)
@@ -92,7 +97,11 @@ class LibraryReservation(DomainEntity):
     class Meta:
         ordering = ["requested_on"]
         constraints = [
-            models.UniqueConstraint(fields=["book", "student"], condition=Q(status="pending"), name="ops_library_one_pending_reservation"),
+            models.UniqueConstraint(
+                fields=["book", "student"],
+                condition=Q(status__in=["pending", "ready"]),
+                name="ops_library_one_active_reservation",
+            ),
         ]
 
 
@@ -107,6 +116,16 @@ class TransportVehicle(DomainEntity):
     class Meta:
         ordering = ["registration"]
         constraints = [models.UniqueConstraint(fields=["school", "registration"], name="ops_transport_vehicle_reg_uniq")]
+
+
+class TransportDriver(DomainEntity):
+    staff = models.ForeignKey("core.StaffProfile", on_delete=models.PROTECT, related_name="transport_driver_profiles")
+    licence_reference = models.CharField(max_length=80)
+    licence_expires_on = models.DateField(null=True, blank=True)
+    contact_phone = models.CharField(max_length=40, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["school", "staff"], name="ops_transport_driver_staff_uniq")]
 
 
 class TransportRoute(DomainEntity):
@@ -234,10 +253,21 @@ class Payslip(DomainEntity):
         ]
 
 
+class FacilityBuilding(DomainEntity):
+    code = models.CharField(max_length=40)
+    name = models.CharField(max_length=140)
+    address = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["school", "code"], name="ops_facility_building_code_uniq")]
+
+
 class FacilitySpace(DomainEntity):
     code = models.CharField(max_length=40)
     name = models.CharField(max_length=140)
     building = models.CharField(max_length=120, blank=True)
+    building_record = models.ForeignKey(FacilityBuilding, null=True, blank=True, on_delete=models.PROTECT, related_name="spaces")
     space_type = models.CharField(max_length=40, default="classroom")
     capacity = models.PositiveSmallIntegerField(null=True, blank=True)
 
@@ -266,6 +296,20 @@ class MaintenanceWorkOrder(DomainEntity):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class FacilityAsset(DomainEntity):
+    asset_tag = models.CharField(max_length=60)
+    name = models.CharField(max_length=180)
+    space = models.ForeignKey(FacilitySpace, null=True, blank=True, on_delete=models.PROTECT, related_name="assets")
+    serial_number = models.CharField(max_length=100, blank=True)
+    condition = models.CharField(max_length=16, choices=[("good", "Good"), ("fair", "Fair"), ("needs_repair", "Needs repair"), ("retired", "Retired")], default="good")
+    purchased_on = models.DateField(null=True, blank=True)
+    notes = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [models.UniqueConstraint(fields=["school", "asset_tag"], name="ops_facility_asset_tag_uniq")]
 
 
 class FacilityInspection(DomainEntity):
@@ -326,6 +370,8 @@ class PurchaseRequest(DomainEntity):
     title = models.CharField(max_length=180)
     justification = models.TextField()
     needed_by = models.DateField(null=True, blank=True)
+    submitted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    submitted_at = models.DateTimeField(null=True, blank=True)
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     reviewed_at = models.DateTimeField(null=True, blank=True)
     decision_note = models.CharField(max_length=500, blank=True)
@@ -386,6 +432,7 @@ class GoodsReceiptLine(DomainEntity):
 
 class VisitorProfile(DomainEntity):
     full_name = models.CharField(max_length=180)
+    anonymised_at = models.DateTimeField(null=True, blank=True)
     phone = models.CharField(max_length=40, blank=True)
     email = models.EmailField(blank=True)
     organisation = models.CharField(max_length=160, blank=True)
@@ -403,6 +450,7 @@ class VisitorVisit(DomainEntity):
     checked_in_at = models.DateTimeField(null=True, blank=True)
     checked_out_at = models.DateTimeField(null=True, blank=True)
     badge_reference = models.CharField(max_length=60, blank=True)
+    retention_until = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ["-created_at"]

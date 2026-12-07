@@ -18,6 +18,12 @@ from northstar_navigation import (
     normalize_active_page,
     role_workspace_pages,
 )
+from northstar_operations_ui import (
+    create_workspace_record,
+    load_workspace_history,
+    load_workspace_records,
+    transition_workspace_record,
+)
 
 st.set_page_config(
     page_title="Northstar | School OS",
@@ -770,7 +776,7 @@ html{scroll-behavior:smooth}
 .ns-image-strip figure{transform:translateZ(0);box-shadow:0 8px 22px rgba(29,43,81,.08);transition:transform .3s ease,box-shadow .3s ease}
 .ns-image-strip figure:hover{transform:translateY(-5px);box-shadow:0 16px 30px rgba(29,43,81,.15)}
 .ns-image-strip figure:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(14,24,48,.2));pointer-events:none}
-.ns-role-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.85rem;margin:.95rem 0 1.2rem}
+.ns-role-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem;margin:.95rem 0 1.2rem}
 .ns-role-card{position:relative;min-height:190px;overflow:hidden;border:1px solid #e2e8f3;border-radius:18px;background:#25365c;box-shadow:0 8px 22px rgba(34,49,91,.08);isolation:isolate;animation:ns-card-arrive .62s both;transition:transform .28s ease,box-shadow .28s ease}
 .ns-role-card:nth-child(2){animation-delay:.08s}.ns-role-card:nth-child(3){animation-delay:.16s}.ns-role-card:nth-child(4){animation-delay:.24s}
 .ns-role-card img{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;transition:transform .75s cubic-bezier(.2,.7,.2,1),filter .45s ease}
@@ -1042,6 +1048,17 @@ header[data-testid="stHeader"]{
   [data-testid="stSidebar"] *,[data-testid="stSidebar"] *::before,
   [data-testid="stSidebar"] *::after{transition:none!important;}
 }
+.ns-role-gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1rem 0 1.3rem}
+.ns-role-card{min-height:205px}
+@media(max-width:560px){.ns-role-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.ns-role-card{min-height:155px}.ns-role-copy{left:.7rem;right:.7rem;bottom:.65rem}.ns-role-copy b{font-size:.8rem}.ns-role-copy span{font-size:.65rem}}
+/* Keep the interactive rail above the app header; visual layers must never cover controls. */
+[data-testid="stSidebar"]{z-index:1005!important;pointer-events:auto!important}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"],
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"],
+[data-testid="stSidebar"] .stButton,
+[data-testid="stSidebar"] .stButton>button{pointer-events:auto!important}
+[data-testid="stSidebar"] .stButton>button::before,
+[data-testid="stSidebar"] .stButton>button::after{pointer-events:none!important}
 </style>
 """, unsafe_allow_html=True)
 
@@ -3880,13 +3897,13 @@ def operational_workspace(name, module, definitions):
     heading("SCHOOL OPERATIONS • " + name.upper(), title, subtitle)
     live = bool(st.session_state.api_token and st.session_state.active_school)
     role = (st.session_state.active_school or {}).get("role", "visitor")
-    if live and role not in {"owner", "admin"}:
+    if live and role not in {"owner", "admin", "principal"}:
         st.warning("This operational register is restricted to school owners and administrators. Ask your school administrator if you need access.")
         return
     if live:
         try:
-            records = api_records(f"/api/operations/?module={module}")
-        except requests.RequestException as exc:
+            records = load_workspace_records(module, api_request)
+        except (requests.RequestException, RuntimeError) as exc:
             st.error(f"Could not load this school's {name.lower()} records: {exc}")
             return
     else:
@@ -3894,7 +3911,9 @@ def operational_workspace(name, module, definitions):
         st.info("Explore the workflow with temporary sample entries. Sign in as a school administrator to save official records.")
 
     active = [row for row in records if row.get("status") != "archived"]
-    by_type = {kind: [row for row in active if row.get("record_type") == kind] for kind, _, _ in definitions}
+    known_kinds = {kind for kind, _, _ in definitions}
+    known_kinds.update(row.get("record_type") for row in active)
+    by_type = {kind: [row for row in active if row.get("record_type") == kind] for kind in known_kinds}
     def fields_of(row):
         return (row.get("payload") or {}).get("source_fields") or {}
     def count_status(rows, statuses):
@@ -3908,7 +3927,7 @@ def operational_workspace(name, module, definitions):
     if module == "library":
         books = by_type.get("book", [])
         loans = by_type.get("loan", [])
-        issued = [row for row in loans if row.get("status") == "on_loan"]
+        issued = [row for row in loans if row.get("status") in {"on_loan", "overdue"}]
         overdue = [row for row in issued if fields_of(row).get("due_on") and str(fields_of(row).get("due_on")) < date.today().isoformat()]
         stats = [("Catalogue titles", len(books), "Registered book records", "📚"), ("Copies on loan", len(issued), "Active circulation", "↗"), ("Overdue loans", len(overdue), "Past recorded due date", "⏰"), ("Reservations", len(by_type.get("reservation", [])), "Requests on file", "🔖")]
     elif module == "transport":
@@ -3933,7 +3952,9 @@ def operational_workspace(name, module, definitions):
             except (TypeError, ValueError):
                 qty = 0
             kind = str(source.get("movement_type", "")).lower()
-            balances[code] = balances.get(code, 0) + (qty if kind == "received" else -qty if kind == "issued" else 0)
+            direction = str(source.get("adjustment_direction", "increase")).lower()
+            delta = qty if kind == "received" or (kind == "adjustment" and direction == "increase") else -qty if kind == "issued" or (kind == "adjustment" and direction == "decrease") else 0
+            balances[code] = balances.get(code, 0) + delta
         stats = [("Stock items", len(by_type.get("item", [])), "Registered catalogue", "📦"), ("Movement entries", len(movements), "Receipts and issues", "↕️"), ("Units on hand", f"{sum(max(0, v) for v in balances.values()):,.0f}", "Calculated from movement ledger", "📊"), ("Below reorder level", sum(1 for item in by_type.get("item", []) if balances.get(fields_of(item).get("code"), 0) <= safe_number(fields_of(item).get("reorder_level"))), "Review purchasing needs", "⚠️")]
     elif module == "procurement":
         requests_pending = [row for row in by_type.get("request", []) if row.get("status") == "pending_approval"]
@@ -3952,6 +3973,21 @@ def operational_workspace(name, module, definitions):
     attention = []
     if module == "library":
         attention = [f'{row.get("reference")} · {row.get("title")} is past its due date' for row in overdue]
+    elif module == "transport":
+        for row in by_type.get("inspection", []):
+            due_on = str(fields_of(row).get("next_due") or "")
+            if due_on and due_on <= (date.today() + timedelta(days=30)).isoformat():
+                attention.append(f'{row.get("title")} · vehicle inspection due {due_on}')
+            if str(fields_of(row).get("outcome", "")).lower() in {"repair", "fail"}:
+                attention.append(f'{row.get("title")} · inspection requires follow-up')
+    elif module == "facilities":
+        for row in by_type.get("inspection", []):
+            due_on = str(fields_of(row).get("scheduled_on") or "")
+            if due_on and due_on <= (date.today() + timedelta(days=30)).isoformat() and fields_of(row).get("outcome") == "pending":
+                attention.append(f'{row.get("title")} · facility inspection scheduled {due_on}')
+        for row in by_type.get("maintenance", []):
+            if row.get("status") in {"open", "blocked"} and fields_of(row).get("priority") in {"high", "urgent"}:
+                attention.append(f'{row.get("reference")} · {fields_of(row).get("priority")} priority work order')
     elif module == "hr":
         attention = [f'{row.get("reference")} · {row.get("title")} needs a leave decision' for row in by_type.get("leave", []) if row.get("status") in {"pending_approval", "active"}]
     elif module == "procurement":
@@ -3975,12 +4011,18 @@ def operational_workspace(name, module, definitions):
             with st.form(f"operation_{module}_{kind}_form", clear_on_submit=True):
                 values = {}
                 field_cols = st.columns(2) if len(fields) > 3 else [st.container()]
-                for index, (field_key, field_label, placeholder) in enumerate(fields):
+                for index, field in enumerate(fields):
+                    field_key, field_label, placeholder = field[:3]
+                    optional = len(field) > 3 and bool(field[3])
                     with field_cols[index % len(field_cols)]:
-                        values[field_key] = st.text_input(field_label, placeholder=placeholder)
+                        label_text = field_label + (" · optional" if optional else "")
+                        values[field_key] = st.text_input(label_text, placeholder=placeholder)
                 submitted = st.form_submit_button(f"Save {label.lower()}", type="primary", use_container_width=True)
             if submitted:
-                required = [field_label for field_key, field_label, placeholder in fields if not values[field_key].strip()]
+                required = [
+                    field[1] for field in fields
+                    if not (len(field) > 3 and bool(field[3])) and not values[field[0]].strip()
+                ]
                 if required:
                     st.warning("Please complete: " + ", ".join(required))
                 else:
@@ -3992,15 +4034,15 @@ def operational_workspace(name, module, definitions):
                         ("hr", "leave"): "pending_approval",
                         ("hr", "payroll"): "draft",
                         ("procurement", "request"): "pending_approval",
-                        ("procurement", "purchase_order"): "pending_approval",
-                        ("facilities", "maintenance"): "in_progress",
-                        ("visitors", "visit"): "checked_in",
+                        ("procurement", "purchase_order"): "draft",
+                        ("facilities", "maintenance"): "open",
+                        ("visitors", "visit"): "scheduled",
                     }.get((module, kind), "active")
                     body = {"module": module, "record_type": kind, "reference": reference.strip(), "title": record_title.strip(), "status": initial_status, "payload": payload}
                     try:
                         if live:
-                            api_request("POST", "/api/operations/", json=body)
-                            st.success(f"{label} saved to the school's records.")
+                            create_workspace_record(module, kind, values, api_request)
+                            st.success(f"{label} saved to the school's dedicated workflow records.")
                         else:
                             records.append({"id": uuid4().hex, **body})
                             st.success(f"{label} added to this temporary demonstration session.")
@@ -4021,28 +4063,117 @@ def operational_workspace(name, module, definitions):
             rows.append({"Reference": row.get("reference", ""), "Record": row.get("title", ""), "Type": row.get("record_type", "").replace("_", " ").title(), "Status": row.get("status", "").replace("_", " ").title(), "Details": " · ".join(str(value) for value in source.values() if value)})
         st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
         if live:
-            with st.expander("Review and update a workflow status"):
-                options = {f'{row.get("reference")} · {row.get("title")}': row for row in visible}
+            with st.expander("Workflow actions & approvals"):
+                options = {f'{row.get("reference")} · {row.get("title")} · {row.get("record_type")}': row for row in visible}
                 if options:
-                    selected_label = st.selectbox("Select record", list(options), key=f"{module}_status_record")
+                    selected_label = st.selectbox("Select a record", list(options), key=f"{module}_status_record")
                     selected_row = options[selected_label]
-                    allowed_statuses = {
-                        "library": ["on_loan", "returned", "overdue", "archived"],
-                        "transport": ["active", "scheduled", "completed", "archived"],
-                        "facilities": ["in_progress", "completed", "active", "archived"],
-                        "hr": ["pending_approval", "approved", "rejected", "on_leave", "draft", "archived"],
-                        "inventory": ["active", "received", "issued", "archived"],
-                        "procurement": ["draft", "pending_approval", "approved", "rejected", "completed", "archived"],
-                        "visitors": ["checked_in", "checked_out", "archived"],
-                    }.get(module, ["active", "completed", "archived"])
-                    new_status = st.selectbox("New status", allowed_statuses, key=f"{module}_status_value")
-                    if st.button("Save status update", key=f"{module}_update_status", type="primary"):
+                    kind = selected_row.get("record_type")
+                    state = selected_row.get("status")
+                    actions = []
+                    if module == "library":
+                        if kind == "loan" and state in {"on_loan", "overdue"}:
+                            renewals = int(fields_of(selected_row).get("renewal_count") or 0)
+                            actions = [("Return copy", "return", "")]
+                            if renewals < 2:
+                                actions.insert(0, ("Renew for 14 days", "renew", ""))
+                        elif kind == "reservation" and state == "pending":
+                            actions = [
+                                ("Allocate the next available copy", "fulfil", ""),
+                                ("Cancel reservation", "cancel", ""),
+                            ]
+                            expiry = fields_of(selected_row).get("expires_on")
+                            if expiry and str(expiry) < date.today().isoformat():
+                                actions.append(("Expire reservation", "expire", ""))
+                        elif kind == "reservation" and state == "ready":
+                            actions = [
+                                ("Issue allocated copy to student", "issue", ""),
+                                ("Cancel reservation and release copy", "cancel", ""),
+                            ]
+                            expiry = fields_of(selected_row).get("expires_on")
+                            if expiry and str(expiry) < date.today().isoformat():
+                                actions.append(("Expire reservation and reassign copy", "expire", ""))
+                        elif kind == "copy" and state == "available":
+                            actions = [
+                                ("Verify physical copy", "verify", ""),
+                                ("Send copy to repair", "send_to_repair", ""),
+                                ("Mark copy lost", "mark_lost", ""),
+                            ]
+                        elif kind == "copy" and state == "repair":
+                            actions = [
+                                ("Verify physical copy", "verify", ""),
+                                ("Restore copy to available", "restore_available", ""),
+                                ("Mark copy lost", "mark_lost", ""),
+                            ]
+                    elif module == "transport" and kind == "allocation":
+                        if state == "active":
+                            actions = [("Suspend allocation", "suspended", ""), ("End allocation", "ended", "")]
+                        elif state == "suspended":
+                            actions = [("Reactivate allocation", "active", ""), ("End allocation", "ended", "")]
+                    elif module == "facilities" and kind == "maintenance":
+                        if state == "open":
+                            actions = [("Start work", "in_progress", ""), ("Cancel work order", "cancelled", "")]
+                        elif state in {"in_progress", "blocked"}:
+                            actions = [("Mark completed", "completed", ""), ("Mark blocked", "blocked", "")]
+                    elif module == "facilities" and kind == "inspection" and state == "pending":
+                        actions = [("Mark inspection passed", "complete", "passed"), ("Record follow-up required", "complete", "action_required")]
+                    elif module == "hr":
+                        if kind == "leave" and state == "pending_approval":
+                            actions = [("Approve leave", "review", "approved"), ("Reject leave", "review", "rejected")]
+                        elif kind == "payroll":
+                            if state == "draft":
+                                actions = [("Submit payroll for review", "submit", "")]
+                            elif state == "submitted":
+                                actions = [("Approve payroll", "approve", "")]
+                            elif state == "approved":
+                                actions = [("Mark payroll paid", "mark_paid", "")]
+                        elif kind == "attendance" and fields_of(selected_row).get("check_in") and not fields_of(selected_row).get("check_out"):
+                            actions = [("Clock out", "clock_out", "")]
+                    elif module == "procurement":
+                        if kind == "request" and state == "draft":
+                            actions = [("Submit request", "submit", "")]
+                        elif kind == "request" and state == "pending_approval":
+                            actions = [("Approve request", "review", "approved"), ("Reject request", "review", "rejected")]
+                        elif kind == "purchase_order" and state == "draft":
+                            actions = [("Issue purchase order", "issue", "")]
+                    elif module == "visitors":
+                        if kind == "visit" and state == "scheduled":
+                            actions = [("Check visitor in", "check_in", "")]
+                        elif kind == "visit" and state == "checked_in":
+                            actions = [("Check visitor out", "check_out", "")]
+                        elif kind == "visitor" and not fields_of(selected_row).get("anonymised"):
+                            actions = [("Anonymise after retention", "anonymise", "")]
+                    if actions:
+                        action_labels = [item[0] for item in actions]
+                        selected_action = st.selectbox("Available action", action_labels, key=f"{module}_action_value")
+                        action_tuple = next(item for item in actions if item[0] == selected_action)
+                        if st.button("Confirm workflow action", key=f"{module}_update_status", type="primary"):
+                            try:
+                                transition_workspace_record(
+                                    module, selected_row, action_tuple[1], api_request,
+                                    decision=action_tuple[2],
+                                )
+                                st.success(f"{selected_action} completed.")
+                                st.rerun()
+                            except (requests.RequestException, RuntimeError) as exc:
+                                st.error(f"Workflow action failed: {exc}")
+                    else:
+                        st.info("No lifecycle action is available for this record in its current state.")
+                    with st.expander("Audit history for this record"):
                         try:
-                            api_request("PATCH", f"/api/operations/{selected_row['id']}/", json={"status": new_status})
-                            st.success("Workflow status updated.")
-                            st.rerun()
-                        except requests.RequestException as exc:
-                            st.error(f"Status update failed: {exc}")
+                            history = load_workspace_history(module, selected_row, api_request)
+                            if history:
+                                history_rows = [{
+                                    "When": item.get("created_at", ""),
+                                    "Action": str(item.get("action", "")).replace("_", " ").title(),
+                                    "By": item.get("actor", "System"),
+                                    "Details": str(item.get("details", {})),
+                                } for item in history]
+                                st.dataframe(pd.DataFrame(history_rows), use_container_width=True, hide_index=True)
+                            else:
+                                st.caption("No audit events have been recorded for this item yet.")
+                        except (requests.RequestException, RuntimeError) as exc:
+                            st.warning(f"Audit history is temporarily unavailable: {exc}")
     else:
         st.info("No records match this search. Add a record above or adjust the filters.")
     if visible:
@@ -4069,46 +4200,229 @@ def operational_workspace(name, module, definitions):
 def generic_module(name):
     definitions = {
         "Library": ("library", [
-            ("book", "Books", [("accession","Accession number","LIB-0001"),("title","Book title","Title"),("author","Author","Author"),("isbn","ISBN","ISBN"),("category","Category","Fiction / Science"),("copies","Number of copies","e.g. 5")]),
-            ("loan", "Book loans", [("reference","Loan reference","LOAN-001"),("book_reference","Book accession number","LIB-0001"),("borrower_id","Student / staff ID","STU-001"),("issued_on","Issue date","YYYY-MM-DD"),("due_on","Due date","YYYY-MM-DD")]),
-            ("reservation", "Reservations", [("reference","Reservation reference","RES-001"),("book_reference","Book accession number","LIB-0001"),("borrower_id","Student ID","STU-001"),("reserved_on","Reservation date","YYYY-MM-DD")]),
+            ("book", "Books", [
+                ("accession", "Accession number", "LIB-0001"),
+                ("title", "Book title", "Title"),
+                ("author", "Author", "Author", True),
+                ("isbn", "ISBN", "ISBN", True),
+                ("category", "Category", "Fiction / Science", True),
+                ("copies", "Number of physical copies", "Defaults to 1", True),
+            ]),
+            ("loan", "Book loans", [
+                ("reference", "Loan reference", "LOAN-001", True),
+                ("book_reference", "Book accession number", "LIB-0001"),
+                ("borrower_id", "Student admission number or borrower name", "STU-001"),
+                ("issued_on", "Issue date", "YYYY-MM-DD", True),
+                ("due_on", "Due date", "YYYY-MM-DD"),
+            ]),
+            ("reservation", "Reservations", [
+                ("reference", "Reservation reference", "RES-001", True),
+                ("book_reference", "Book accession number", "LIB-0001"),
+                ("borrower_id", "Student admission number", "STU-001"),
+                ("reserved_on", "Reservation date", "YYYY-MM-DD", True),
+                ("expires_on", "Expiry date (optional)", "YYYY-MM-DD", True),
+            ]),
         ]),
         "Transport": ("transport", [
-            ("vehicle", "Vehicles", [("registration","Registration number","ABC-123"),("name","Vehicle name","School bus 01"),("vehicle_type","Vehicle type","Bus / Van"),("capacity","Seat capacity","e.g. 30"),("inspection_due","Inspection due","YYYY-MM-DD")]),
-            ("driver", "Drivers", [("staff_code","Employee reference","EMP-001"),("full_name","Driver name","Full name"),("licence_reference","Licence reference","Reference only"),("phone","Contact number","School contact")]),
-            ("route", "Routes", [("route_code","Route code","R-001"),("name","Route name","North route"),("stops","Stops (in order)","Stop A, Stop B, Stop C"),("departure","Departure time","07:15"),("capacity","Seat capacity","e.g. 30")]),
-            ("allocation", "Student allocations", [("reference","Allocation reference","AL-001"),("student_id","Student admission number","STU-001"),("route_code","Route code","R-001"),("pickup_stop","Pickup stop","Stop A")]),
+            ("vehicle", "Vehicles", [
+                ("registration", "Registration number", "ABC-123"),
+                ("name", "Vehicle make / model", "School bus 01", True),
+                ("vehicle_type", "Vehicle type", "bus / van"),
+                ("capacity", "Seat capacity", "e.g. 30"),
+                ("inspection_due", "Inspection due date", "YYYY-MM-DD", True),
+            ]),
+            ("driver", "Drivers", [
+                ("staff_code", "Existing employee number", "EMP-001"),
+                ("licence_reference", "Licence reference", "Reference only"),
+                ("licence_expires_on", "Licence expiry date", "YYYY-MM-DD", True),
+                ("phone", "Contact number", "School contact", True),
+            ]),
+            ("route", "Routes & stops", [
+                ("route_code", "Route code", "R-001"),
+                ("name", "Route name", "North route"),
+                ("stops", "Stops in travel order", "Stop A, Stop B, Stop C"),
+                ("departure", "Departure time", "07:15", True),
+                ("capacity", "Route seat limit", "Optional override", True),
+                ("vehicle_registration", "Assigned vehicle registration", "ABC-123"),
+                ("driver_employee_number", "Assigned driver employee number", "EMP-001"),
+            ]),
+            ("allocation", "Student allocations", [
+                ("reference", "Allocation reference", "AL-001", True),
+                ("student_id", "Student admission number", "STU-001"),
+                ("route_code", "Route code", "R-001"),
+                ("pickup_stop", "Pickup stop name", "Stop A"),
+                ("starts_on", "Allocation start date", "YYYY-MM-DD", True),
+            ]),
+            ("inspection", "Vehicle inspections", [
+                ("registration", "Vehicle registration", "ABC-123"),
+                ("inspected_on", "Inspection date", "YYYY-MM-DD"),
+                ("next_due", "Next inspection due", "YYYY-MM-DD", True),
+                ("outcome", "Inspection outcome", "pass / repair / fail"),
+                ("inspector_employee_number", "Inspector employee number", "EMP-001", True),
+                ("notes", "Inspection notes", "Findings and follow-up", True),
+            ]),
         ]),
         "Facilities": ("facilities", [
-            ("building", "Buildings", [("code","Building code","BLK-A"),("name","Building name","Main building"),("address","Campus location","Campus address")]),
-            ("space", "Campus spaces", [("code","Room / space code","ROOM-101"),("name","Space name","Science laboratory"),("building","Building","Block A"),("space_type","Space type","Classroom / Lab / Hall"),("capacity","Capacity","e.g. 30")]),
-            ("asset", "Assets", [("code","Asset tag","AST-001"),("name","Asset name","Projector"),("location","Location","Room 101"),("condition","Condition","Good / Needs repair")]),
-            ("maintenance", "Maintenance requests", [("ticket","Work order number","FM-001"),("location","Location","Building / room"),("description","Issue description","What needs attention?"),("priority","Priority","Low / Medium / High / Urgent")]),
+            ("building", "Buildings", [
+                ("code", "Building code", "BLK-A"),
+                ("name", "Building name", "Main building"),
+                ("address", "Campus location", "Campus address", True),
+            ]),
+            ("space", "Campus spaces", [
+                ("code", "Room / space code", "ROOM-101"),
+                ("name", "Space name", "Science laboratory"),
+                ("building", "Building name", "Main building"),
+                ("space_type", "Space type", "classroom / lab / hall"),
+                ("capacity", "Capacity", "e.g. 30", True),
+            ]),
+            ("asset", "Facilities assets", [
+                ("code", "Asset tag", "AST-001"),
+                ("name", "Asset name", "Projector"),
+                ("location", "Space name", "Science laboratory"),
+                ("condition", "Condition", "good / fair / needs_repair / retired"),
+            ]),
+            ("maintenance", "Maintenance work orders", [
+                ("ticket", "Work order number", "FM-001", True),
+                ("location", "Space name", "Science laboratory"),
+                ("description", "Issue / work description", "What needs attention?"),
+                ("priority", "Priority", "low / normal / high / urgent"),
+                ("assigned_to_employee_number", "Assigned employee number", "EMP-001"),
+                ("due_on", "Target completion date", "YYYY-MM-DD", True),
+            ]),
+            ("inspection", "Facility inspections", [
+                ("location", "Space name", "Science laboratory"),
+                ("scheduled_on", "Scheduled inspection date", "YYYY-MM-DD"),
+                ("inspector_employee_number", "Inspector employee number", "EMP-001"),
+                ("notes", "Inspection notes", "Findings", True),
+            ]),
         ]),
         "HR & Payroll": ("hr", [
-            ("employee", "Staff records", [("employee_number","Employee number","EMP-001"),("full_name","Full name","Staff member"),("job_title","Job title","Teacher / Administrator"),("department","Department","Academics"),("email","Work email","name@school.edu")]),
-            ("attendance", "Staff attendance", [("reference","Attendance reference","ATT-001"),("employee_number","Employee number","EMP-001"),("attendance_date","Date","YYYY-MM-DD"),("check_in","Check-in time","07:45"),("check_out","Check-out time","15:00"),("attendance_status","Status","Present / Late / Absent")]),
-            ("leave", "Leave requests", [("reference","Request reference","LV-001"),("employee_number","Employee number","EMP-001"),("leave_type","Leave type","Annual / Sick / Personal"),("start_date","Start date","YYYY-MM-DD"),("end_date","End date","YYYY-MM-DD")]),
-            ("payroll", "Payroll cycles", [("reference","Payroll reference","PAY-2026-12"),("period","Payroll period","December 2026"),("approval_status","Approval status","Draft / Reviewed / Approved")]),
+            ("employee", "Staff records", [
+                ("employee_number", "Employee number", "EMP-001"),
+                ("full_name", "Full name", "Staff member"),
+                ("job_title", "Job title", "Teacher / Administrator"),
+                ("department", "Department name", "Academics", True),
+                ("email", "Work email", "name@school.edu", True),
+            ]),
+            ("attendance", "Staff attendance", [
+                ("reference", "Attendance reference", "ATT-001", True),
+                ("employee_number", "Employee number", "EMP-001"),
+                ("attendance_date", "Date", "YYYY-MM-DD"),
+                ("check_in", "Check-in time", "07:45", True),
+                ("check_out", "Check-out time", "15:00", True),
+                ("attendance_status", "Status", "present / late / absent / excused / remote"),
+            ]),
+            ("leave", "Leave requests", [
+                ("reference", "Request reference", "LV-001", True),
+                ("employee_number", "Employee number", "EMP-001"),
+                ("leave_type", "Leave type", "annual / sick / personal"),
+                ("start_date", "Start date", "YYYY-MM-DD"),
+                ("end_date", "End date", "YYYY-MM-DD"),
+                ("reason", "Reason", "Reason for leave", True),
+            ]),
+            ("payroll", "Payroll cycles", [
+                ("reference", "Payroll reference", "PAY-2026-12"),
+                ("period_starts_on", "Period start", "YYYY-MM-DD"),
+                ("period_ends_on", "Period end", "YYYY-MM-DD"),
+            ]),
+            ("payslip", "Payslips", [
+                ("reference", "Payslip reference", "PS-001", True),
+                ("payroll_reference", "Payroll reference", "PAY-2026-12"),
+                ("employee_number", "Employee number", "EMP-001"),
+                ("base_pay", "Base pay", "100000.00"),
+                ("allowances", "Allowances", "0.00", True),
+                ("deductions", "Deductions", "0.00", True),
+            ]),
         ]),
         "Inventory": ("inventory", [
-            ("item", "Stock items", [("code","Item code","INV-001"),("name","Item name","Exercise books"),("category","Category","Stationery / Lab / Sports"),("unit","Unit of measure","Each / Box / Pack"),("reorder_level","Reorder level","e.g. 20")]),
-            ("movement", "Stock movements", [("reference","Movement reference","MOV-001"),("item_code","Item code","INV-001"),("movement_type","Movement","Received / Issued / Adjustment"),("quantity","Quantity","e.g. 50"),("destination","Issued to / received from","Department or supplier")]),
+            ("item", "Stock items", [
+                ("code", "Item SKU", "INV-001"),
+                ("name", "Item name", "Exercise books"),
+                ("category", "Category", "Stationery / Lab / Sports", True),
+                ("unit", "Unit of measure", "each / box / pack", True),
+                ("reorder_level", "Reorder level", "e.g. 20", True),
+            ]),
+            ("movement", "Stock movements", [
+                ("reference", "Movement reference", "MOV-001", True),
+                ("item_code", "Item SKU", "INV-001"),
+                ("movement_type", "Movement", "received / issued / adjustment"),
+                ("quantity", "Quantity", "e.g. 50"),
+                ("adjustment_direction", "Adjustment direction", "increase / decrease", True),
+                ("destination", "Issued to / received from", "Department or supplier", True),
+            ]),
         ]),
         "Procurement": ("procurement", [
-            ("supplier", "Suppliers", [("code","Supplier code","SUP-001"),("name","Supplier name","Supplier organisation"),("contact","Contact person","Name"),("email","Business email","contact@example.com")]),
-            ("request", "Purchase requests", [("reference","Request reference","PR-001"),("title","Requested items","Lab equipment"),("department","Requesting department","Science"),("priority","Priority","Routine / Urgent"),("justification","Business justification","Why is it needed?")]),
-            ("purchase_order", "Purchase orders", [("reference","Purchase order number","PO-001"),("supplier_code","Supplier code","SUP-001"),("description","Order description","Items ordered"),("order_date","Order date","YYYY-MM-DD"),("approval_status","Approval status","Draft / Approved")]),
+            ("supplier", "Suppliers", [
+                ("code", "Supplier code", "SUP-001"),
+                ("name", "Supplier name", "Supplier organisation"),
+                ("contact", "Contact person", "Name", True),
+                ("email", "Business email", "contact@example.com", True),
+            ]),
+            ("request", "Purchase requests", [
+                ("reference", "Request reference", "PR-001", True),
+                ("requested_by", "Requesting employee number", "EMP-001"),
+                ("title", "Requested items", "Laboratory equipment"),
+                ("department", "Department name or code", "Science", True),
+                ("justification", "Business justification", "Why is it needed?"),
+                ("needed_by", "Needed by date", "YYYY-MM-DD", True),
+            ]),
+            ("purchase_order", "Purchase orders", [
+                ("reference", "Purchase order number", "PO-001"),
+                ("purchase_request_reference", "Approved purchase request reference", "PR-001"),
+                ("supplier_code", "Supplier code", "SUP-001"),
+                ("description", "Order line description", "Items ordered"),
+                ("order_date", "Order date", "YYYY-MM-DD", True),
+                ("item_code", "Inventory item SKU", "INV-001", True),
+                ("quantity", "Ordered quantity", "e.g. 10"),
+                ("unit_price", "Unit price", "e.g. 250.00"),
+            ]),
+            ("goods_receipt", "Goods receipts", [
+                ("reference", "Goods receipt reference", "GR-001"),
+                ("purchase_order_reference", "Issued purchase order reference", "PO-001"),
+                ("line_description", "Exact purchase-order line description", "Exercise books"),
+                ("item_code", "Inventory SKU (if linked)", "INV-001", True),
+                ("quantity_received", "Quantity received", "e.g. 25"),
+                ("received_on", "Date received", "YYYY-MM-DD", True),
+                ("delivery_note", "Delivery note reference", "Supplier delivery note", True),
+            ]),
         ]),
         "Visitor Management": ("visitors", [
-            ("visitor", "Visitor register", [("reference","Visitor reference","VIS-001"),("full_name","Visitor name","Full name"),("organisation","Organisation","Organisation"),("contact","Contact number","Reception contact")]),
-            ("visit", "Visit log", [("reference","Visit reference","VST-001"),("visitor_reference","Visitor reference","VIS-001"),("host","Staff host","Employee number"),("purpose","Visit purpose","Meeting / Delivery"),("visit_date","Visit date","YYYY-MM-DD"),("check_in","Check-in time","09:00"),("check_out","Check-out time","10:00")]),
+            ("visitor", "Visitor register", [
+                ("reference", "Visitor reference", "VIS-001", True),
+                ("full_name", "Visitor name", "Full name"),
+                ("organisation", "Organisation", "Organisation", True),
+                ("contact", "Contact number", "Reception contact", True),
+            ]),
+            ("visit", "Visit log", [
+                ("reference", "Visit reference", "VST-001", True),
+                ("visitor_reference", "Visitor reference", "VIS-001"),
+                ("host", "Staff host employee number", "EMP-001"),
+                ("purpose", "Visit purpose", "Meeting / Delivery"),
+                ("scheduled_for", "Scheduled visit time", "2026-12-08T09:00:00+05:00", True),
+                ("retention_until", "Record retention end date", "YYYY-MM-DD"),
+            ]),
         ]),
         "Settings": ("facilities", [
-            ("space", "School spaces", [("code","Space code","ROOM-101"),("name","Space name","Classroom"),("building","Building","Main block"),("space_type","Space type","Classroom / Lab")]),
+            ("building", "Buildings", [
+                ("code", "Building code", "BLK-A"),
+                ("name", "Building name", "Main building"),
+                ("address", "Campus location", "Campus address", True),
+            ]),
+            ("space", "School spaces", [
+                ("code", "Space code", "ROOM-101"),
+                ("name", "Space name", "Classroom"),
+                ("building", "Building", "Main block", True),
+                ("space_type", "Space type", "classroom / lab"),
+                ("capacity", "Capacity", "e.g. 30", True),
+            ]),
         ]),
     }
-    module, definitions = definitions.get(name, ("facilities", [("space","Records", [("reference","Reference","REC-001"),("title","Title","Record title")])]))
+    module, definitions = definitions.get(name, ("facilities", [
+        ("space", "Records", [
+            ("reference", "Reference", "REC-001", True),
+            ("title", "Title", "Record title"),
+        ]),
+    ]))
     operational_workspace(name, module, definitions)
 
 def student_learning_page():
@@ -4671,11 +4985,10 @@ def main():
             st.markdown('<div class="workspace-identity"><div class="identity-kicker">NORTHSTAR FOR SCHOOLS</div><div class="identity-name">One connected school</div><div class="identity-meta">People · Learning · Operations</div></div>', unsafe_allow_html=True)
             st.caption("Explore the school workspaces and see how each team can work together.")
         st.divider()
-        current = sidebar_navigation(available_pages)
-        st.divider()
+        # Keep account actions above the long workspace list so they are easy to find.
         if st.session_state.api_token:
             st.markdown('<div class="sidebar-section">Account</div>', unsafe_allow_html=True)
-            if st.button("Sign out securely", key="northstar_signout", use_container_width=True):
+            if st.button("↪  Sign out securely", key="northstar_signout", use_container_width=True):
                 signout_error = None
                 try:
                     api_request("POST", "/api/logout/")
@@ -4689,8 +5002,7 @@ def main():
                 if signout_error:
                     st.session_state["signout_warning"] = "You have been signed out of this browser, but server-side token revocation could not be confirmed."
                 st.rerun()
-        else:
-            st.caption("Explore the school workspaces and see how each team can work together.")
+        current = sidebar_navigation(available_pages)
 
     if st.session_state.api_token:
         role = st.session_state.active_school.get("role", role)
