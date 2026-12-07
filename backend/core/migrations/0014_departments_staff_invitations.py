@@ -34,6 +34,11 @@ class Migration(migrations.Migration):
             constraint=models.UniqueConstraint(fields=("school", "name"), name="unique_department_name_per_school"),
         ),
         migrations.AddField(
+            model_name="schoolclass",
+            name="campus",
+            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name="classes", to="core.campus"),
+        ),
+        migrations.AddField(
             model_name="schoolmembership",
             name="campus",
             field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.PROTECT, related_name="memberships", to="core.campus"),
