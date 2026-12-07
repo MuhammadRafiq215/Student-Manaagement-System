@@ -559,10 +559,18 @@ class GuardianPortalAPIView(APIView):
 class CampusViewSet(SchoolScopedViewSet):
     queryset = Campus.objects.all()
     serializer_class = CampusSerializer
-    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN}
+    read_roles = {SchoolMembership.Role.OWNER, SchoolMembership.Role.ADMIN, SchoolMembership.Role.TEACHER}
 
     def get_queryset(self):
-        return super().get_queryset().filter(is_active=True)
+        queryset = super().get_queryset().filter(is_active=True)
+        membership = SchoolMembership.objects.filter(
+            user=self.request.user,
+            school_id=self.request.headers.get("X-School-ID"),
+            is_active=True,
+        ).only("role", "campus_id").first()
+        if membership and membership.role == SchoolMembership.Role.TEACHER and membership.campus_id:
+            queryset = queryset.filter(pk=membership.campus_id)
+        return queryset
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
