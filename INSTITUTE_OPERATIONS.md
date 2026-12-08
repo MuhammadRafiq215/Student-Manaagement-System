@@ -7,7 +7,7 @@ This document describes the specialist workflows implemented by Northstar's Stre
 - Every domain record belongs to a school and can be associated with a campus.
 - Authenticated requests select the active school using `X-School-ID`. The API verifies active membership, filters records to that school, applies campus scoping where a membership has a campus, and validates related records before linking them.
 - The current specialist operations policy grants read and write access to school owners, administrators and principals. The UI role gate is convenience only; API permissions are authoritative.
-- Creates, edits and lifecycle actions write school audit events. Detail resources expose their record history at `GET /api/institute-operations/{resource}/{id}/history/`; the Streamlit register displays that history for the selected record.
+- Creates, edits and lifecycle actions write school audit events. Audit history is a privileged, read-only resource: only owners, administrators and principals can list or inspect events, and the API filters every result to the active school. Teachers, students and guardians are denied; audit endpoints do not permit writes. Detail resources expose their record history at `GET /api/institute-operations/{resource}/{id}/history/`; the Streamlit register displays that history for the selected record.
 - List endpoints are paginated. The Streamlit adapter follows pagination before calculating summaries or resolving linked records.
 - Public preview entries are fictional and held in the current browser session. They are not shared school records.
 
