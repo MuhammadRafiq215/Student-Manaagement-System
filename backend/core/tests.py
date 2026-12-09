@@ -1615,3 +1615,70 @@ class CampusAndStaffAdministrationTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["name"], "Central Year 1")
+
+
+
+class AuditEventAuthorizationTests(APITestCase):
+    """Audit history is a privileged, read-only school resource."""
+
+    def setUp(self):
+        self.owner = User.objects.create_user(username="audit-owner", password="test-password-123")
+        self.teacher = User.objects.create_user(username="audit-teacher", password="test-password-123")
+        self.student = User.objects.create_user(username="audit-student", password="test-password-123")
+        self.guardian = User.objects.create_user(username="audit-guardian", password="test-password-123")
+        self.other_admin = User.objects.create_user(username="audit-other-admin", password="test-password-123")
+        self.school = School.objects.create(name="Audit Academy", slug="audit-academy")
+        self.other_school = School.objects.create(name="Other Audit Academy", slug="other-audit-academy")
+        for user, role in (
+            (self.owner, SchoolMembership.Role.OWNER),
+            (self.teacher, SchoolMembership.Role.TEACHER),
+            (self.student, SchoolMembership.Role.STUDENT),
+            (self.guardian, SchoolMembership.Role.GUARDIAN),
+        ):
+            SchoolMembership.objects.create(user=user, school=self.school, role=role)
+        SchoolMembership.objects.create(
+            user=self.other_admin, school=self.other_school, role=SchoolMembership.Role.ADMIN
+        )
+        from .models import AuditEvent
+        self.school_event = AuditEvent.objects.create(
+            school=self.school, actor=self.owner, action="created",
+            object_type="Student", object_id="fictional-001",
+            details={"reference": "DEMO-001"},
+        )
+        self.other_event = AuditEvent.objects.create(
+            school=self.other_school, actor=self.other_admin, action="updated",
+            object_type="Student", object_id="fictional-002",
+            details={"reference": "OTHER-001"},
+        )
+        self.url = "/api/audit-events/"
+        self.headers = {"HTTP_X_SCHOOL_ID": str(self.school.pk)}
+
+    def test_school_owner_can_read_only_the_active_schools_audit_events(self):
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.get(self.url, **self.headers)
+        self.assertEqual(response.status_code, 200)
+        returned_ids = {item["id"] for item in response.data["results"]}
+        self.assertEqual(returned_ids, {str(self.school_event.pk)})
+        self.assertNotIn(str(self.other_event.pk), returned_ids)
+
+    def test_teacher_student_and_guardian_cannot_read_audit_history(self):
+        for user in (self.teacher, self.student, self.guardian):
+            with self.subTest(role=user.username):
+                self.client.force_authenticate(user=user)
+                response = self.client.get(self.url, **self.headers)
+                self.assertEqual(response.status_code, 403)
+
+    def test_audit_endpoint_rejects_writes(self):
+        self.client.force_authenticate(user=self.owner)
+        response = self.client.post(
+            self.url,
+            {"action": "tampered", "object_type": "Student", "object_id": "fictional-001"},
+            format="json",
+            **self.headers,
+        )
+        self.assertEqual(response.status_code, 405)
+
+    def test_school_admin_without_membership_cannot_read_another_school_audit(self):
+        self.client.force_authenticate(user=self.other_admin)
+        response = self.client.get(self.url, **self.headers)
+        self.assertEqual(response.status_code, 403)
