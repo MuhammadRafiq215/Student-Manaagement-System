@@ -48,7 +48,7 @@ class ActiveArchitectureTests(unittest.TestCase):
             with self.subTest(manifest=manifest.relative_to(self.root)):
                 for line in manifest.read_text().splitlines():
                     self.assertIsNone(
-                        re.match(r"\\s*flask(?:[-_a-z0-9.]*)?\\s*(?:[<=>~!]|$)", line, re.I),
+                        re.match(r"\s*flask(?:[-_a-z0-9.]*)?\s*(?:[<=>~!]|$)", line, re.I),
                         f"Legacy Flask dependency found in {manifest}: {line}",
                     )
 
