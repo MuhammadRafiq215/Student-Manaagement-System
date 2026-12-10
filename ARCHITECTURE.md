@@ -38,3 +38,19 @@ The API supports Django REST Framework token authentication and session authenti
 ## Production-readiness boundary
 
 This is a foundation, not a production certification. The Streamlit preview is not yet integrated with the API. Before real data is used, implement all domain workflows, production identity lifecycle, secure secret management, PostgreSQL operations, backups and restore drills, audit trails, monitoring, privacy/retention controls, accessibility and an independent security review. Configure HTTPS at the hosting layer. Never rely on UI-only role selection for authorization.
+
+## Current runtime and retirement contract
+
+The active frontend entry point is the root `streamlit_app.py`; the API is the Django project under `backend/`. The root `requirements.txt` installs the Streamlit workspace and shared dependencies, while `backend/requirements.txt` contains Django and API dependencies. The Render Blueprint sets `rootDir: backend` and starts `backend/start.sh`, which validates deployment configuration, applies Django migrations and launches `config.wsgi:application` with Gunicorn.
+
+Flask is not declared in either active requirements manifest. `backend/config/wsgi.py` is Django's WSGI adapter and must not be mistaken for a legacy Flask app. Keep this boundary protected by `ActiveArchitectureTests` in `backend/test_deployment_config.py`, which checks the maintained dependency manifests and Streamlit/Django deployment entry points.
+
+Before removing any remaining historical Flask reference or artifact, inventory imports, deployment manifests, CI, documentation and Git history. Retain compatibility code until its consumers are migrated and tested. Do not remove WSGI/ASGI adapters, alter deployment entry points, or make destructive database changes as part of cosmetic cleanup.
+
+Architecture regression checks:
+
+```bash
+python -m unittest backend.test_deployment_config -v
+```
+
+A passing configuration test proves repository structure only; it does not prove live Streamlit, API, PostgreSQL, Redis or SMTP availability. Verify those services independently before claiming production readiness. Public preview and automated tests must continue using fictional data.
