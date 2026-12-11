@@ -937,6 +937,29 @@ class BulkAttendanceAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        membership = SchoolMembership.objects.get(
+            user=request.user,
+            school_id=school_id,
+            is_active=True,
+            school__is_active=True,
+        )
+        if membership.role == SchoolMembership.Role.TEACHER:
+            assigned_to_class = ClassSubject.objects.filter(
+                school_id=school_id,
+                school_class=school_class,
+                teacher=request.user,
+            ).exists()
+            if not assigned_to_class:
+                return Response(
+                    {"detail": "Teachers can mark attendance only for classes where they have an active subject assignment."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if membership.campus_id and school_class.campus_id != membership.campus_id:
+                return Response(
+                    {"detail": "The selected class is outside your assigned campus."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
         student_ids = []
         allowed_statuses = set(AttendanceRecord.Status.values)
         for row in records:
