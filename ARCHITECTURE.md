@@ -38,3 +38,8 @@ The API supports Django REST Framework token authentication and session authenti
 ## Production-readiness boundary
 
 This is a foundation, not a production certification. The Streamlit preview is not yet integrated with the API. Before real data is used, implement all domain workflows, production identity lifecycle, secure secret management, PostgreSQL operations, backups and restore drills, audit trails, monitoring, privacy/retention controls, accessibility and an independent security review. Configure HTTPS at the hosting layer. Never rely on UI-only role selection for authorization.
+
+
+## Teacher attendance authorization
+
+Bulk attendance submission is checked against the authenticated teacher's active class-subject assignment. If a teacher membership is restricted to a campus, the selected class must belong to that same campus. A school membership or a client-supplied school identifier alone does not grant permission to mark any class register. Owner, administrator and principal workflows retain their existing school-scoped permissions. Regression tests cover unassigned-class and out-of-campus attempts with fictional records.
