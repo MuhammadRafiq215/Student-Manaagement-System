@@ -427,6 +427,12 @@ class BulkAttendanceAPITests(APITestCase):
             school=self.school, name="Grade 10 A", grade_level="10",
             section="A", academic_year=self.year,
         )
+        from .models import Subject, ClassSubject
+        subject = Subject.objects.create(school=self.school, name="Mathematics")
+        ClassSubject.objects.create(
+            school=self.school, school_class=self.school_class,
+            subject=subject, teacher=self.user,
+        )
         self.student = Student.objects.create(
             school=self.school, admission_number="A-001",
             first_name="Amina", last_name="Example",
@@ -460,6 +466,39 @@ class BulkAttendanceAPITests(APITestCase):
         event = AuditEvent.objects.get(action="attendance_register_saved")
         self.assertEqual(event.actor, self.user)
         self.assertEqual(event.details["record_count"], 1)
+
+    def test_teacher_cannot_mark_attendance_for_an_unassigned_class(self):
+        from .models import ClassSubject, AttendanceRecord
+        ClassSubject.objects.filter(
+            school=self.school, school_class=self.school_class, teacher=self.user
+        ).delete()
+        response = self.submit_register([
+            {"student": str(self.student.pk), "status": "present"}
+        ])
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(AttendanceRecord.objects.count(), 0)
+
+    def test_teacher_cannot_mark_attendance_outside_assigned_campus(self):
+        from .models import Campus, ClassSubject, AttendanceRecord
+        assigned_campus = Campus.objects.create(
+            school=self.school, name="Central Campus", code="CENTRAL"
+        )
+        other_campus = Campus.objects.create(
+            school=self.school, name="North Campus", code="NORTH"
+        )
+        SchoolMembership.objects.filter(
+            user=self.user, school=self.school
+        ).update(campus=assigned_campus)
+        self.school_class.campus = other_campus
+        self.school_class.save(update_fields=["campus"])
+        self.assertTrue(ClassSubject.objects.filter(
+            school=self.school, school_class=self.school_class, teacher=self.user
+        ).exists())
+        response = self.submit_register([
+            {"student": str(self.student.pk), "status": "present"}
+        ])
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(AttendanceRecord.objects.count(), 0)
 
     def test_invalid_student_rejects_entire_register_without_partial_writes(self):
         other_school = School.objects.create(
