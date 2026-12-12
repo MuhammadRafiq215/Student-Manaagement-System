@@ -951,7 +951,7 @@ class BulkAttendanceAPIView(APIView):
             ).exists()
             if not assigned_to_class:
                 return Response(
-                    {"detail": "Teachers can mark attendance only for classes where they have an subject assignment."},
+                    {"detail": "Teachers can mark attendance only for classes where they have a subject assignment."},
                     status=status.HTTP_403_FORBIDDEN,
                 )
             if membership.campus_id and school_class.campus_id != membership.campus_id:
