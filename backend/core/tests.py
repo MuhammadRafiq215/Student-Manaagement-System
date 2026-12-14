@@ -1058,6 +1058,32 @@ class AcademicProgressTests(APITestCase):
             school=self.school, actor=self.teacher, action="gradebook_saved",
         ).exists())
 
+    def test_teacher_cannot_submit_gradebook_outside_assigned_campus(self):
+        from .models import Campus, GradeEntry
+        assigned_campus = Campus.objects.create(
+            school=self.school, name="Central Campus", code="CENTRAL"
+        )
+        other_campus = Campus.objects.create(
+            school=self.school, name="North Campus", code="NORTH"
+        )
+        SchoolMembership.objects.filter(
+            user=self.teacher, school=self.school
+        ).update(campus=assigned_campus)
+        self.school_class.campus = other_campus
+        self.school_class.save(update_fields=["campus"])
+
+        self.client.force_authenticate(user=self.teacher)
+        response = self.client.post(
+            "/api/grades/bulk/",
+            {
+                "assessment": str(self.assessment.pk),
+                "records": [{"student": str(self.student.pk), "score": "8"}],
+            },
+            format="json", **self.headers,
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(GradeEntry.objects.filter(assessment=self.assessment).count(), 0)
+
     def test_gradebook_rejects_out_of_range_score_without_partial_writes(self):
         self.client.force_authenticate(user=self.teacher)
         response = self.client.post(
