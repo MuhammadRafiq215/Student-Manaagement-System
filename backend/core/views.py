@@ -1157,14 +1157,18 @@ class BulkGradeEntryAPIView(APIView):
         membership = SchoolMembership.objects.get(
             user=request.user, school_id=school_id, is_active=True
         )
-        if (
-            membership.role == SchoolMembership.Role.TEACHER
-            and assessment.class_subject.teacher_id != request.user.id
-        ):
-            return Response(
-                {"detail": "You are not assigned to this class subject."},
-                status=status.HTTP_403_FORBIDDEN,
-            )
+        if membership.role == SchoolMembership.Role.TEACHER:
+            if assessment.class_subject.teacher_id != request.user.id:
+                return Response(
+                    {"detail": "You are not assigned to this class subject."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            school_class = assessment.class_subject.school_class
+            if membership.campus_id and school_class.campus_id != membership.campus_id:
+                return Response(
+                    {"detail": "The selected assessment is outside your assigned campus."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
 
         parsed = []
         student_ids = []
