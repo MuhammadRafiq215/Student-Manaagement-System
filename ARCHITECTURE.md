@@ -43,3 +43,8 @@ This is a foundation, not a production certification. The Streamlit preview is n
 ## Teacher attendance authorization
 
 Bulk attendance submission is checked against the authenticated teacher's active class-subject assignment. If a teacher membership is restricted to a campus, the selected class must belong to that same campus. A school membership or a client-supplied school identifier alone does not grant permission to mark any class register. Owner, administrator and principal workflows retain their existing school-scoped permissions. Regression tests cover unassigned-class and out-of-campus attempts with fictional records.
+
+
+## Teacher gradebook authorization
+
+Bulk gradebook submission requires the authenticated teacher to own the assessment's class-subject assignment. When the teacher's active school membership is restricted to a campus, the assessment's class must belong to that same campus. A valid school membership and subject assignment do not override the campus boundary. Regression coverage verifies that an out-of-campus gradebook submission is denied without writing grade entries.
