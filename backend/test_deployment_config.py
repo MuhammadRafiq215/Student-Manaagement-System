@@ -36,7 +36,7 @@ class ActiveArchitectureTests(unittest.TestCase):
         render = (self.root / "render.yaml").read_text()
 
         self.assertTrue((self.root / "streamlit_app.py").is_file())
-        self.assertIn("django", {line.split("=", 1)[0].strip().lower() for line in root_requirements.splitlines() if line.strip() and not line.lstrip().startswith("#")})
+        self.assertIn("django", {re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower() for line in root_requirements.splitlines() if line.strip() and not line.lstrip().startswith("#")})
         self.assertIn("django", {re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower() for line in backend_requirements.splitlines() if line.strip() and not line.lstrip().startswith("#")})
         self.assertIn("streamlit", {re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower() for line in backend_requirements.splitlines() if line.strip() and not line.lstrip().startswith("#")})
         self.assertIn("django.core.wsgi", wsgi)
