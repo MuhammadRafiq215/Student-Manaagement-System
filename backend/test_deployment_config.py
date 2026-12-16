@@ -36,8 +36,9 @@ class ActiveArchitectureTests(unittest.TestCase):
         render = (self.root / "render.yaml").read_text()
 
         self.assertTrue((self.root / "streamlit_app.py").is_file())
-        self.assertRegex(root_requirements.lower(), r"(?m)^streamlit(?:[<=>~!].*)?$")
-        self.assertRegex(backend_requirements, r"(?m)^Django(?:[<=>~!].*)?$")
+        self.assertIn("django", {line.split("=", 1)[0].strip().lower() for line in root_requirements.splitlines() if line.strip() and not line.lstrip().startswith("#")})
+        self.assertIn("django", {re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower() for line in backend_requirements.splitlines() if line.strip() and not line.lstrip().startswith("#")})
+        self.assertIn("streamlit", {re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower() for line in backend_requirements.splitlines() if line.strip() and not line.lstrip().startswith("#")})
         self.assertIn("django.core.wsgi", wsgi)
         self.assertIn("rootDir: backend", render)
         self.assertIn("start.sh", render)
@@ -47,10 +48,8 @@ class ActiveArchitectureTests(unittest.TestCase):
         for manifest in manifests:
             with self.subTest(manifest=manifest.relative_to(self.root)):
                 for line in manifest.read_text().splitlines():
-                    self.assertIsNone(
-                        re.match(r"\\s*flask(?:[-_a-z0-9.]*)?\\s*(?:[<=>~!]|$)", line, re.I),
-                        f"Legacy Flask dependency found in {manifest}: {line}",
-                    )
+                    package = re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower()
+                    self.assertNotEqual(package, "flask", f"Legacy Flask dependency found in {manifest}: {line}")
 
 
 class DeploymentConfigTests(unittest.TestCase):
