@@ -49,7 +49,7 @@ Bulk gradebook submission requires the authenticated teacher to own the assessme
 
 ## Current runtime and Flask retirement contract
 
-The active frontend entry point is the root `streamlit_app.py`; the API is the Django project under `backend/`. The root `requirements.txt` installs Django and shared dependencies for the Streamlit workspace, while `backend/requirements.txt` contains the backend runtime dependencies. The Render Blueprint sets `rootDir: backend` and starts `backend/start.sh`, which validates deployment configuration, applies Django migrations and launches `config.wsgi:application` with Gunicorn.
+The active frontend entry point is the root `streamlit_app.py`; the API is the Django project under `backend/`. The root `requirements.txt` installs Streamlit and shared dependencies, including Django, for the hosted workspace; `backend/requirements.txt` contains the Django API runtime dependencies. The Render Blueprint sets `rootDir: backend` and starts `backend/start.sh`, which validates deployment configuration, applies Django migrations and launches `config.wsgi:application` with Gunicorn.
 
 Flask is not declared in either active requirements manifest. `backend/config/wsgi.py` is Django's WSGI adapter and must not be mistaken for a legacy Flask application. Keep this boundary protected by `ActiveArchitectureTests` in `backend/test_deployment_config.py`, which checks the maintained dependency manifests and Streamlit/Django deployment entry points.
 
