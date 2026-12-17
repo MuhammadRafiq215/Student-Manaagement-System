@@ -29,6 +29,14 @@ class ActiveArchitectureTests(unittest.TestCase):
 
     root = Path(__file__).resolve().parents[1]
 
+    @staticmethod
+    def package_names(manifest):
+        return {
+            re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower()
+            for line in manifest.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+
     def test_frontend_and_api_entry_points_remain_streamlit_and_django(self):
         root_requirements = (self.root / "requirements.txt").read_text()
         backend_requirements = (self.root / "backend" / "requirements.txt").read_text()
@@ -36,9 +44,9 @@ class ActiveArchitectureTests(unittest.TestCase):
         render = (self.root / "render.yaml").read_text()
 
         self.assertTrue((self.root / "streamlit_app.py").is_file())
-        self.assertIn("django", {re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower() for line in root_requirements.splitlines() if line.strip() and not line.lstrip().startswith("#")})
-        self.assertIn("django", {re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower() for line in backend_requirements.splitlines() if line.strip() and not line.lstrip().startswith("#")})
-        self.assertIn("streamlit", {re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower() for line in backend_requirements.splitlines() if line.strip() and not line.lstrip().startswith("#")})
+        self.assertIn("streamlit", self.package_names(root_requirements))
+        self.assertIn("django", self.package_names(root_requirements))
+        self.assertIn("django", self.package_names(backend_requirements))
         self.assertIn("django.core.wsgi", wsgi)
         self.assertIn("rootDir: backend", render)
         self.assertIn("start.sh", render)
