@@ -1,5 +1,6 @@
 """Regression tests for the hosted deployment configuration contract."""
 import os
+import re
 import subprocess
 import sys
 import unittest
@@ -21,6 +22,42 @@ VALID_ENV = {
     "EMAIL_USE_SSL": "false",
     "RENDER_EXTERNAL_HOSTNAME": "northstar-api.example.onrender.com",
 }
+
+
+class ActiveArchitectureTests(unittest.TestCase):
+    """Prevent legacy Flask runtime dependencies from returning unnoticed."""
+
+    root = Path(__file__).resolve().parents[1]
+
+    @staticmethod
+    def package_names(manifest):
+        return {
+            re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower()
+            for line in manifest.splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        }
+
+    def test_frontend_and_api_entry_points_remain_streamlit_and_django(self):
+        root_requirements = (self.root / "requirements.txt").read_text()
+        backend_requirements = (self.root / "backend" / "requirements.txt").read_text()
+        wsgi = (self.root / "backend" / "config" / "wsgi.py").read_text()
+        render = (self.root / "render.yaml").read_text()
+
+        self.assertTrue((self.root / "streamlit_app.py").is_file())
+        self.assertIn("streamlit", self.package_names(root_requirements))
+        self.assertIn("django", self.package_names(root_requirements))
+        self.assertIn("django", self.package_names(backend_requirements))
+        self.assertIn("django.core.wsgi", wsgi)
+        self.assertIn("rootDir: backend", render)
+        self.assertIn("start.sh", render)
+
+    def test_active_dependency_manifests_do_not_declare_flask(self):
+        manifests = [self.root / "requirements.txt", self.root / "backend" / "requirements.txt"]
+        for manifest in manifests:
+            with self.subTest(manifest=manifest.relative_to(self.root)):
+                for line in manifest.read_text().splitlines():
+                    package = re.split(r"[<=>~!]", line.strip(), maxsplit=1)[0].lower()
+                    self.assertNotEqual(package, "flask", f"Legacy Flask dependency found in {manifest}: {line}")
 
 
 class DeploymentConfigTests(unittest.TestCase):
