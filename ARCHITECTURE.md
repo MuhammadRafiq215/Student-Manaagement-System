@@ -62,3 +62,6 @@ python -m unittest backend.test_deployment_config -v
 ```
 
 A passing configuration test proves repository structure only; it does not prove live Streamlit, API, PostgreSQL, Redis or SMTP availability. Verify those services independently before claiming production readiness. Public preview and automated tests must continue using fictional data.
+## Streamlit API collection pagination
+
+The Streamlit API adapter must consume every page returned by Django REST Framework. The backend uses page-number pagination with a page size of 50; reading only the first `results` array silently hides records once a school exceeds that limit. `northstar_api.collect_paginated_records` requests pages in order, stops only when the API reports no next page, preserves unpaginated list responses, and raises a clear error if its 100-page safety ceiling is reached rather than presenting incomplete records as complete. Keep the page size owned by the API; do not infer that a single response contains the entire school register.
