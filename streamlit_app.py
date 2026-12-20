@@ -18,6 +18,7 @@ from northstar_navigation import (
     normalize_active_page,
     role_workspace_pages,
 )
+from northstar_api import collect_paginated_records
 from northstar_operations_ui import (
     create_workspace_record,
     load_workspace_history,
@@ -1086,10 +1087,11 @@ def api_request(method: str, path: str, **kwargs):
 
 
 def api_records(path: str):
-    payload = api_request("GET", path)
-    if isinstance(payload, dict) and "results" in payload:
-        return payload["results"]
-    return payload if isinstance(payload, list) else []
+    """Load every page from a DRF collection instead of silently truncating at PAGE_SIZE."""
+    return collect_paginated_records(
+        lambda endpoint, page: api_request("GET", endpoint, params={"page": page}),
+        path,
+    )
 
 
 @st.cache_data(ttl=45, show_spinner=False)
