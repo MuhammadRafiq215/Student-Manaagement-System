@@ -1195,8 +1195,7 @@ def panel_title(title: str, caption: str = ""):
 
 def students_frame():
     if st.session_state.api_token and st.session_state.active_school:
-        payload = api_request("GET", "/api/students/")
-        rows = payload.get("results", payload) if isinstance(payload, dict) else payload
+        rows = api_records("/api/students/")
         frame = pd.DataFrame(rows)
         if not frame.empty:
             frame["record_id"] = frame["id"].astype(str)
