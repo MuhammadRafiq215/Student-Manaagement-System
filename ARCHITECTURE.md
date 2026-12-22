@@ -65,3 +65,6 @@ A passing configuration test proves repository structure only; it does not prove
 ## Streamlit API collection pagination
 
 The Streamlit API adapter must consume every page returned by Django REST Framework. The backend uses page-number pagination with a page size of 50; reading only the first `results` array silently hides records once a school exceeds that limit. `northstar_api.collect_paginated_records` requests pages in order, stops only when the API reports no next page, preserves unpaginated list responses, and raises a clear error if its 100-page safety ceiling is reached rather than presenting incomplete records as complete. Keep the page size owned by the API; do not infer that a single response contains the entire school register.
+
+
+The student register must use the shared `api_records("/api/students/")` collection adapter. Do not read only the first response's `results` field from `api_request`; that bypasses pagination and can hide enrolled students beyond the first page. The Streamlit API boundary test suite includes a source-level integration guard for `students_frame` so this collection path remains connected to the pagination helper.
