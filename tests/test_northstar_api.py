@@ -1,7 +1,26 @@
 """Tests for the Streamlit-to-Django API boundary helpers."""
+import ast
+from pathlib import Path
 import unittest
 
 from northstar_api import collect_paginated_records
+
+
+class StudentRegisterPaginationIntegrationTests(unittest.TestCase):
+    def test_students_frame_uses_shared_paginated_collection_adapter(self):
+        source = Path(__file__).resolve().parents[1] / "streamlit_app.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        function = next(
+            node for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == "students_frame"
+        )
+        called_names = {
+            node.func.id for node in ast.walk(function)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        }
+        self.assertIn("api_records", called_names)
+        self.assertNotIn("api_request", called_names)
 
 
 class CollectPaginatedRecordsTests(unittest.TestCase):
