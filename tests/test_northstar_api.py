@@ -1,0 +1,61 @@
+"""Tests for the Streamlit-to-Django API boundary helpers."""
+import ast
+from pathlib import Path
+import unittest
+
+from northstar_api import collect_paginated_records
+
+
+class StudentRegisterPaginationIntegrationTests(unittest.TestCase):
+    def test_students_frame_uses_shared_paginated_collection_adapter(self):
+        source = Path(__file__).resolve().parents[1] / "streamlit_app.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        function = next(
+            node for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == "students_frame"
+        )
+        called_names = {
+            node.func.id for node in ast.walk(function)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        }
+        self.assertIn("api_records", called_names)
+        self.assertNotIn("api_request", called_names)
+
+
+class CollectPaginatedRecordsTests(unittest.TestCase):
+    def test_collects_all_pages_in_order(self):
+        pages = {
+            1: {"count": 3, "next": "?page=2", "results": [{"id": 1}, {"id": 2}]},
+            2: {"count": 3, "next": None, "results": [{"id": 3}]},
+        }
+        requested = []
+
+        def fetch(path, page):
+            requested.append((path, page))
+            return pages[page]
+
+        result = collect_paginated_records(fetch, "/api/students/")
+        self.assertEqual([row["id"] for row in result], [1, 2, 3])
+        self.assertEqual(requested, [("/api/students/", 1), ("/api/students/", 2)])
+
+    def test_accepts_unpaginated_list_response(self):
+        rows = [{"id": "fictional-1"}]
+        self.assertEqual(collect_paginated_records(lambda _path, _page: rows, "/api/schools/"), rows)
+
+    def test_rejects_malformed_response(self):
+        with self.assertRaisesRegex(ValueError, "containing results"):
+            collect_paginated_records(lambda _path, _page: {"count": 0}, "/api/students/")
+
+    def test_does_not_silently_truncate_at_page_limit(self):
+        response = {"next": "?page=2", "results": [{"id": 1}]}
+        with self.assertRaisesRegex(RuntimeError, "safety limit"):
+            collect_paginated_records(lambda _path, _page: response, "/api/students/", max_pages=1)
+
+    def test_requires_positive_page_limit(self):
+        with self.assertRaises(ValueError):
+            collect_paginated_records(lambda _path, _page: [], "/api/students/", max_pages=0)
+
+
+if __name__ == "__main__":
+    unittest.main()
