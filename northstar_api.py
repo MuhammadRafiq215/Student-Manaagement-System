@@ -14,7 +14,8 @@ def clear_authentication_state(state: Any) -> None:
     state["api_schools"] = []
     state["active_school"] = None
     state["active_page"] = "Sign in"
-    state.pop("active_school_picker", None)
+    # Rotate the next widget key without mutating a widget already instantiated this run.
+    state["auth_session_version"] = int(state.get("auth_session_version", 0)) + 1
 
 
 def handle_api_status(status_code: int, state: Any) -> str | None:
