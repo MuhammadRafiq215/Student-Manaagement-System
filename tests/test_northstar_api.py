@@ -66,7 +66,8 @@ class ApiAuthenticationStatusTests(unittest.TestCase):
             "api_schools": [{"id": "school-a", "name": "Demo School"}],
             "active_school": {"id": "school-a", "name": "Demo School"},
             "active_page": "Students",
-            "active_school_picker": "Demo School · Admin",
+            "auth_session_version": 4,
+            "active_school_picker_4": "Demo School · Admin",
         }
 
         message = handle_api_status(401, state)
@@ -77,7 +78,8 @@ class ApiAuthenticationStatusTests(unittest.TestCase):
         self.assertEqual(state["api_schools"], [])
         self.assertIsNone(state["active_school"])
         self.assertEqual(state["active_page"], "Sign in")
-        self.assertNotIn("active_school_picker", state)
+        self.assertEqual(state["auth_session_version"], 5)
+        self.assertEqual(state["active_school_picker_4"], "Demo School · Admin")
 
     def test_forbidden_response_preserves_valid_session_and_school(self):
         state = {
