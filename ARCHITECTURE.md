@@ -68,3 +68,8 @@ The Streamlit API adapter must consume every page returned by Django REST Framew
 
 
 The student register must use the shared `api_records("/api/students/")` collection adapter. Do not read only the first response's `results` field from `api_request`; that bypasses pagination and can hide enrolled students beyond the first page. The Streamlit API boundary test suite includes a source-level integration guard for `students_frame` so this collection path remains connected to the pagination helper.
+
+
+## Streamlit API authentication failure handling
+
+The shared Streamlit API request boundary handles authentication and authorization status consistently. A Django 401 Unauthorized clears the client token, username, school memberships, active school and school-picker state, then returns the user to sign-in; this prevents a stale school identity from remaining active after token expiry. A 403 Forbidden preserves the valid session and active school while showing a safe permission message, because a denied operation does not mean the user's authentication has expired. Keep this behavior in northstar_api.handle_api_status and cover both state transitions with fictional-state unit tests. The backend remains authoritative for all permissions and tenant checks; clearing browser state is session hygiene, not an authorization control.
