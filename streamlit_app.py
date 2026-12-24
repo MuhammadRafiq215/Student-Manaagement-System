@@ -18,7 +18,7 @@ from northstar_navigation import (
     normalize_active_page,
     role_workspace_pages,
 )
-from northstar_api import collect_paginated_records
+from northstar_api import collect_paginated_records, handle_api_status
 from northstar_operations_ui import (
     create_workspace_record,
     load_workspace_history,
@@ -1077,9 +1077,11 @@ def api_request(method: str, path: str, **kwargs):
     response = requests.request(
         method, f"{API_BASE}{path}", headers=api_headers(), timeout=12, **kwargs
     )
-    if response.status_code == 401:
-        st.session_state.api_token = ""
-        raise RuntimeError("Your session expired. Please sign in again.")
+    status_message = handle_api_status(response.status_code, st.session_state)
+    if status_message:
+        if response.status_code == 403:
+            raise requests.HTTPError(status_message, response=response)
+        raise RuntimeError(status_message)
     response.raise_for_status()
     if response.status_code == 204 or not response.content:
         return None
@@ -5041,7 +5043,10 @@ def main():
         pages[current]()
     except requests.HTTPError as exc:
         status = exc.response.status_code if exc.response is not None else "unknown"
-        st.error(f"The service returned an error ({status}). Check your school permissions or contact the administrator.")
+        if status == 403:
+            st.error(str(exc))
+        else:
+            st.error(f"The service returned an error ({status}). Check your school permissions or contact the administrator.")
     except (requests.RequestException, RuntimeError) as exc:
         st.error(f"The school service could not complete this action: {exc}")
 
