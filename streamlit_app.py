@@ -4980,7 +4980,7 @@ def main():
             st.markdown(f'<div class="workspace-identity"><div class="identity-kicker">YOUR SCHOOL</div><div class="identity-name">{school_name}</div><div class="identity-meta">{html_escape(st.session_state.api_user)} · {role.replace("_"," ").title()}</div></div>', unsafe_allow_html=True)
             if len(st.session_state.api_schools) > 1:
                 school_names = [f'{s["name"]} · {s["role"].replace("_", " ").title()}' for s in st.session_state.api_schools]
-                selected = st.selectbox("Switch institution", school_names, index=next((i for i,s in enumerate(st.session_state.api_schools) if s["id"] == school["id"]), 0), key="active_school_picker")
+                selected = st.selectbox("Switch institution", school_names, index=next((i for i,s in enumerate(st.session_state.api_schools) if s["id"] == school["id"]), 0), key=f"active_school_picker_{st.session_state.get('auth_session_version', 0)}")
                 st.session_state.active_school = st.session_state.api_schools[school_names.index(selected)]
                 role = st.session_state.active_school.get("role", "visitor")
                 available_pages = role_workspace(role)
