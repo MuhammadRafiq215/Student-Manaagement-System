@@ -7,6 +7,27 @@ from typing import Any
 PageFetcher = Callable[[str, int], Any]
 
 
+def clear_authentication_state(state: Any) -> None:
+    """Remove all client-side identity and school context after authentication expires."""
+    state["api_token"] = ""
+    state["api_user"] = ""
+    state["api_schools"] = []
+    state["active_school"] = None
+    state["active_page"] = "Sign in"
+    # Rotate the next widget key without mutating a widget already instantiated this run.
+    state["auth_session_version"] = int(state.get("auth_session_version", 0)) + 1
+
+
+def handle_api_status(status_code: int, state: Any) -> str | None:
+    """Return safe user-facing guidance for authentication/authorization failures."""
+    if status_code == 401:
+        clear_authentication_state(state)
+        return "Your session expired. Please sign in again."
+    if status_code == 403:
+        return "Your account is signed in, but it does not have permission to perform this action in the selected school."
+    return None
+
+
 def collect_paginated_records(fetch_page: PageFetcher, path: str, *, max_pages: int = 100) -> list[dict]:
     """Collect every DRF page; never silently return a truncated register.
 

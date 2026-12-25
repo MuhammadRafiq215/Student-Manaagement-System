@@ -3,7 +3,7 @@ import ast
 from pathlib import Path
 import unittest
 
-from northstar_api import collect_paginated_records
+from northstar_api import collect_paginated_records, handle_api_status
 
 
 class StudentRegisterPaginationIntegrationTests(unittest.TestCase):
@@ -55,6 +55,68 @@ class CollectPaginatedRecordsTests(unittest.TestCase):
     def test_requires_positive_page_limit(self):
         with self.assertRaises(ValueError):
             collect_paginated_records(lambda _path, _page: [], "/api/students/", max_pages=0)
+
+
+
+class ApiAuthenticationStatusTests(unittest.TestCase):
+    def test_unauthorized_response_clears_all_identity_and_school_context(self):
+        state = {
+            "api_token": "fictional-token",
+            "api_user": "demo-user",
+            "api_schools": [{"id": "school-a", "name": "Demo School"}],
+            "active_school": {"id": "school-a", "name": "Demo School"},
+            "active_page": "Students",
+            "auth_session_version": 4,
+            "active_school_picker_4": "Demo School · Admin",
+        }
+
+        message = handle_api_status(401, state)
+
+        self.assertEqual(message, "Your session expired. Please sign in again.")
+        self.assertEqual(state["api_token"], "")
+        self.assertEqual(state["api_user"], "")
+        self.assertEqual(state["api_schools"], [])
+        self.assertIsNone(state["active_school"])
+        self.assertEqual(state["active_page"], "Sign in")
+        self.assertEqual(state["auth_session_version"], 5)
+        self.assertEqual(state["active_school_picker_4"], "Demo School · Admin")
+
+    def test_forbidden_response_preserves_valid_session_and_school(self):
+        state = {
+            "api_token": "fictional-token",
+            "api_user": "demo-user",
+            "api_schools": [{"id": "school-a"}],
+            "active_school": {"id": "school-a"},
+            "active_page": "Students",
+        }
+
+        message = handle_api_status(403, state)
+
+        self.assertIn("does not have permission", message)
+        self.assertEqual(state["api_token"], "fictional-token")
+        self.assertEqual(state["active_school"]["id"], "school-a")
+        self.assertEqual(state["active_page"], "Students")
+
+    def test_successful_response_does_not_change_session(self):
+        state = {"api_token": "fictional-token", "active_page": "Students"}
+        self.assertIsNone(handle_api_status(200, state))
+        self.assertEqual(state, {"api_token": "fictional-token", "active_page": "Students"})
+
+
+class ApiRequestAuthenticationIntegrationTests(unittest.TestCase):
+    def test_api_request_uses_central_status_handler(self):
+        source = Path(__file__).resolve().parents[1] / "streamlit_app.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        function = next(
+            node for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == "api_request"
+        )
+        called_names = {
+            node.func.id for node in ast.walk(function)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+        }
+        self.assertIn("handle_api_status", called_names)
 
 
 if __name__ == "__main__":
