@@ -119,5 +119,31 @@ class ApiRequestAuthenticationIntegrationTests(unittest.TestCase):
         self.assertIn("handle_api_status", called_names)
 
 
+class ExpiredSessionRerunIntegrationTests(unittest.TestCase):
+    def test_401_api_request_stores_notice_and_stops_current_render(self):
+        source = Path(__file__).resolve().parents[1] / "streamlit_app.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        function = next(
+            node for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == "api_request"
+        )
+        rendered = ast.unparse(function)
+        self.assertIn('st.session_state["auth_notice"] = status_message', rendered)
+        self.assertIn("st.rerun()", rendered)
+
+    def test_login_displays_expired_session_notice_once(self):
+        source = Path(__file__).resolve().parents[1] / "streamlit_app.py"
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        function = next(
+            node for node in tree.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name == "render_login"
+        )
+        rendered = ast.unparse(function)
+        self.assertIn('st.session_state.pop("auth_notice", None)', rendered)
+        self.assertIn("st.warning(auth_notice)", rendered)
+
+
 if __name__ == "__main__":
     unittest.main()
