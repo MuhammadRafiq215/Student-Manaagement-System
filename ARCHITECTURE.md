@@ -77,4 +77,6 @@ The shared Streamlit API request boundary handles authentication and authorizati
 
 ## Expired-session rendering boundary
 
+The source-level regression tests for this boundary inspect Python AST nodes and dotted call targets rather than relying on quote style or `ast.unparse` formatting. This keeps the checks stable across equivalent Python source formatting.
+
 When the Django API returns 401, the Streamlit request adapter clears the client identity context, stores a one-time sign-in notice, and immediately calls `st.rerun()`. This prevents the remainder of a page from continuing to render school-scoped information after the API has rejected the session. The sign-in page consumes the notice once. A 403 remains an operation-level permission denial and does not clear or rerun the authenticated session. This client behavior complements, but never replaces, Django's server-side membership and tenant authorization.
