@@ -1078,10 +1078,13 @@ def api_request(method: str, path: str, **kwargs):
         method, f"{API_BASE}{path}", headers=api_headers(), timeout=12, **kwargs
     )
     status_message = handle_api_status(response.status_code, st.session_state)
-    if status_message:
-        if response.status_code == 403:
-            raise requests.HTTPError(status_message, response=response)
+    if response.status_code == 401:
+        # Stop rendering the previous school's page immediately after identity expiry.
+        st.session_state["auth_notice"] = status_message
+        st.rerun()
         raise RuntimeError(status_message)
+    if status_message:
+        raise requests.HTTPError(status_message, response=response)
     response.raise_for_status()
     if response.status_code == 204 or not response.content:
         return None
@@ -1286,6 +1289,9 @@ def render_school_registration():
 
 
 def render_login():
+    auth_notice = st.session_state.pop("auth_notice", None)
+    if auth_notice:
+        st.warning(auth_notice)
     heading(
         "NORTHSTAR IDENTITY • ONE PLATFORM, EVERY SCHOOL",
         "Sign in to Northstar",
