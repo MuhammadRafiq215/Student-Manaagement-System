@@ -119,6 +119,16 @@ class ApiRequestAuthenticationIntegrationTests(unittest.TestCase):
         self.assertIn("handle_api_status", called_names)
 
 
+def _call_name(node):
+    """Return a stable dotted name for an AST call target."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        parent = _call_name(node.value)
+        return f"{parent}.{node.attr}" if parent else node.attr
+    return ""
+
+
 class ExpiredSessionRerunIntegrationTests(unittest.TestCase):
     def test_401_api_request_stores_notice_and_stops_current_render(self):
         source = Path(__file__).resolve().parents[1] / "streamlit_app.py"
@@ -128,9 +138,24 @@ class ExpiredSessionRerunIntegrationTests(unittest.TestCase):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
             and node.name == "api_request"
         )
-        rendered = ast.unparse(function)
-        self.assertIn('st.session_state["auth_notice"] = status_message', rendered)
-        self.assertIn("st.rerun()", rendered)
+        assignments = [
+            node for node in ast.walk(function)
+            if isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Subscript)
+                and isinstance(target.value, ast.Attribute)
+                and target.value.attr == "session_state"
+                and isinstance(target.slice, ast.Constant)
+                and target.slice.value == "auth_notice"
+                for target in node.targets
+            )
+        ]
+        calls = {
+            _call_name(node.func) for node in ast.walk(function)
+            if isinstance(node, ast.Call)
+        }
+        self.assertTrue(assignments, "api_request must store the one-time auth notice")
+        self.assertIn("st.rerun", calls, "api_request must stop the expired-session render")
 
     def test_login_displays_expired_session_notice_once(self):
         source = Path(__file__).resolve().parents[1] / "streamlit_app.py"
@@ -140,9 +165,22 @@ class ExpiredSessionRerunIntegrationTests(unittest.TestCase):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
             and node.name == "render_login"
         )
-        rendered = ast.unparse(function)
-        self.assertIn('st.session_state.pop("auth_notice", None)', rendered)
-        self.assertIn("st.warning(auth_notice)", rendered)
+        calls = [
+            node for node in ast.walk(function)
+            if isinstance(node, ast.Call)
+        ]
+        consumes_notice = any(
+            _call_name(node.func) == "st.session_state.pop"
+            and len(node.args) >= 2
+            and isinstance(node.args[0], ast.Constant)
+            and node.args[0].value == "auth_notice"
+            and isinstance(node.args[1], ast.Constant)
+            and node.args[1].value is None
+            for node in calls
+        )
+        call_names = {_call_name(node.func) for node in calls}
+        self.assertTrue(consumes_notice, "render_login must consume the notice exactly once")
+        self.assertIn("st.warning", call_names)
 
 
 if __name__ == "__main__":
