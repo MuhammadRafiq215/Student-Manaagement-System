@@ -73,3 +73,10 @@ The student register must use the shared `api_records("/api/students/")` collect
 ## Streamlit API authentication failure handling
 
 The shared Streamlit API request boundary handles authentication and authorization status consistently. A Django 401 Unauthorized clears the client token, username, school memberships, active school and advances the school-picker widget-key generation without mutating an already-rendered widget, then returns the user to sign-in; this prevents a stale school identity from remaining active after token expiry. A 403 Forbidden preserves the valid session and active school while showing a safe permission message, because a denied operation does not mean the user's authentication has expired. Keep this behavior in northstar_api.handle_api_status and cover both state transitions with fictional-state unit tests. The backend remains authoritative for all permissions and tenant checks; clearing browser state is session hygiene, not an authorization control.
+
+
+## Expired-session rendering boundary
+
+The source-level regression tests for this boundary inspect Python AST nodes and dotted call targets rather than relying on quote style or `ast.unparse` formatting. This keeps the checks stable across equivalent Python source formatting.
+
+When the Django API returns 401, the Streamlit request adapter clears the client identity context, stores a one-time sign-in notice, and immediately calls `st.rerun()`. This prevents the remainder of a page from continuing to render school-scoped information after the API has rejected the session. The sign-in page consumes the notice once. A 403 remains an operation-level permission denial and does not clear or rerun the authenticated session. This client behavior complements, but never replaces, Django's server-side membership and tenant authorization.
