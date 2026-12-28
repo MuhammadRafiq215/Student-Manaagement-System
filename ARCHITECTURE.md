@@ -80,3 +80,9 @@ The shared Streamlit API request boundary handles authentication and authorizati
 The source-level regression tests for this boundary inspect Python AST nodes and dotted call targets rather than relying on quote style or `ast.unparse` formatting. This keeps the checks stable across equivalent Python source formatting.
 
 When the Django API returns 401, the Streamlit request adapter clears the client identity context, stores a one-time sign-in notice, and immediately calls `st.rerun()`. This prevents the remainder of a page from continuing to render school-scoped information after the API has rejected the session. The sign-in page consumes the notice once. A 403 remains an operation-level permission denial and does not clear or rerun the authenticated session. This client behavior complements, but never replaces, Django's server-side membership and tenant authorization.
+
+
+
+## Deterministic academic register pagination
+
+The `ClassSubject` and `GradeEntry` API collections have explicit, stable default ordering that begins with the owning school and academic parent identifiers, followed by the student/subject identifier and primary key. This avoids database-dependent row order when page-number pagination is used and makes repeated reads predictable across workers. Preserve the school-scoped filters in `SchoolScopedViewSet`; ordering is not an authorization boundary and must never replace tenant filtering. `AcademicRegisterOrderingTests` protects these model ordering contracts. The additive migration changes model options only; it does not rewrite or delete academic records.
