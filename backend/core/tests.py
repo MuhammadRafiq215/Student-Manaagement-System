@@ -1758,9 +1758,11 @@ class AcademicRegisterOrderingTests(TestCase):
             ClassSubject._meta.ordering,
             ["school_id", "school_class_id", "subject_id", "pk"],
         )
+        self.assertTrue(ClassSubject.objects.all().ordered)
 
     def test_grade_entry_ordering_is_stable_and_school_scoped(self):
         self.assertEqual(
             GradeEntry._meta.ordering,
             ["school_id", "assessment_id", "student_id", "pk"],
         )
+        self.assertTrue(GradeEntry.objects.all().ordered)
