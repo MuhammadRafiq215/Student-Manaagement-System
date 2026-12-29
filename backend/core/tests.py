@@ -1,12 +1,12 @@
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.utils import timezone
-from django.test import override_settings
+from django.test import TestCase, override_settings
 from django.core import mail
 from rest_framework.test import APITestCase
 from rest_framework.authtoken.models import Token
 
-from .models import School, SchoolMembership, Student
+from .models import ClassSubject, GradeEntry, School, SchoolMembership, Student
 
 User = get_user_model()
 
@@ -1747,3 +1747,22 @@ class AuditEventAuthorizationTests(APITestCase):
         self.client.force_authenticate(user=self.other_admin)
         response = self.client.get(self.url, **self.headers)
         self.assertEqual(response.status_code, 403)
+
+
+
+class AcademicRegisterOrderingTests(TestCase):
+    """Academic API collections must have deterministic default ordering."""
+
+    def test_class_subject_ordering_is_stable_and_school_scoped(self):
+        self.assertEqual(
+            ClassSubject._meta.ordering,
+            ["school_id", "school_class_id", "subject_id", "pk"],
+        )
+        self.assertTrue(ClassSubject.objects.all().ordered)
+
+    def test_grade_entry_ordering_is_stable_and_school_scoped(self):
+        self.assertEqual(
+            GradeEntry._meta.ordering,
+            ["school_id", "assessment_id", "student_id", "pk"],
+        )
+        self.assertTrue(GradeEntry.objects.all().ordered)

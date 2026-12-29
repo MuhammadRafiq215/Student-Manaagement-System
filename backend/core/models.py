@@ -259,6 +259,9 @@ class ClassSubject(SchoolRecord):
     weekly_periods = models.PositiveSmallIntegerField(default=1)
 
     class Meta:
+        # Stable, index-friendly ordering prevents pagination from shuffling
+        # class-subject rows when the database returns tied/unspecified rows.
+        ordering = ["school_id", "school_class_id", "subject_id", "pk"]
         constraints = [models.UniqueConstraint(fields=["school", "school_class", "subject"], name="unique_subject_per_class")]
 
 
@@ -587,6 +590,8 @@ class GradeEntry(SchoolRecord):
     feedback = models.CharField(max_length=500, blank=True)
 
     class Meta:
+        # Keep gradebook pages deterministic across database engines/workers.
+        ordering = ["school_id", "assessment_id", "student_id", "pk"]
         constraints = [models.UniqueConstraint(fields=["school", "assessment", "student"], name="unique_grade_per_assessment_student")]
 
 
