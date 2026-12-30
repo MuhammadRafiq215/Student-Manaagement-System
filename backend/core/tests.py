@@ -332,6 +332,98 @@ class SchoolOperationsAPITests(TenantBoundaryTests):
         )
         self.assertEqual(response.status_code, 400)
 
+    def test_fee_invoice_rejects_student_from_another_school(self):
+        from .models import FeeInvoice
+
+        foreign_student = Student.objects.create(
+            school=self.other_school, admission_number="O-INV-001",
+            first_name="Mina", last_name="Example",
+        )
+        response = self.client.post(
+            "/api/fee-invoices/",
+            {
+                "student": str(foreign_student.id),
+                "invoice_number": "INV-CROSS-001",
+                "description": "Fictional term fee",
+                "amount_due": "100.00",
+                "due_date": "2026-12-30",
+                "status": "issued",
+            },
+            format="json",
+            HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(FeeInvoice.objects.filter(
+            school=self.school, invoice_number="INV-CROSS-001"
+        ).exists())
+
+    def test_fee_payment_rejects_invoice_from_another_school(self):
+        from .models import FeeInvoice, FeePayment
+
+        foreign_student = Student.objects.create(
+            school=self.other_school, admission_number="O-PAY-001",
+            first_name="Noor", last_name="Example",
+        )
+        foreign_invoice = FeeInvoice.objects.create(
+            school=self.other_school,
+            student=foreign_student,
+            invoice_number="INV-FOREIGN-001",
+            description="Fictional fee",
+            amount_due="100.00",
+            due_date="2026-12-30",
+            status="issued",
+        )
+        response = self.client.post(
+            "/api/fee-payments/",
+            {
+                "invoice": str(foreign_invoice.id),
+                "amount": "25.00",
+                "paid_on": "2026-12-30",
+                "method": "cash",
+            },
+            format="json",
+            HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(FeePayment.objects.filter(
+            school=self.school, invoice=foreign_invoice
+        ).exists())
+
+    def test_class_enrollment_rejects_class_from_another_school(self):
+        from .models import AcademicYear, SchoolClass
+
+        academic_year = AcademicYear.objects.create(
+            school=self.other_school,
+            name="2026–2027",
+            starts_on="2026-08-01",
+            ends_on="2027-06-30",
+        )
+        foreign_class = SchoolClass.objects.create(
+            school=self.other_school,
+            name="Grade 7 Blue",
+            grade_level="7",
+            section="Blue",
+            academic_year=academic_year,
+        )
+        local_student = Student.objects.get(
+            school=self.school, admission_number="N-001"
+        )
+        response = self.client.post(
+            "/api/enrollments/",
+            {
+                "student": str(local_student.id),
+                "school_class": str(foreign_class.id),
+                "enrolled_on": "2026-12-30",
+                "is_active": True,
+            },
+            format="json",
+            HTTP_X_SCHOOL_ID=str(self.school.id),
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(local_student.class_enrollments.filter(
+            school=self.school, school_class=foreign_class
+        ).exists())
+
     def test_teacher_cannot_read_school_finance_records(self):
         SchoolMembership.objects.filter(user=self.user, school=self.school).update(role="teacher")
         invoices = self.client.get("/api/fee-invoices/", HTTP_X_SCHOOL_ID=str(self.school.id))
