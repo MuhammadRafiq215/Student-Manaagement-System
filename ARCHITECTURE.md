@@ -39,9 +39,17 @@ The API supports Django REST Framework token authentication and session authenti
 
 School-owned API serializers validate submitted foreign-key relationships against the active `X-School-ID` context before saving. This applies to linked academic and finance records as well as guardian relationships. Regression tests use fictional records in two schools to verify that an invoice cannot reference another school's student, a payment cannot reference another school's invoice, and an enrollment cannot attach a local student to a foreign school's class. These API checks complement tenant-scoped querysets; they do not replace database-level integrity controls for trusted internal jobs or direct ORM writes.
 
+## Streamlit and Django integration status
+
+The Streamlit workspace is already connected to the Django API for a defined set of authenticated school workflows; it is not accurate to describe the whole frontend as an unintegrated preview. The root `streamlit_app.py` resolves `NORTHSTAR_API_URL`, uses the shared `northstar_api.py` request/pagination/authentication helpers, and imports the specialist operations adapter in `northstar_operations_ui.py`.
+
+The README's current connected-workflow inventory includes token sign-in, school membership lookup and selection, owner registration and password reset, student/staff invitations, student learning and assignment workflows, teacher feedback, guardian messaging, student/admissions/guardian/staff records, academic years, classes, subjects, timetables, attendance, fees and audit records. The seven specialist operational workspaces use the relational Django app under `backend/institute_ops/`; their model, lifecycle and API details are maintained in `INSTITUTE_OPERATIONS.md`. The older `/api/operations/` JSON register remains for compatibility and is not the source of truth for those specialist workflows.
+
+This integration is partial rather than production-complete. The public overview and preview data remain fictional; some domain foundations are API-only or still lack complete frontend workflows. The README's **Honest implementation status** and `INSTITUTE_OPERATIONS.md` are the feature-level sources of truth. Update this section whenever a workflow moves from API foundation to connected UI, or when a connected workflow is materially changed.
+
 ## Production-readiness boundary
 
-This is a foundation, not a production certification. The Streamlit preview is not yet integrated with the API. Before real data is used, implement all domain workflows, production identity lifecycle, secure secret management, PostgreSQL operations, backups and restore drills, audit trails, monitoring, privacy/retention controls, accessibility and an independent security review. Configure HTTPS at the hosting layer. Never rely on UI-only role selection for authorization.
+This is a foundation, not a production certification. Before real student data is used, complete the remaining domain workflows and review the production identity lifecycle, secure secret management, PostgreSQL operations, backups and restore drills, audit trails, monitoring, privacy/retention controls, accessibility and an independent security review. Configure HTTPS at the hosting layer. Verify the deployed Streamlit-to-Django connection and dependent services independently; passing CI does not establish live availability. Never rely on UI-only role selection for authorization.
 
 ## Teacher attendance authorization
 
